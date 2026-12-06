@@ -6,7 +6,7 @@ import { LOCAL_STORAGE_KEYS, getLocalStorageString, setLocalStorageString, remov
 import useRouteInfo from '../hooks/useRouteInfo';
 import './NavTop.css';
 
-function NavTop() {
+function NavTop({ onOpenSearch }) {
     const { ruleVersion, setRuleVersion } = useRuleVersion();
     const { theme, toggleTheme } = useTheme();
     const { navRoutes, setSelected, showDropdown, handleSetSelected, isDropdownActive } = useRouteInfo(ruleVersion);
@@ -113,6 +113,15 @@ function NavTop() {
                             2024
                         </button>
                     </div>
+                    <button
+                        type="button"
+                        className="navTop-search-toggle"
+                        onClick={onOpenSearch}
+                        aria-label="Search"
+                        title="Search (Ctrl/Cmd-K)"
+                    >
+                        <i className="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    </button>
                     <button
                         type="button"
                         className="navTop-theme-toggle"

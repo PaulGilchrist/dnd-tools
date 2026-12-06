@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 
 import { RuleVersionProvider } from './context/RuleVersionContext'
@@ -6,6 +6,7 @@ import { getBaseUrl } from './data/dataService.js'
 import NavTop from './components/NavTop'
 import ErrorBoundary from './components/common/ErrorBoundary'
 import BackToTop from './components/common/BackToTop'
+import CommandPalette from './components/common/CommandPalette'
 import './App.css'
 
 // Lazy-loaded route components
@@ -31,10 +32,24 @@ function App() {
     // Using lazy evaluation to avoid issues in test environments
     const base = getBaseUrl() || '/';
 
+    const [paletteOpen, setPaletteOpen] = useState(false);
+
+    // Cmd/Ctrl-K toggles the global search palette (Plan 03, item 3).
+    useEffect(() => {
+        const onKey = (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                setPaletteOpen((open) => !open);
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
+
     return (
         <RuleVersionProvider>
             <BrowserRouter basename={base}>
-                <NavTop />
+                <NavTop onOpenSearch={() => setPaletteOpen(true)} />
                 <div className="main-content">
                     {/* Redirect root to spells, matching Angular routing */}
                     <ErrorBoundary>
@@ -77,6 +92,7 @@ function App() {
                     </ErrorBoundary>
                 </div>
                 <BackToTop />
+                {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
             </BrowserRouter>
         </RuleVersionProvider>
     )

@@ -32,7 +32,8 @@
     gap: 8px;
 }
 
-.navTop-theme-toggle {
+.navTop-theme-toggle,
+.navTop-search-toggle {
     background-color: transparent;
     color: var(--color-header);
     border: 1px solid var(--color-header);
@@ -41,6 +42,11 @@
     line-height: 1.2;
     font-size: 1rem;
     cursor: pointer;
+}
+
+.navTop-search-toggle:hover {
+    background-color: var(--background-color-header-expanded);
+    color: var(--color-header-expanded);
 }
 
 .navTop-theme-toggle:hover {
