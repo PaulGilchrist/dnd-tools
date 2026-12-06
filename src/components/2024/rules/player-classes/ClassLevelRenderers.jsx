@@ -19,11 +19,12 @@ const multiFieldConfigs = {
     barbarian: [
         { field: 'rages', label: 'Rages' },
         singleFieldConfigs.rage_damage,
-        { field: 'weapon_mastery', label: 'Weapon Mastery' },
+        { field: 'weapon_mastery', label: 'Weapon Masteries' },
     ],
     fighter: [
         { field: 'second_wind', label: 'Second Wind' },
-        { field: 'weapon_mastery', label: 'Weapon Mastery' },
+        { field: 'weapon_mastery', label: 'Weapon Masteries' },
+        { field: 'superiority_dice', label: 'Superiority Dice' },
     ],
     monk: [
         { field: 'martial_arts_die', label: 'Martial Arts Die', prefix: 'd' },
@@ -94,7 +95,31 @@ function SorcererInfo({ level }) {
     return <SingleInfo source={level} config={singleFieldConfigs.sorcery_points} />;
 }
 function WarlockInfo({ level }) {
-    return <SingleInfo source={level} config={singleFieldConfigs.eldritch_invocations} />;
+    return (
+        <ClassInfo
+            source={level}
+            config={{ fields: [
+                singleFieldConfigs.eldritch_invocations,
+                { field: 'pact_slot_levels', label: 'Pact Magic Slot Level' },
+            ] }}
+        />
+    );
+}
+
+// `class_specific` carries arcane_recovery_levels (Wizard 1-20) and magical_secrets (Bard 10).
+// Labels mirror the 5e WizardStats / BardStats components so both versions read the same.
+const classSpecificConfig = {
+    fields: [
+        { field: 'arcane_recovery_levels', label: 'Arcane Recovery Levels' },
+        { field: 'magical_secrets', label: 'Magical Secrets' },
+    ],
+};
+
+// NB the caller passes the whole *level*, so the source has to be drilled into `class_specific` —
+// reading `level.arcane_recovery_levels` silently renders nothing.
+function ClassSpecificInfo({ level }) {
+    if (!level || !level.class_specific) return null;
+    return <ClassInfo source={level.class_specific} config={classSpecificConfig} />;
 }
 // ChannelDivinity: conditional suffix (use vs uses) — kept standalone
 function ChannelDivinity({ level }) {
@@ -118,6 +143,7 @@ export {
     ExtraAttacks,
     EnergyInfo,
     SpellcastingInfo,
+    ClassSpecificInfo,
     BarbarianInfo,
     BardicInfo,
     ChannelDivinity,

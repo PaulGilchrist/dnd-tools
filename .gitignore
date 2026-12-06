@@ -29,3 +29,6 @@ dist-ssr
 
 # Coverage reports
 coverage/
+
+# Playwright MCP screenshots
+.playwright-mcp/

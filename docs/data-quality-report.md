@@ -5,7 +5,7 @@ every run. These are flagged for fixing in `dnd-campaign-suite` (the authoritati
 then brought across with `npm run sync-data`. Per the agreed decision, the UI does not
 paper over any of them.
 
-Files checked: 24. Findings: 24 across 8 rules.
+Files checked: 24. Findings: 28 across 9 rules.
 
 ## always-empty (4)
 
@@ -41,6 +41,13 @@ Files checked: 24. Findings: 24 across 8 rules.
 - `npc-names.json` — no hook in dataServiceHooks.js references this file
 - `wild-magic-surge.json` — no hook in dataServiceHooks.js references this file
 - `2024/maneuvers.json` — no hook in dataServiceHooks.js references this file
+
+## singular-plural-keys (4)
+
+- `magic-items.json` — bonuses.ability  vs  bonuses.abilities
+- `monsters.json` — condition_immunities  vs  conditions_immunities
+- `spells.json` — material  vs  materials
+- `2024/classes.json` — skill_proficiency_choices  vs  skill_proficiencies_choices
 
 ## space-in-key (1)
 

@@ -86,8 +86,12 @@ function SpellSlotsInfo({ source, config }) {
         && typeof source.spells_known === 'number' && source.spells_known > 0;
     const showPrepared = config.showPrepared !== false
         && typeof source.prepared_spells === 'number' && source.prepared_spells > 0;
+    // 2024 spells casters carry the ability in camelCase (`spellCastingAbility`); the data is
+    // synced from upstream so the key is not "normalised" here.
+    const showAbility = typeof source.spellCastingAbility === 'string' && source.spellCastingAbility !== '';
+    const showSpellType = typeof source.spell_type === 'string' && source.spell_type !== '';
 
-    if (!showCantrips && !showSpellsKnown && !showPrepared && slots.length === 0) {
+    if (!showCantrips && !showSpellsKnown && !showPrepared && !showAbility && !showSpellType && slots.length === 0) {
         return null;
     }
 
@@ -108,6 +112,18 @@ function SpellSlotsInfo({ source, config }) {
             {showPrepared && (
                 <div>
                     <b>Prepared Spells:</b>&nbsp;{source.prepared_spells}<br />
+                </div>
+            )}
+
+            {showAbility && (
+                <div>
+                    <b>Spellcasting Ability:</b>&nbsp;{source.spellCastingAbility}<br />
+                </div>
+            )}
+
+            {showSpellType && (
+                <div>
+                    <b>Spells:</b>&nbsp;{source.spell_type === 'known' ? 'Known' : 'Prepared'}<br />
                 </div>
             )}
 

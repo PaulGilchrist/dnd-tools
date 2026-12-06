@@ -1,0 +1,17 @@
+/* Scoped styles for the 2024 "Major Options" view. Component-specific only — the shared
+   .major-* / .spell-item rules live in src/components/common/Trait.css. */
+
+.class2024-land-group {
+    margin-bottom: 0.75rem;
+}
+
+.class2024-land-group .spells-grid {
+    margin-top: 0.25rem;
+    padding-left: 1rem;
+}
+
+.major-feature-casting-time {
+    margin-top: 0.25rem;
+    color: var(--color-muted, inherit);
+    font-size: 0.875rem;
+}

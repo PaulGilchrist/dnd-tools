@@ -200,8 +200,8 @@ describe('DATA_FILE_REGISTRY', () => {
 // "no unaccounted paths". Track the flip list in 00-foundation-data-coverage.md.
 
 const PLANS_COMPLETED = new Set([
-    // 'classes.json',
-    // '2024/classes.json',
+    'classes.json',
+    '2024/classes.json',
     // 'monsters.json',
 ]);
 

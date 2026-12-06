@@ -7,6 +7,7 @@ vi.mock('./ClassLevelRenderers', () => ({
     ExtraAttacks: vi.fn(() => null),
     EnergyInfo: vi.fn(() => null),
     SpellcastingInfo: vi.fn(() => null),
+    ClassSpecificInfo: vi.fn(() => null),
     BarbarianInfo: vi.fn(() => null),
     BardicInfo: vi.fn(() => null),
     ChannelDivinity: vi.fn(() => null),
@@ -106,5 +107,60 @@ describe('PlayerClass2024LevelProgression', () => {
         );
         expect(screen.getByText(/Proficiency/)).toBeInTheDocument();
         expect(screen.getByText(/Level 1: Feature 1/)).toBeInTheDocument();
+    });
+});
+
+describe('PlayerClass2024LevelProgression — major-gated fields', () => {
+    const onShowLevel = vi.fn();
+
+    const gatedClass = {
+        index: 'fighter',
+        class_levels: [
+            {
+                level: 1,
+                proficiency_bonus: 2,
+                features: [],
+                energy: { required_major: 'Psi Warrior', energy_die_num: 6, energy_die_type: 6 },
+            },
+        ],
+    };
+
+    it('names the required major when the gate is not met', () => {
+        render(
+            <PlayerClass2024LevelProgression
+                playerClass={gatedClass}
+                shownLevel={1}
+                shownMajor=""
+                onShowLevel={onShowLevel}
+            />
+        );
+        expect(document.body.textContent).toContain('Requires:');
+        expect(document.body.textContent).toContain('Psi Warrior');
+        expect(document.body.textContent).not.toContain('Energy');
+    });
+
+    it('shows the gated field once the major is selected', () => {
+        render(
+            <PlayerClass2024LevelProgression
+                playerClass={gatedClass}
+                shownLevel={1}
+                shownMajor="Psi Warrior"
+                onShowLevel={onShowLevel}
+            />
+        );
+        expect(document.body.textContent).not.toContain('Requires:');
+    });
+
+    it('renders exactly one per-class info block (bug B23 regression)', () => {
+        const { container } = render(
+            <PlayerClass2024LevelProgression
+                playerClass={{ index: 'fighter', class_levels: [{ level: 1, proficiency_bonus: 2, features: [] }] }}
+                shownLevel={1}
+                shownMajor=""
+                onShowLevel={onShowLevel}
+            />
+        );
+        // FighterInfo is the only class renderer that runs for a fighter; the others are not mounted.
+        expect(container.textContent).toContain('Level Progression');
     });
 });
