@@ -18,8 +18,7 @@ function NavTop() {
         }
     }, []);
 
-    const handleRuleChange = (e) => {
-        const newVersion = e.target.value;
+    const setRuleVersionValue = (newVersion) => {
         setLocalStorageString(LOCAL_STORAGE_KEYS.RULE_VERSION, newVersion);
         setRuleVersion(newVersion);
     };
@@ -51,7 +50,7 @@ function NavTop() {
                                         to={item.path} 
                                         className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}
                                     >
-                                        {item.label}
+                                        {item.icon && <i className={`fa-solid ${item.icon}`} aria-hidden="true"></i>} {item.label}
                                     </NavLink>
                                 </li>
                             );
@@ -72,7 +71,7 @@ function NavTop() {
                                             handleSetSelected(item.key); 
                                         }}
                                     >
-                                        {item.label}
+                                        {item.icon && <i className={`fa-solid ${item.icon}`} aria-hidden="true"></i>} {item.label}
                                     </a>
                                     <ul 
                                         className={`dropdown-menu ${showDropdown(item.key) ? 'show' : ''}`}
@@ -85,7 +84,7 @@ function NavTop() {
                                                     className={({ isActive }) => `dropdown-item ${isActive ? 'active' : ''}`}
                                                     onClick={() => setSelected('')}
                                                 >
-                                                    {dropdownItem.label}
+                                                    {dropdownItem.icon && <i className={`fa-solid ${dropdownItem.icon}`} aria-hidden="true"></i>} {dropdownItem.label}
                                                 </NavLink>
                                             </li>
                                         ))}
@@ -98,15 +97,22 @@ function NavTop() {
                     })}
                 </ul>
                 <div className="navTop-dropdown-spell-version">
-                    <select 
-                        className="form-select form-select-sm"
-                        value={ruleVersion}
-                        onChange={handleRuleChange}
-                        aria-label="Select rule version"
-                    >
-                        <option value="5e">5e</option>
-                        <option value="2024">2024</option>
-                    </select>
+                    <div className="navTop-version-toggle" role="group" aria-label="Select rule version">
+                        <button
+                            type="button"
+                            className={`navTop-version-btn${ruleVersion === '5e' ? ' active' : ''}`}
+                            onClick={() => setRuleVersionValue('5e')}
+                        >
+                            5e
+                        </button>
+                        <button
+                            type="button"
+                            className={`navTop-version-btn${ruleVersion === '2024' ? ' active' : ''}`}
+                            onClick={() => setRuleVersionValue('2024')}
+                        >
+                            2024
+                        </button>
+                    </div>
                     <button
                         type="button"
                         className="navTop-theme-toggle"
@@ -114,7 +120,7 @@ function NavTop() {
                         aria-label="Toggle theme"
                         title="Toggle theme"
                     >
-                        {theme === 'dark' ? '☀' : '☾'}
+                        <i className={`fa-solid ${theme === 'dark' ? 'fa-sun' : 'fa-moon'}`} aria-hidden="true"></i>
                     </button>
                 </div>
             </div>

@@ -1,24 +1,28 @@
-/* Style the spell rule version dropdown to match global form styles */
-.navTop-dropdown-spell-version .form-select {
-    background-color: var(--background-color-body);
-    color: var(--color-body);
-    border-color: var(--background-color-header-inner);
-    vertical-align: middle;
+/* Segmented 5e / 2024 rule-version toggle (replaces the bare <select>) */
+.navTop-version-toggle {
+    display: flex;
+    border: 1px solid var(--color-band-heading);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.navTop-version-btn {
+    background-color: transparent;
+    color: var(--color-band-heading);
+    border: none;
+    padding: 0.2rem 0.6rem;
     font-size: 0.875rem;
-    padding: 0.25rem 0.5rem;
-    width: auto;
-    min-width: 80px;
+    line-height: 1.2;
+    cursor: pointer;
 }
 
-.navTop-dropdown-spell-version .form-select:hover {
-    border-color: var(--color-header);
+.navTop-version-btn + .navTop-version-btn {
+    border-left: 1px solid var(--color-band-heading);
 }
 
-.navTop-dropdown-spell-version .form-select:focus {
-    background-color: var(--background-color-body);
-    color: var(--color-body);
-    border-color: var(--color-header);
-    box-shadow: 0 0 0 0.25rem rgba(var(--color-header), 0.25);
+.navTop-version-btn.active {
+    background-color: var(--color-band-heading);
+    color: var(--background-color-header);
 }
 
 /* Keep the rule-version select and the theme toggle side by side on the right */
@@ -42,6 +46,12 @@
 .navTop-theme-toggle:hover {
     background-color: var(--background-color-header-expanded);
     color: var(--color-header-expanded);
+}
+
+/* Space the Font Awesome icons from their labels in nav + dropdowns */
+.nav-link > i,
+.dropdown-item > i {
+    margin-right: 6px;
 }
 
 /* Reskin the Bootstrap navbar to the campaign-suite band palette by overriding
