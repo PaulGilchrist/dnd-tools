@@ -25,10 +25,26 @@ const CANONICAL_SKILLS = [
     'Persuasion', 'Religion', 'Sleight of Hand', 'Stealth', 'Survival',
 ];
 
-/** The shared MANIFEST, imported rather than duplicated. */
+/**
+ * The shared MANIFEST — what `npm run sync-data` copies. Used for the orphaned-file rule, which is
+ * only meaningful for files we fetch.
+ */
 async function loadManifest() {
     const mod = await import('./sync-data.mjs');
     return mod.MANIFEST || [];
+}
+
+/**
+ * Every data file the app consumes, imported from the coverage registry rather than duplicated.
+ *
+ * This is a SUPERSET of the MANIFEST: it also covers the files that exist only here
+ * (names.json, locations.json, rules.json, weapon-properties.json, monster-types/subtypes). Checking
+ * only the MANIFEST meant `names.json` — which now holds the merged npc-names data — was never
+ * quality-checked at all.
+ */
+async function loadCheckedFiles() {
+    const mod = await import('../src/utils/field-configs/index.js');
+    return (mod.DATA_FILE_REGISTRY || []).map((entry) => entry.file);
 }
 
 function walk(node, visit, path = []) {
@@ -373,16 +389,59 @@ function checkDoubledWordKey(data, file) {
     [...found].sort().forEach((key) => add('doubled-word-key', file, key));
 }
 
+// ─── Rule: a list of strings carrying the same value twice ───────────────────────
+// Restricted to homogeneous string lists so a list of objects is never judged. Verified against the
+// whole dataset: 16 lists qualify and every one is a genuine error — `["Action", "Action"]` on
+// Energy Bow, a doubled `blinded` on Flying Sword, and Lizardfolk's male list being a copy of its
+// female list. No false positives.
+function checkDuplicateListValues(data, file) {
+    const visit = (key, value, path) => {
+        if (!Array.isArray(value) || value.length === 0) return;
+        if (!value.every((item) => typeof item === 'string')) return;
+
+        const counts = new Map();
+        value.forEach((item) => counts.set(item, (counts.get(item) || 0) + 1));
+        const repeated = [...counts.entries()].filter(([, count]) => count > 1);
+        if (repeated.length === 0) return;
+
+        const where = [...path, key].join('.');
+        const detail = repeated
+            .map(([item, count]) => `${item} ×${count}`)
+            .slice(0, 3)
+            .join(', ');
+        add('duplicate-list-values', file, `${where} (${value.length} entries): ${detail}`);
+    };
+
+    // Arrays are transparent to `walk`, so detect them one level up instead.
+    const scan = (node, path) => {
+        if (Array.isArray(node)) {
+            visit(path[path.length - 1] || '(root)', node, path.slice(0, -1));
+            node.forEach((item) => scan(item, [...path, '[]']));
+            return;
+        }
+        if (node && typeof node === 'object') {
+            Object.entries(node).forEach(([key, value]) => scan(value, [...path, key]));
+        }
+    };
+
+    scan(data, []);
+}
+
 // ─── Rule: OCR corruption — a lowercase letter flanked by `1` ────────────────────
+// Scans EVERY string, not an allowlist of prose keys. The allowlist used to be
+// description / equipment / text, which missed `2024/spells.json` → `school: "Transn1utation"` —
+// nine corrupted strings exist, and the narrow version reported eight. Verified against the whole
+// dataset: the wide scan returns exactly those nine and no false positives.
 function checkOcrSuspect(data, file) {
-    const pattern = /[a-z]1[a-z]/;
+    const pattern = /\w*[a-z]1[a-z]\w*/g;
     walk(data, (key, value, path) => {
         if (typeof value !== 'string' || value.length < 8) return;
-        if (key === 'description' || key === 'equipment' || key === 'text') {
-            const match = value.match(new RegExp(`\\w*${pattern.source}\\w*`, 'g'));
-            if (match) {
-                add('ocr-suspect', file, `${[...path, key].join('.')}: ${match.slice(0, 3).join(', ')}`);
-            }
+        const match = value.match(pattern);
+        if (match) {
+            const unique = [...new Set(match)];
+            // `walk` passes the ANCESTOR path, so the key has to be appended here.
+            const where = [...path, key].join('.');
+            add('ocr-suspect', file, `${where}: ${unique.slice(0, 3).join(', ')}`);
         }
     });
 }
@@ -406,8 +465,9 @@ function checkOrphanedFiles(manifest) {
 async function main() {
     const writeReport = !process.argv.includes('--stdout');
     const manifest = await loadManifest();
+    const checkedFiles = await loadCheckedFiles();
 
-    manifest.forEach((file) => {
+    checkedFiles.forEach((file) => {
         let data;
         try {
             data = JSON.parse(readFileSync(join(DATA_ROOT, file), 'utf8'));
@@ -429,6 +489,7 @@ async function main() {
         checkSpellAbilityMismatch(data, file);
         checkUnknownSkills(data, file);
         checkOcrSuspect(data, file);
+        checkDuplicateListValues(data, file);
     });
 
     checkOrphanedFiles(manifest);
@@ -447,7 +508,7 @@ async function main() {
         'then brought across with `npm run sync-data`. Per the agreed decision, the UI does not',
         'paper over any of them.',
         '',
-        `Files checked: ${manifest.length}. Findings: ${findings.length} across ${byRule.size} rules.`,
+        `Files checked: ${checkedFiles.length}. Findings: ${findings.length} across ${byRule.size} rules.`,
         '',
     ];
 
