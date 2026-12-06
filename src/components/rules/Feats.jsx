@@ -4,6 +4,7 @@ import { useVersionedData } from '../../hooks/useVersionedData';
 import { useRuleVersion } from '../../context/RuleVersionContext';
 import { scrollIntoView } from '../../data/utils';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
+import { slugify, normaliseIndexParam } from '../../utils/slug';
 import Feat from './Feat';
 import Feat2024 from '../2024/feats/Feat2024';
 import Feat2024Filter from '../2024/feats/Feat2024Filter';
@@ -13,8 +14,9 @@ function Feats() {
     const [searchParams, setSearchParams] = useSearchParams();
     const { ruleVersion } = useRuleVersion();
 
-    // Derive shownCard from URL params (normalize spaces to hyphens to match card indices)
-    const shownCard = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
+    // Derive shownCard from URL params. 2024 feats have no usable id (the card is keyed on
+    // `feat.name`, which contains spaces), so both sides go through the same slugify.
+    const shownCard = normaliseIndexParam(searchParams.get('index') || '');
 
     // Filter state for 2024 feats
     const [filter, setFilter] = useState(() => {
@@ -110,15 +112,20 @@ function Feats() {
                 </div>
             )}
             {is2024 ? (
-                filteredFeats.map((feat) => (
-                    <div key={feat.name} id={feat.name}>
-                        <Feat2024
-                            feat={feat}
-                            expand={shownCard === feat.name}
-                            onExpand={(expanded) => expandCard(feat.name, expanded)}
-                        />
-                    </div>
-                ))
+                filteredFeats.map((feat) => {
+                    const featId = slugify(feat.name);
+                    return (
+                        // No id on the wrapper: Feat2024 already puts the slug on the card, and two
+                        // identical ids in one document is invalid HTML.
+                        <div key={feat.name}>
+                            <Feat2024
+                                feat={feat}
+                                expand={shownCard === featId}
+                                onExpand={(expanded) => expandCard(featId, expanded)}
+                            />
+                        </div>
+                    );
+                })
             ) : (
                 filteredFeats.map((feat) => (
                     <div key={feat.index} id={feat.index}>

@@ -5,7 +5,7 @@ every run. These are flagged for fixing in `dnd-campaign-suite` (the authoritati
 then brought across with `npm run sync-data`. Per the agreed decision, the UI does not
 paper over any of them.
 
-Files checked: 24. Findings: 110 across 12 rules.
+Files checked: 24. Findings: 115 across 14 rules.
 
 ## always-empty (4)
 
@@ -40,6 +40,10 @@ Files checked: 24. Findings: 110 across 12 rules.
 - `classes.json` — Paladin/Ancients: level 3 appears 2 times
 - `classes.json` — Paladin/Vengeance: level 3 appears 2 times
 - `2024/classes.json` — Barbarian: level 3 appears 2 times
+
+## empty-placeholder-object (1)
+
+- `races.json` — [].subraces[].race is {} on all 5 entities that carry it
 
 ## flat-scaling-map (36)
 
@@ -83,6 +87,13 @@ Files checked: 24. Findings: 110 across 12 rules.
 ## key-inconsistency (1)
 
 - `equipment.json` — damage-threshold  vs  damage_threshold
+
+## missing-index (4)
+
+- `fighting-styles.json` — 13 of 13 entities have no `index` (e.g. Archery, Blind Fighting, Defense, Dueling)
+- `2024/maneuvers.json` — 20 of 20 entities have no `index` (e.g. Ambush, Bait and Switch, Commander's Strike, Commanding Presence)
+- `2024/races.json` — 10 of 10 entities have no `index` (e.g. Aasimar, Dragonborn, Dwarf, Elf)
+- `2024/weapon-mastery.json` — 8 of 8 entities have no `index` (e.g. Cleave, Graze, Nick, Push)
 
 ## ocr-suspect (8)
 

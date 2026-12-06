@@ -124,11 +124,14 @@ describe('Feats', () => {
     expect(screen.getByTestId('feat2024-filter')).toBeInTheDocument();
   });
 
-  it('uses feat name as id in 2024 mode', () => {
+  // NB the card id itself is asserted in Feat2024.test.jsx — Feat2024 is mocked here, so the real
+  // `id={slugify(feat.name)}` never renders. What this page owns is passing the same slug as `expand`
+  // and as the `?index=` param, which is what makes a multi-word feat deep-linkable at all.
+  it('passes a slugified id to Feat2024 in 2024 mode', () => {
     useRuleVersionState.ruleVersion = '2024';
-    useVersionedDataState.data = [{ name: 'Actor', type: 'General Feat' }];
+    useVersionedDataState.data = [{ name: 'Ability Score Improvement', type: 'General Feat' }];
     renderWithRouter(<Feats />);
-    expect(document.getElementById('Actor')).toBeInTheDocument();
+    expect(screen.getByTestId('feat2024-Ability Score Improvement')).toBeInTheDocument();
   });
 
   it('passes correct props to Feat2024 component', () => {

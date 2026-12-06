@@ -1,4 +1,9 @@
 import { renderHtmlContent } from '../../../utils/htmlUtils';
+import { asLabel } from '../../../utils/fieldFormatters';
+import { formatAbilityIncreaseAmount } from '../../../utils/raceUtils';
+import { slugify } from '../../../utils/slug';
+import CategoryBadge from '../../common/CategoryBadge';
+import RangeEffects from '../../common/RangeEffects';
 import '../../common/index.css';
 
 function Feat2024({ feat, expand, onExpand }) {
@@ -43,7 +48,7 @@ function Feat2024({ feat, expand, onExpand }) {
     };
 
     return (
-        <div className={`card ${isExpanded ? 'active' : ''}`} id={feat.name}>
+        <div className={`card ${isExpanded ? 'active' : ''}`} id={slugify(feat.name)}>
             <div className="card-header clickable" onClick={toggleDetails}>
                 <div className="card-title">
                     {feat.name.replace(/_/g, ' ')}
@@ -68,14 +73,29 @@ function Feat2024({ feat, expand, onExpand }) {
                         )}
                         
                         {feat.benefits && feat.benefits.length > 0 && (
-                              <div className="benefits-list">
+                            <div className="benefits-list">
                                 <b>Benefits:</b>
                                 <ul>
-                                    {feat.benefits.map((benefit) => (
-                                        <li key={benefit.name}>
-                                            <b>{benefit.name}:</b> {benefit.description}
-                                        </li>
-                                    ))}
+                                    {feat.benefits.map((benefit) => {
+                                        // Most benefits are `{ name, description, type }`; three on the
+                                        // Alert feat are plain strings with no type to badge.
+                                        const key = typeof benefit === 'string'
+                                            ? benefit
+                                            : (benefit.name || benefit.description);
+                                        return typeof benefit === 'string'
+                                            ? <li key={key}>{benefit}</li>
+                                            : (
+                                                <li key={key}>
+                                                    <b>{benefit.name}:</b> {benefit.description}
+                                                    {benefit.type && (
+                                                        <CategoryBadge
+                                                            label={asLabel(benefit.type)}
+                                                            tone="feat-type"
+                                                        />
+                                                    )}
+                                                </li>
+                                            );
+                                    })}
                                 </ul>
                             </div>
                         )}
@@ -85,12 +105,17 @@ function Feat2024({ feat, expand, onExpand }) {
                                 <b>Ability Score Increase:</b>
                                 {feat.ability_score_increase.scores?.map((score) => (
                                     <span key={score} className="ability-score-item">
-                                        &nbsp;{score} +{feat.ability_score_increase.amount}
+                                        {/* `amount` is the string 'variable' on Ability Score
+                                            Improvement; printing "+variable" reads as a bug. */}
+                                        &nbsp;{score} {formatAbilityIncreaseAmount(feat.ability_score_increase.amount)}
                                     </span>
                                 ))}
-                                (max {feat.ability_score_increase.max_value})
+                                {feat.ability_score_increase.max_value !== undefined && (
+                                    <span>&nbsp;(max {feat.ability_score_increase.max_value})</span>
+                                )}
                             </div>
                         )}
+                        <RangeEffects rangeEffects={feat.rangeEffects} />
 
                         {feat.tags && feat.tags.length > 0 && (
                               <div className="tags-container">

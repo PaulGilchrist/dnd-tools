@@ -205,6 +205,10 @@ const PLANS_COMPLETED = new Set([
     'monsters.json',
     'spells.json',
     '2024/spells.json',
+    'feats.json',
+    '2024/feats.json',
+    'races.json',
+    '2024/races.json',
 ]);
 
 describe('real data files', () => {

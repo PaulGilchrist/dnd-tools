@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { slugify } from '../../../utils/slug';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import Feat2024 from './Feat2024';
 
@@ -102,5 +103,33 @@ describe('Feat2024', () => {
         const card = screen.getByText('Alert').closest('.card-header');
         card.click();
         expect(mockOnExpand).toHaveBeenCalled();
+    });
+});
+
+describe('Feat2024 — card id', () => {
+    // 2024 feats are keyed on the slugified name. The old code put the raw name on the card while
+    // the page normalised `?index=` to hyphens, so a multi-word feat could never be deep-linked.
+    it('slugifies a single-word name', () => {
+        render(<Feat2024 feat={{ name: 'Actor', type: 'General Feat' }} expand={false} onExpand={() => {}} />);
+        expect(document.getElementById('actor')).toBeInTheDocument();
+    });
+
+    it('slugifies a multi-word name', () => {
+        render(
+            <Feat2024
+                feat={{ name: 'Ability Score Improvement', type: 'General Feat' }}
+                expand={false}
+                onExpand={() => {}}
+            />
+        );
+        expect(document.getElementById('ability-score-improvement')).toBeInTheDocument();
+        expect(document.getElementById('Ability Score Improvement')).toBeNull();
+    });
+
+    it('produces distinct ids for every 2024 feat name', () => {
+        const names = ['Actor', 'Alert', 'Athlete', 'Ability Score Improvement',
+            'Boon Of Combat Prowess', 'Crossbow Expert', 'Great Weapon Master'];
+        const ids = names.map((name) => slugify(name));
+        expect(new Set(ids).size).toBe(ids.length);
     });
 });
