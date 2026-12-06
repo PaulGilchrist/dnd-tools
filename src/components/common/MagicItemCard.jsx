@@ -1,6 +1,10 @@
 import { useState, useEffect } from 'react';
 import { renderHtmlContent } from '../../utils/htmlUtils';
 import CategoryBadge from './CategoryBadge';
+import MagicItemTables from './MagicItemTables';
+import MagicItemArtifact from './MagicItemArtifact';
+import MagicItemTraits from './MagicItemTraits';
+import MagicItemStats from './MagicItemStats';
 
 /**
  * Common MagicItemCard component - Displays magic item details
@@ -121,13 +125,18 @@ function MagicItemCard({ magicItem, expand, onExpand, onBookmarkChange, sectionR
                                    {sectionRenderers.ResistancesImmunities && <sectionRenderers.ResistancesImmunities magicItem={magicItem} />}
                                    {sectionRenderers.Curse && <sectionRenderers.Curse magicItem={magicItem} />}
                                    {sectionRenderers.Sentience && <sectionRenderers.Sentience magicItem={magicItem} />}
-                                   {sectionRenderers.ItemSlot && <sectionRenderers.ItemSlot magicItem={magicItem} />}
-                                   {sectionRenderers.UsageLimit && <sectionRenderers.UsageLimit magicItem={magicItem} />}
                                    {sectionRenderers.Duration && <sectionRenderers.Duration magicItem={magicItem} />}
                                    {sectionRenderers.ActionTypes && <sectionRenderers.ActionTypes magicItem={magicItem} />}
                                    {sectionRenderers.Properties && <sectionRenderers.Properties magicItem={magicItem} />}
                                </>
                            )}
+
+                           {/* Plan 06 blocks. Rendered unconditionally — there is one magic-item dataset, so
+                           these do not depend on `sectionRenderers` being passed. */}
+                           <MagicItemStats magicItem={magicItem} />
+                           <MagicItemTables magicItem={magicItem} />
+                           <MagicItemArtifact artifactProperties={magicItem.artifactProperties} />
+                           <MagicItemTraits magicItem={magicItem} />
                        </div>
                    </div>
                )}

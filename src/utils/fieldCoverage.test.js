@@ -209,6 +209,7 @@ const PLANS_COMPLETED = new Set([
     '2024/feats.json',
     'races.json',
     '2024/races.json',
+    'magic-items.json',
 ]);
 
 describe('real data files', () => {

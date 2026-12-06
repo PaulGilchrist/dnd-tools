@@ -52,7 +52,7 @@ vi.mock('../common/MagicItemSections', () => ({
 }));
 
 vi.mock('../adapters/magicItemAdapters', () => ({
-    normalizeMagicItem2024: vi.fn((item) => item),
+    normalizeMagicItem: vi.fn((item) => item),
 }));
 
 vi.mock('../2024/magic-items/MagicItems2024FilterForm', () => ({

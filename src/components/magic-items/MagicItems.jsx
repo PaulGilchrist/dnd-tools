@@ -5,7 +5,7 @@ import { scrollIntoView } from '../../data/utils';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import MagicItemCard from '../common/MagicItemCard';
 import MagicItemSections from '../common/MagicItemSections';
-import { normalizeMagicItem2024 } from '../adapters/magicItemAdapters';
+import { normalizeMagicItem } from '../adapters/magicItemAdapters';
 import MagicItems2024FilterForm from '../2024/magic-items/MagicItems2024FilterForm';
 
 const defaultFilter = {
@@ -193,7 +193,7 @@ function MagicItems() {
     }
 
     // Normalize using the consolidated (2024-style) data shape
-    const normalizeItem = normalizeMagicItem2024;
+    const normalizeItem = normalizeMagicItem;
     const sectionRenderers = MagicItemSections;
 
     // Filter form component

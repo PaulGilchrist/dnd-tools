@@ -1,5 +1,9 @@
 import React from 'react';
 import { renderHtmlContent } from '../../utils/htmlUtils';
+// SpellCasting and Bonuses moved to their own modules once the missing fields were added; they are
+// re-exported here so `sectionRenderers` keeps its existing shape.
+import { SpellCasting } from './MagicItemSpellcasting';
+import { Bonuses } from './MagicItemBonuses';
 
 /**
  * Helper function to render charge system info
@@ -30,32 +34,6 @@ function ChargeSystem({ magicItem }) {
 }
 
 /**
- * Helper function to render spell casting info
- */
-function SpellCasting({ magicItem }) {
-    if (!magicItem.spellCasting) return null;
-    
-    const { save_dc, attack_bonus, spells } = magicItem.spellCasting;
-    const parts = [];
-    
-    if (save_dc) {
-        parts.push(`<b>Save DC:</b> ${save_dc}`);
-      }
-    if (attack_bonus) {
-        parts.push(`<b>Spell Attack Bonus:</b> ${attack_bonus}`);
-      }
-    
-    if (spells && spells.length > 0) {
-        parts.push('<b>Spells:</b>');
-        spells.forEach(spell => {
-            parts.push(`- ${spell.name} (${spell.level} level, ${spell.charge_cost} charge${spell.charge_cost > 1 ? 's' : ''})`);
-            });
-        }
-    
-    return <div dangerouslySetInnerHTML={renderHtmlContent(parts.join('<br />'))} />;
-}
-
-/**
  * Helper function to render damage info
  */
 function Damage({ magicItem }) {
@@ -79,37 +57,20 @@ function Damage({ magicItem }) {
  */
 function SavingThrows({ magicItem }) {
     if (!magicItem.savingThrows || magicItem.savingThrows.length === 0) return null;
-    
+
     const parts = ['<b>Saving Throws:</b>'];
-    magicItem.savingThrows.forEach(st => {
-        parts.push(`DC ${st.dc} ${st.ability}: ${st.effect_on_fail}`);
+    magicItem.savingThrows.forEach((st) => {
+        // 11 entries carry a `skill` alongside `ability` (Bag of Devouring: Strength / Athletics).
+        const check = st.skill ? `${st.ability} (${st.skill})` : st.ability;
+        // `effect_on_fail` is optional — Scroll of Protection carries only an `effect_on_success`,
+        // which used to print "DC 15 Charisma: undefined".
+        const fail = st.effect_on_fail ? `: ${st.effect_on_fail}` : '';
+        parts.push(`DC ${st.dc} ${check}${fail}`);
         if (st.effect_on_success) {
             parts.push(`     (Success: ${st.effect_on_success})`);
             }
         });
-    
-    return <div dangerouslySetInnerHTML={renderHtmlContent(parts.join('<br />'))} />;
-}
 
-/**
- * Helper function to render bonuses
- */
-function Bonuses({ magicItem }) {
-    if (!magicItem.bonuses) return null;
-    
-    const { attack_bonus, damage_bonus, ac_bonus, saving_throw_bonus, ability_check_bonus, ability_score_increase } = magicItem.bonuses;
-    const parts = ['<b>Bonuses:</b>'];
-    
-    if (attack_bonus) parts.push(`<b>Attack Bonus:</b> +${attack_bonus}`);
-    if (damage_bonus) parts.push(`<b>Damage Bonus:</b> +${damage_bonus}`);
-    if (ac_bonus) parts.push(`<b>AC Bonus:</b> +${ac_bonus}`);
-    if (saving_throw_bonus) parts.push(`<b>Saving Throw Bonus:</b> +${saving_throw_bonus}`);
-    if (ability_check_bonus) parts.push(`<b>Ability Check Bonus:</b> +${ability_check_bonus}`);
-    
-    if (ability_score_increase) {
-        parts.push(`<b>Ability Score Increase:</b> +${ability_score_increase.amount} to ${ability_score_increase.ability} (max ${ability_score_increase.maximum})`);
-      }
-    
     return <div dangerouslySetInnerHTML={renderHtmlContent(parts.join('<br />'))} />;
 }
 
@@ -179,37 +140,24 @@ function Curse({ magicItem }) {
 function Sentience({ magicItem }) {
     if (!magicItem.sentience) return null;
     
-    const { alignment, intelligence, wisdom, charisma, languages, personality, purpose, communication } = magicItem.sentience;
+    // `purpose` is read but absent from all 14 sentient items; kept because it is a plausible key.
+    const {
+        alignment, intelligence, wisdom, charisma, languages,
+        personality, purpose, communication, darkvision,
+    } = magicItem.sentience;
     const parts = [];
-    
+
     if (alignment) parts.push(`<b>Alignment:</b> ${alignment}`);
     if (intelligence) parts.push(`<b>Intelligence:</b> ${intelligence}`);
     if (wisdom) parts.push(`<b>Wisdom:</b> ${wisdom}`);
     if (charisma) parts.push(`<b>Charisma:</b> ${charisma}`);
+    if (darkvision) parts.push(`<b>Darkvision:</b> ${darkvision} ft.`);
     if (languages) parts.push(`<b>Languages:</b> ${languages.join(', ')}`);
     if (personality) parts.push(`<b>Personality:</b> ${personality}`);
     if (purpose) parts.push(`<b>Purpose:</b> ${purpose}`);
     if (communication) parts.push(`<b>Communication:</b> ${communication}`);
-    
+
     return <div dangerouslySetInnerHTML={renderHtmlContent(parts.join('<br />'))} />;
-}
-
-/**
- * Helper function to render item slot info
- */
-function ItemSlot({ magicItem }) {
-    if (!magicItem.itemSlot) return null;
-    
-    return <div><b>Item Slot:</b> {magicItem.itemSlot}</div>;
-}
-
-/**
- * Helper function to render usage limit
- */
-function UsageLimit({ magicItem }) {
-    if (!magicItem.usageLimit) return null;
-    
-    return <div><b>Usage Limit:</b> {magicItem.usageLimit}</div>;
 }
 
 /**
@@ -259,8 +207,6 @@ export {
     ResistancesImmunities,
     Curse,
     Sentience,
-    ItemSlot,
-    UsageLimit,
     Duration,
     ActionTypes,
     Properties,
@@ -278,8 +224,6 @@ export default {
     ResistancesImmunities,
     Curse,
     Sentience,
-    ItemSlot,
-    UsageLimit,
     Duration,
     ActionTypes,
     Properties,

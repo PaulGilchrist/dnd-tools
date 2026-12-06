@@ -5,7 +5,7 @@ every run. These are flagged for fixing in `dnd-campaign-suite` (the authoritati
 then brought across with `npm run sync-data`. Per the agreed decision, the UI does not
 paper over any of them.
 
-Files checked: 24. Findings: 115 across 14 rules.
+Files checked: 24. Findings: 116 across 15 rules.
 
 ## always-empty (4)
 
@@ -34,6 +34,10 @@ Files checked: 24. Findings: 115 across 14 rules.
 - `2024/spells.json` — True Strike: damage_at_slot_level is keyed 0/5/11/17 — character-level scaling stored under a slot-level key
 - `2024/spells.json` — Vicious Mockery: damage_at_slot_level is keyed 0/5/11/17 — character-level scaling stored under a slot-level key
 - `2024/spells.json` — Word of Radiance: damage_at_slot_level is keyed 0/5/11/17 — character-level scaling stored under a slot-level key
+
+## doubled-word-key (1)
+
+- `magic-items.json` — disadvantage_disadvantage
 
 ## duplicate-level (3)
 

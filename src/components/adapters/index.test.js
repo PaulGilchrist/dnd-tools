@@ -14,8 +14,8 @@ describe('adapters/index', () => {
         expect(typeof adapters.normalizeSpell2024).toBe('function');
     });
 
-    it('exports normalizeMagicItem2024', () => {
-        expect(typeof adapters.normalizeMagicItem2024).toBe('function');
+    it('exports normalizeMagicItem', () => {
+        expect(typeof adapters.normalizeMagicItem).toBe('function');
     });
 
     it('exports exactly 4 adapter functions', () => {
@@ -23,7 +23,7 @@ describe('adapters/index', () => {
             'normalizeMonster2024',
             'normalizeSpell5e',
             'normalizeSpell2024',
-            'normalizeMagicItem2024'
+            'normalizeMagicItem'
         ];
         expect(Object.keys(adapters)).toHaveLength(expectedExports.length);
         expectedExports.forEach(name => {
