@@ -1,7 +1,19 @@
 import { useEffect } from 'react';
 import { scrollIntoView } from '../../../data/utils';
 import { renderHtmlContent } from '../../../utils/htmlUtils';
-import { getPrerequisites } from '../../../utils/classUtils.js';
+import { getNameString } from '../../../utils/monsterUtils';
+import { getPrerequisites } from '../../../utils/classUtils';
+import { SpellSlotsInfo } from '../../common/FieldInfo';
+import SubclassSpecificInfo from './SubclassSpecificInfo';
+import ClassFeatureItem from './ClassFeatureItem';
+
+// Paladin/Ancients and Paladin/Vengeance each carry TWO class_levels entries at level 3 (the two
+// half of the oath's Channel Divinity), so `level` alone is not a unique React key. The feature
+// names disambiguate them.
+const subclassLevelKey = (level) => {
+    const names = (level.features || []).map((feature) => feature.name).join('|');
+    return names ? `${level.level}-${names}` : `level-${level.level}`;
+};
 
 function PlayerClassSubclasses({ playerClass, shownLevel, shownSubclass, onShowSubclass, getSpells, subclassFeatures }) {
     useEffect(() => {
@@ -24,8 +36,8 @@ function PlayerClassSubclasses({ playerClass, shownLevel, shownSubclass, onShowS
                 <div className="playerClass-subclass-group">
                     {playerClass.subclasses.map((subclass) => (
                         <div key={subclass.index} className="btn-group">
-                            <button 
-                                type="button" 
+                            <button
+                                type="button"
                                 className={`btn btn-outline-primary playerClass-btn-subclass ${shownSubclass === subclass.index ? 'active' : ''}`}
                                 onClick={() => onShowSubclass(subclass.index)}
                             >
@@ -41,6 +53,21 @@ function PlayerClassSubclasses({ playerClass, shownLevel, shownSubclass, onShowS
                             <div className="playerClass-subtext">
                                 <strong>{subclass.subclass_flavor} - {subclass.name}</strong> - <span dangerouslySetInnerHTML={renderHtmlContent(subclass.description)} /><br />
                                 <br/>
+                                {subclass.bonus_proficiencies && subclass.bonus_proficiencies.length > 0 && (
+                                    <div>
+                                        <b>Bonus Proficiencies:</b>&nbsp;{getNameString(subclass.bonus_proficiencies)}<br />
+                                    </div>
+                                )}
+                                {typeof subclass.bonus_skill_proficiencies === 'number' && (
+                                    <div>
+                                        <b>Bonus Skill Proficiencies:</b>&nbsp;{subclass.bonus_skill_proficiencies}<br />
+                                    </div>
+                                )}
+                                {typeof subclass.hit_point_bonus_per_level === 'number' && subclass.hit_point_bonus_per_level !== 0 && (
+                                    <div>
+                                        <b>Hit Points per Level:</b>&nbsp;+{subclass.hit_point_bonus_per_level}<br />
+                                    </div>
+                                )}
                                 {/* Subclass Spells */}
                                 {subclass.spells && (
                                     <div className="playerClass-margin-bottom-small">
@@ -48,19 +75,15 @@ function PlayerClassSubclasses({ playerClass, shownLevel, shownSubclass, onShowS
                                         <div dangerouslySetInnerHTML={renderHtmlContent(getSpells(subclass.spells))} className="playerClass-spell-list" />
                                     </div>
                                 )}
-                                {/* Features that are not level specific */}
+                                {/* Features that are not level specific.
+                                    NOTE: this array is empty for all 40 subclasses in the current
+                                    data. The guard is kept deliberately so a future upstream change
+                                    still renders rather than being silently dropped (plan 01, B6). */}
                                 {subclass.features && subclass.features.length > 0 && (
                                     <div>
                                         {subclass.features.map((feature) => (
                                             <div key={feature.name}>
-                                                <div className="playerClass-feature">
-                                                    <b>{feature.name}:</b>&nbsp;
-                                                  {feature.description && (
-                                                          <div className="margin-bottom-small">
-                                                              <span dangerouslySetInnerHTML={renderHtmlContent(feature.description)} />
-                                                          </div>
-                                                      )}
-                                                </div>
+                                                <ClassFeatureItem feature={feature} />
                                                 {feature.prerequisites && feature.prerequisites.length > 0 && (
                                                     <div>
                                                         <b>Prerequisites:</b>&nbsp;{getPrerequisites(feature.prerequisites)}<br />
@@ -75,87 +98,26 @@ function PlayerClassSubclasses({ playerClass, shownLevel, shownSubclass, onShowS
                                     <div>
                                         {subclassFeatures.map((feature) => (
                                             <div key={`${feature.name}-${feature.level}`}>
-                                                <div className="playerClass-feature">
-                                                    <b>{feature.name}:</b>&nbsp;
-                                                  {feature.description && (
-                                                          <div>
-                                                              <span dangerouslySetInnerHTML={renderHtmlContent(feature.description)} />
-                                                          </div>
-                                                      )}
-                                                    {feature.details && (
-                                                        <div>
-                                                            <span dangerouslySetInnerHTML={renderHtmlContent(feature.details)} />
-                                                        </div>
-                                                    )}
-                                                </div>
+                                                <ClassFeatureItem feature={feature} />
                                                 <br />
                                             </div>
                                         ))}
                                     </div>
                                 )}
-                                {/* Subclass Spellcasting by Level */}
+                                {/* Subclass Spellcasting + subclass_specific by Level */}
                                 {currentSubclass && currentSubclass.class_levels && (
                                     <div className="playerClass-subtext">
                                         {currentSubclass.class_levels.map((level) => (
-                                            <div key={level.level}>
-                                                {level.spellcasting && level.level === shownLevel && (
+                                            <div key={subclassLevelKey(level)}>
+                                                {level.level === shownLevel && (
                                                     <div>
-                                                        {level.spellcasting.cantrips_known > 0 && (
-                                                            <div>
-                                                                <b>Cantrips Known:</b>&nbsp;{level.spellcasting.cantrips_known}<br />
-                                                            </div>
+                                                        {level.spellcasting && (
+                                                            <SpellSlotsInfo
+                                                                source={level.spellcasting}
+                                                                config={{ maxLevel: 9 }}
+                                                            />
                                                         )}
-                                                        {level.spellcasting.spells_known > 0 && (
-                                                            <div>
-                                                                <b>Spells Known:</b>&nbsp;{level.spellcasting.spells_known}<br />
-                                                            </div>
-                                                        )}
-                                                        {level.spellcasting.spell_slots_level_1 > 0 && (
-                                                            <div>
-                                                                <b>Spell Slots:</b><br />
-                                                                &nbsp;&nbsp;&nbsp;&nbsp;{level.spellcasting.spell_slots_level_1} of level 1<br />
-                                                            </div>
-                                                        )}
-                                                        {level.spellcasting.spell_slots_level_2 > 0 && (
-                                                            <div>
-                                                                &nbsp;&nbsp;&nbsp;&nbsp;{level.spellcasting.spell_slots_level_2} of level 2<br />
-                                                            </div>
-                                                        )}
-                                                        {level.spellcasting.spell_slots_level_3 > 0 && (
-                                                            <div>
-                                                                &nbsp;&nbsp;&nbsp;&nbsp;{level.spellcasting.spell_slots_level_3} of level 3<br />
-                                                            </div>
-                                                        )}
-                                                        {level.spellcasting.spell_slots_level_4 > 0 && (
-                                                            <div>
-                                                                &nbsp;&nbsp;&nbsp;&nbsp;{level.spellcasting.spell_slots_level_4} of level 4<br />
-                                                            </div>
-                                                        )}
-                                                        {level.spellcasting.spell_slots_level_5 > 0 && (
-                                                            <div>
-                                                                &nbsp;&nbsp;&nbsp;&nbsp;{level.spellcasting.spell_slots_level_5} of level 5<br />
-                                                            </div>
-                                                        )}
-                                                        {level.spellcasting.spell_slots_level_6 > 0 && (
-                                                            <div>
-                                                                &nbsp;&nbsp;&nbsp;&nbsp;{level.spellcasting.spell_slots_level_6} of level 6<br />
-                                                            </div>
-                                                        )}
-                                                        {level.spellcasting.spell_slots_level_7 > 0 && (
-                                                            <div>
-                                                                &nbsp;&nbsp;&nbsp;&nbsp;{level.spellcasting.spell_slots_level_7} of level 7<br />
-                                                            </div>
-                                                        )}
-                                                        {level.spellcasting.spell_slots_level_8 > 0 && (
-                                                            <div>
-                                                                &nbsp;&nbsp;&nbsp;&nbsp;{level.spellcasting.spell_slots_level_8} of level 8<br />
-                                                            </div>
-                                                        )}
-                                                        {level.spellcasting.spell_slots_level_9 > 0 && (
-                                                            <div>
-                                                                &nbsp;&nbsp;&nbsp;&nbsp;{level.spellcasting.spell_slots_level_9} of level 9<br />
-                                                            </div>
-                                                        )}
+                                                        <SubclassSpecificInfo subclassSpecific={level.subclass_specific} />
                                                     </div>
                                                 )}
                                             </div>

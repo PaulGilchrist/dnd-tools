@@ -5,6 +5,7 @@ import { useRuleVersion } from '../../../context/RuleVersionContext';
 import { scrollIntoView } from '../../../data/utils';
 import PlayerClass from './PlayerClass';
 import PlayerClass2024 from '../../2024/rules/player-classes/PlayerClass2024';
+import './PlayerClasses.css';
 
 const headerConfig = {
     '5e': {
@@ -49,7 +50,7 @@ function PlayerClasses() {
     const header = headerConfig[ruleVersion] || headerConfig['5e'];
 
     return (
-        <div className="list">
+        <div className="list player-class-page">
             <div className="page-header">
                 <h1 className="card-title">{header.title}</h1>
                 <p className="page-description">{header.description}</p>

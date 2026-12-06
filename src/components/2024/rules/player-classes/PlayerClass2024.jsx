@@ -48,8 +48,8 @@ function PlayerClass2024({ playerClass, expand, onExpand }) {
     };
 
     const handleToggle = () => {
+        // toggleDetails() already forwards to onExpand; calling it again fired onExpand twice.
         toggleDetails();
-        onExpand(!isExpanded);
     };
 
     if (!playerClass) {

@@ -32,7 +32,7 @@ function PlayerClass2024Majors({ playerClass, shownMajor, onShowMajor }) {
             </p>
             
             {playerClass.majors.map((major) => (
-                <div key={major.name} className="card w-100 major-card">
+                <div key={major.name} id={`major-${major.name}`} className="card w-100 major-card">
                     <div 
                         className="card-header clickable major-header"
                         onClick={() => toggleMajor(major.name)}

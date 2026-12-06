@@ -49,6 +49,12 @@ function SpellcastingInfo({ spellcasting }) {
                 </div>
             )}
 
+            {spellcasting.spell_type && (
+                <div>
+                    <b>Spells:</b>&nbsp;{spellcasting.spell_type === 'known' ? 'Known' : 'Prepared'}<br />
+                </div>
+            )}
+
             {renderSpellSlots().length > 0 && (
                 <div>
                     <b>Spell Slots:</b><br />

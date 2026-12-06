@@ -32,7 +32,9 @@ function Cell({ value, forceHtml }) {
  *
  * @param {object} props
  * @param {object} props.source
- * @param {object} props.config - { field, label, verb? }
+ * @param {object} props.config - { field, label?, verb?, transform? }
+ *   `label` omitted renders no bold heading (for options nested under a feature description).
+ *   `transform` maps the `from` list before display (e.g. stripping a category prefix).
  */
 function ChoiceInfo({ source, config }) {
     if (!config || !config.field) return null;
@@ -43,11 +45,14 @@ function ChoiceInfo({ source, config }) {
 
     const verb = config.verb || 'Choose';
     const count = choice.choose === undefined ? '' : `${choice.choose} `;
+    const from = typeof config.transform === 'function'
+        ? config.transform(choice.from)
+        : choice.from;
 
     return (
         <div>
-            <b>{config.label}:</b>&nbsp;
-            {verb} {count}from {asList(choice.from)}
+            {config.label && (<><b>{config.label}:</b>&nbsp;</>)}
+            {verb} {count}from {asList(from)}
         </div>
     );
 }
