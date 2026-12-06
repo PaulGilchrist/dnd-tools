@@ -1,5 +1,5 @@
 import React from 'react';
-import { SingleInfo, ClassInfo, SpellSlotsInfo } from './ClassInfoComponents';
+import { SingleInfo, ClassInfo, SpellSlotsInfo } from '../../../common/FieldInfo';
 
 // Generic field configs for single-value properties
 const singleFieldConfigs = {
@@ -19,7 +19,7 @@ const multiFieldConfigs = {
     barbarian: [
         { field: 'rages', label: 'Rages' },
         singleFieldConfigs.rage_damage,
-        { field: 'weapon_mastery', label: 'Weapon Mastery', condition: (level) => level.weapon_mastery && 'Fighter' !== 'Fighter' },
+        { field: 'weapon_mastery', label: 'Weapon Mastery' },
     ],
     fighter: [
         { field: 'second_wind', label: 'Second Wind' },
@@ -65,36 +65,36 @@ function EnergyInfo({ energy }) {
 // Spellcasting: generic spell slots
 function SpellcastingInfo({ spellcasting }) {
     if (!spellcasting) return null;
-    return <SpellSlotsInfo spellcasting={spellcasting} config={spellSlotConfig} />;
+    return <SpellSlotsInfo source={spellcasting} config={spellSlotConfig} />;
 }
 
 // Class-specific wrappers using generic ClassInfo
 function BarbarianInfo({ level }) {
-    return <ClassInfo level={level} config={{ fields: multiFieldConfigs.barbarian }} />;
+    return <ClassInfo source={level} config={{ fields: multiFieldConfigs.barbarian }} />;
 }
 function BardicInfo({ level }) {
-    return <SingleInfo level={level} config={{ field: 'bardic_die', label: 'Bardic Die', prefix: 'd' }} />;
+    return <SingleInfo source={level} config={{ field: 'bardic_die', label: 'Bardic Die', prefix: 'd' }} />;
 }
 function DruidInfo({ level }) {
-    return <ClassInfo level={level} config={{ fields: multiFieldConfigs.druid }} />;
+    return <ClassInfo source={level} config={{ fields: multiFieldConfigs.druid }} />;
 }
 function FighterInfo({ level }) {
-    return <ClassInfo level={level} config={{ fields: multiFieldConfigs.fighter }} />;
+    return <ClassInfo source={level} config={{ fields: multiFieldConfigs.fighter }} />;
 }
 function MonkInfo({ level }) {
-    return <ClassInfo level={level} config={{ fields: multiFieldConfigs.monk }} />;
+    return <ClassInfo source={level} config={{ fields: multiFieldConfigs.monk }} />;
 }
 function RangerInfo({ level }) {
-    return <SingleInfo level={level} config={singleFieldConfigs.favored_enemy} />;
+    return <SingleInfo source={level} config={singleFieldConfigs.favored_enemy} />;
 }
 function RogueInfo({ level }) {
-    return <SingleInfo level={level} config={{ field: 'sneak_attack_num_d6', label: 'Sneak Attack', suffix: 'd6' }} />;
+    return <SingleInfo source={level} config={{ field: 'sneak_attack_num_d6', label: 'Sneak Attack', suffix: 'd6' }} />;
 }
 function SorcererInfo({ level }) {
-    return <SingleInfo level={level} config={singleFieldConfigs.sorcery_points} />;
+    return <SingleInfo source={level} config={singleFieldConfigs.sorcery_points} />;
 }
 function WarlockInfo({ level }) {
-    return <SingleInfo level={level} config={singleFieldConfigs.eldritch_invocations} />;
+    return <SingleInfo source={level} config={singleFieldConfigs.eldritch_invocations} />;
 }
 // ChannelDivinity: conditional suffix (use vs uses) — kept standalone
 function ChannelDivinity({ level }) {
@@ -108,7 +108,7 @@ function ChannelDivinity({ level }) {
 // ExtraAttacks: generic single-field
 function ExtraAttacks({ level }) {
     if (level?.extra_attacks > 0) {
-        return <SingleInfo level={level} config={{ field: 'extra_attacks', label: 'Extra Attacks' }} />;
+        return <SingleInfo source={level} config={{ field: 'extra_attacks', label: 'Extra Attacks' }} />;
     }
     return null;
 }

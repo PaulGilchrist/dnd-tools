@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { Feats2024, ExtraAttacks, EnergyInfo, SpellcastingInfo, BarbarianInfo, BardicInfo, ChannelDivinity, DruidInfo, FighterInfo, MonkInfo, RangerInfo, RogueInfo, SorcererInfo, WarlockInfo } from './ClassLevelRenderers';
+import { SpellSlotsInfo } from '../../../common/FieldInfo';
 
 describe('Feats2024', () => {
     it('returns null when level is not provided', () => {
@@ -79,9 +80,34 @@ describe('EnergyInfo', () => {
 });
 
 describe('SpellcastingInfo', () => {
+    // The old SpellSlotsInfo always rendered an empty wrapper div; the generic SpellSlotsInfo in
+    // src/components/common/FieldInfo.jsx returns null when there is nothing to show. This test's
+    // title always described the null case — its assertion was the thing that was wrong.
     it('returns null when no spellcasting info', () => {
         const { container } = render(<SpellcastingInfo spellcasting={{}} />);
-        expect(container.firstChild).not.toBeNull();
+        expect(container.firstChild).toBeNull();
+    });
+
+    it('returns null when spellcasting is undefined', () => {
+        const { container } = render(<SpellcastingInfo spellcasting={undefined} />);
+        expect(container.firstChild).toBeNull();
+    });
+
+    it('renders spells known when present', () => {
+        render(<SpellcastingInfo spellcasting={{ spells_known: 4 }} />);
+        expect(screen.getByText(/Spells Known/)).toBeInTheDocument();
+        expect(screen.getByText(/4/)).toBeInTheDocument();
+    });
+
+    it('hides spells known when showSpellsKnown is false', () => {
+        const { container } = render(
+            <SpellSlotsInfo
+                source={{ spells_known: 4, cantrips_known: 2 }}
+                config={{ maxLevel: 9, showSpellsKnown: false }}
+            />
+        );
+        expect(container.textContent).not.toContain('Spells Known');
+        expect(container.textContent).toContain('Cantrips Known');
     });
 
     it('displays cantrips known', () => {

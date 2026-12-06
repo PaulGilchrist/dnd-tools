@@ -19,6 +19,9 @@
     "preview": "vite preview",
     "sync-data": "node scripts/sync-data.mjs",
     "sync-data:check": "node scripts/sync-data.mjs --check",
+    "check-data": "node scripts/check-data-coverage.mjs",
+    "check-data:strict": "node scripts/check-data-coverage.mjs --strict",
+    "check-data-quality": "node scripts/check-data-quality.mjs",
     "deploy": "gh-pages -d dist"
   },
   "dependencies": {

@@ -28,7 +28,9 @@ const DEST = join(REPO_ROOT, 'public', 'data');
 
 // The shared/authoritative manifest (17 × 5e + 7 × 2024). Keep in sync with
 // .opencode/plans/02-data-sync.md.
-const MANIFEST = [
+// Exported so scripts/check-data-coverage.mjs and scripts/check-data-quality.mjs can reuse it
+// rather than keeping a second copy of the list.
+export const MANIFEST = [
     // 5e
     'ability-scores.json',
     'actions.json',
@@ -134,4 +136,9 @@ function main() {
     }
 }
 
-main();
+// Only run when executed directly, so importing MANIFEST does not trigger a sync.
+const invokedDirectly = process.argv[1]
+    && fileURLToPath(import.meta.url) === resolve(process.argv[1]);
+if (invokedDirectly) {
+    main();
+}
