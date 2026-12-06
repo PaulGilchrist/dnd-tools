@@ -30,3 +30,21 @@ export const getLevelText = (level) => {
             return level + 'th-level';
     }
 };
+
+/**
+ * Map a spell level number to a colour tier for the category badge.
+ * Tiers align with campaign-suite's spell-level tokens:
+ * cantrip (0), low (1-4), mid (5-7), high (8-9).
+ */
+export const getSpellLevelTier = (level) => {
+    if (level === 0) {
+        return 'cantrip';
+    }
+    if (level <= 4) {
+        return 'low';
+    }
+    if (level <= 7) {
+        return 'mid';
+    }
+    return 'high';
+};

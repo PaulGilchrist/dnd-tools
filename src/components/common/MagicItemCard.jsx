@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { renderHtmlContent } from '../../utils/htmlUtils';
+import CategoryBadge from './CategoryBadge';
 
 /**
  * Common MagicItemCard component - Displays magic item details
@@ -47,10 +48,13 @@ function MagicItemCard({ magicItem, expand, onExpand, onBookmarkChange, sectionR
                    <div onClick={toggleDetails}>
                        <div className="card-title">{magicItem.name}</div>
                        <div>
-                           <i>{magicItem.type}, {magicItem.rarity}</i>
-                           {magicItem.requiresAttunement && (
-                               <span>, Requires Attunement</span>
-                           )}
+                           <span className="card-badges">
+                               <CategoryBadge label={magicItem.type} tone="magic-item-type" />
+                               <CategoryBadge label={magicItem.rarity} tone="magic-item-rarity" />
+                               {magicItem.requiresAttunement && (
+                                   <CategoryBadge label="Attunement" tone="magic-item-attunement" />
+                               )}
+                           </span>
                            {magicItem.subtype && (
                                <span>, {magicItem.subtype}</span>
                            )}

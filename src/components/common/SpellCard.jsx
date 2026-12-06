@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import SpellDetails from './SpellDetails';
-import { getLevelText } from '../../utils/spellUtils';
+import CategoryBadge from './CategoryBadge';
+import { getLevelText, getSpellLevelTier } from '../../utils/spellUtils';
 
 /**
  * SpellCard component - Displays spell details
@@ -50,7 +51,8 @@ function SpellCard({ spell, expand, onExpand, onKnownChange, onPreparedChange })
             <div className="card-header clickable" onClick={toggleDetails}>
                 <div>
                     <div className="card-title">{spell.name}</div>
-                    <i>{getLevelText(spell.level)}&nbsp;{spell.school && spell.school.toLowerCase()}</i>
+                    <CategoryBadge label={getLevelText(spell.level)} tone={getSpellLevelTier(spell.level)} />{' '}
+                    <i>{spell.school && spell.school.toLowerCase()}</i>
                     {spell.ritual && (
                         <span> (ritual)</span>
                     )}<br />

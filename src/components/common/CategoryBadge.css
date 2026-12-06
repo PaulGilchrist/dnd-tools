@@ -1,0 +1,56 @@
+/* Shared colour-coded category badge (Plan 03, item 2). Tones map onto the
+   campaign-suite component-specific tokens so badges stay theme-aware. */
+.category-badge {
+    display: inline-block;
+    padding: 0.1rem 0.45rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--color-text-inverse);
+    background-color: var(--background-color-tag);
+}
+
+.category-badge.tone-cantrip {
+    background-color: var(--background-color-spell-level-cantrip);
+}
+
+.category-badge.tone-low {
+    background-color: var(--background-color-spell-level-low);
+}
+
+/* Bright yellow needs dark ink for contrast (documented exception pending the
+   item 7 a11y pass). */
+.category-badge.tone-mid {
+    background-color: var(--background-color-spell-level-mid);
+    color: #212529;
+}
+
+.category-badge.tone-high {
+    background-color: var(--background-color-spell-level-high);
+}
+
+.category-badge.tone-magic-item-type {
+    background-color: var(--background-color-magic-item-type);
+}
+
+.category-badge.tone-magic-item-rarity {
+    background-color: var(--background-color-magic-item-rarity);
+}
+
+.category-badge.tone-magic-item-attunement {
+    background-color: var(--background-color-magic-item-attunement);
+}
+
+.category-badge.tone-feat-type {
+    background-color: var(--background-color-feat-type);
+}
+
+/* Inline group of badges (e.g. magic-item type / rarity / attunement) */
+.card-badges {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-right: 6px;
+    vertical-align: middle;
+}
