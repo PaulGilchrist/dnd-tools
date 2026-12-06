@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useRuleVersion } from '../context/RuleVersionContext';
+import { useTheme } from '../context/ThemeContext';
 import { LOCAL_STORAGE_KEYS, getLocalStorageString, setLocalStorageString, removeLocalStorageItem } from '../utils/localStorage';
 import useRouteInfo from '../hooks/useRouteInfo';
 import './NavTop.css';
 
 function NavTop() {
     const { ruleVersion, setRuleVersion } = useRuleVersion();
+    const { theme, toggleTheme } = useTheme();
     const { navRoutes, setSelected, showDropdown, handleSetSelected, isDropdownActive } = useRouteInfo(ruleVersion);
 
     useEffect(() => {
@@ -23,7 +25,7 @@ function NavTop() {
     };
 
     return (
-        <nav className="navbar navbar-dark bg-dark navbar-expand-md fixed-top">
+        <nav className="navbar navbar-dark navbar-expand-md fixed-top">
             <NavLink 
                 to="/" 
                 className="navbar-brand ms-2"
@@ -105,6 +107,15 @@ function NavTop() {
                         <option value="5e">5e</option>
                         <option value="2024">2024</option>
                     </select>
+                    <button
+                        type="button"
+                        className="navTop-theme-toggle"
+                        onClick={toggleTheme}
+                        aria-label="Toggle theme"
+                        title="Toggle theme"
+                    >
+                        {theme === 'dark' ? '☀' : '☾'}
+                    </button>
                 </div>
             </div>
         </nav>

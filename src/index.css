@@ -1,24 +1,6 @@
-@import 'bootstrap/dist/css/bootstrap.css';
-
-/* Try and keep global SCSS and CSS to a minimum and mainly to global variables.  This prevents components from breaking when used in other projects */
-:root {
-    --nav-padding-top: 61px;
-
-    --background-color-main: #000;
-    --color-main: #ddd;
-
-    --background-color-body: #111;
-    --color-body: #eee;
-
-    --background-color-header: #232;
-    --color-header: lightgreen;
-
-    --background-color-header-inner: #202320;
-    --color-header-inner: #fff;
-
-    --background-color-header-expanded: #353535;
-    --color-header-expanded: #ccffcc;
-}
+/* Design tokens live in src/styles/theme.css (ported from dnd-campaign-suite).
+   This file holds dnd-tools app-shell element rules that consume those tokens.
+   Keep global rules minimal so components don't break when reused elsewhere. */
 
 b {
     color: var(--color-header);
@@ -61,15 +43,6 @@ b {
 body {
     background-color: var(--background-color-main);
     color: var(--color-main);
-    color-scheme: light dark;
-    font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
-    font-size: 14px;
-    font-synthesis: none;
-    font-weight: 400;
-    line-height: 1.5;
-    text-rendering: optimizeLegibility;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
     padding-top: var(--nav-padding-top, 61px); /* Account for fixed navbar */
 }
 
@@ -148,20 +121,8 @@ th {
     cursor: pointer;
 }
 
-@media (prefers-color-scheme: light) {
-    :root {
-        --background-color-main: #fff;
-        --color-main: #333;
-        --background-color-header: #bbb;
-        --color-header: #070;
-        --background-color-body: #eee;
-        --color-body: #000;
-        --background-color-header-inner: #ddd;
-        --color-header-inner: #070;
-        --background-color-header-expanded: #c8c8c8;
-        --color-header-expanded: #00aa00;
-    }
-}
+/* Light/dark theme token overrides live in src/styles/theme.css
+   ([data-theme="light"] + the system-light fallback block). */
 
 /* Fix Bootstrap color-adjust deprecation warning */
 * {

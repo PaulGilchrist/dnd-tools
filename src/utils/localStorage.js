@@ -34,7 +34,9 @@ export const LOCAL_STORAGE_KEYS = {
 
   // Navigation / App
   URL: 'url',
-  RULE_VERSION: 'ruleVersion'
+  RULE_VERSION: 'ruleVersion',
+  // Theme — same key as dnd-campaign-suite so the two apps agree on the value.
+  THEME: 'theme'
 };
 
 // Generate a versioned storage key from a base key and rule version

@@ -27,7 +27,7 @@
     width: 100%;
     padding: 10px 15px;
     font-size: 16px;
-    border: 2px solid #333;
+    border: 2px solid var(--border-color);
     border-radius: 4px;
     background-color: var(--background-color-body);
     color: var(--color-body);
@@ -45,7 +45,7 @@
     top: 50%;
     transform: translateY(-50%);
     background-color: var(--accent);
-    color: white;
+    color: var(--color-text-inverse);
     padding: 2px 8px;
     border-radius: 12px;
     font-size: 12px;
@@ -138,11 +138,12 @@
 .subsection-page {
     margin-top: 10px;
     font-size: 12px;
-    color: #6c757d;
+    color: var(--color-text-muted);
     font-style: italic;
 }
 
-/* Highlight Styles */
+/* Highlight Styles — intentional high-contrast search-match markers
+   (gold on black; red variant below). Fixed colors kept for visibility. */
 mark.search-highlight {
     background-color: #ffd700;
     color: #000;
@@ -153,15 +154,15 @@ mark.search-highlight {
 }
 
 .rules-flow-item.highlighted-rule mark.search-highlight {
-    background-color: #ff6b6b;
-    color: white;
+    background-color: var(--color-error-light);
+    color: var(--color-text-inverse);
 }
 
 /* Empty State */
 .empty-search-results {
     text-align: center;
     padding: 40px 20px;
-    color: #6c757d;
+    color: var(--color-text-muted);
     font-size: 16px;
 }
 

@@ -21,6 +21,52 @@
     box-shadow: 0 0 0 0.25rem rgba(var(--color-header), 0.25);
 }
 
+/* Keep the rule-version select and the theme toggle side by side on the right */
+.navTop-dropdown-spell-version {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.navTop-theme-toggle {
+    background-color: transparent;
+    color: var(--color-header);
+    border: 1px solid var(--color-header);
+    border-radius: 6px;
+    padding: 0.2rem 0.5rem;
+    line-height: 1.2;
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+.navTop-theme-toggle:hover {
+    background-color: var(--background-color-header-expanded);
+    color: var(--color-header-expanded);
+}
+
+/* Reskin the Bootstrap navbar to the campaign-suite band palette by overriding
+   Bootstrap's navbar CSS variables (higher specificity than .navbar-dark). */
+.navbar.navbar-dark {
+    background-color: var(--background-color-header);
+    --bs-navbar-color: var(--color-band-heading);
+    --bs-navbar-hover-color: var(--color-band-heading);
+    --bs-navbar-active-color: var(--color-band-heading);
+    --bs-navbar-brand-color: var(--color-band-heading);
+    --bs-navbar-brand-hover-color: var(--color-band-heading);
+    --bs-navbar-disabled-color: var(--color-text-muted);
+}
+
+/* Dropdowns under the navbar ride the surface/modal tokens */
+.navbar .dropdown-menu {
+    background-color: var(--background-color-modal);
+    border: 1px solid var(--border-color);
+    --bs-dropdown-link-color: var(--color-body);
+    --bs-dropdown-link-hover-color: var(--color-body);
+    --bs-dropdown-link-hover-bg: var(--background-color-card-hover);
+    --bs-dropdown-link-active-color: var(--color-body);
+    --bs-dropdown-link-active-bg: var(--background-color-selected);
+}
+
 /* Use grid for navbar collapse to separate nav items from spell dropdown */
 /* Only apply grid layout at md breakpoint and above (when navbar is expanded) */
 @media (min-width: 768px) {
