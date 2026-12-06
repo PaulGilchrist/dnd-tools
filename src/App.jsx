@@ -4,6 +4,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { RuleVersionProvider } from './context/RuleVersionContext'
 import { getBaseUrl } from './data/dataService.js'
 import NavTop from './components/NavTop'
+import ErrorBoundary from './components/common/ErrorBoundary'
+import BackToTop from './components/common/BackToTop'
 import './App.css'
 
 // Lazy-loaded route components
@@ -35,6 +37,7 @@ function App() {
                 <NavTop />
                 <div className="main-content">
                     {/* Redirect root to spells, matching Angular routing */}
+                    <ErrorBoundary>
                     <Suspense fallback={<div className="text-center p-4">Loading...</div>}>
                         <Routes>
                         <Route path="/" element={<Navigate to="/spells" replace />} />
@@ -71,7 +74,9 @@ function App() {
                         <Route path="/2024/feats" element={<Navigate to="/rules/feats" replace />} />
                     </Routes>
                     </Suspense>
+                    </ErrorBoundary>
                 </div>
+                <BackToTop />
             </BrowserRouter>
         </RuleVersionProvider>
     )

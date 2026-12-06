@@ -1,0 +1,18 @@
+/* Floating back-to-top button (Plan 03, item 8) */
+.back-to-top {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 1000;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background-color: var(--background-color-button);
+    color: var(--color-header);
+    border: 1px solid var(--border-color);
+    cursor: pointer;
+}
+
+.back-to-top:hover {
+    border-color: var(--color-header);
+}

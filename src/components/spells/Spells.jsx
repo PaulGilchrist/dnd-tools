@@ -8,6 +8,9 @@ import { filterSpells } from '../../hooks/useSpellFilter';
 import { useSpellPersistence } from '../../hooks/useSpellPersistence';
 import { LOCAL_STORAGE_KEYS, getVersionedStorageKey, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import { scrollIntoView } from '../../data/utils';
+import StateMessage from '../common/StateMessage';
+
+const DEFAULT_SPELL_FILTER = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All' };
 
 function Spells() {
     const { ruleVersion } = useRuleVersion();
@@ -23,17 +26,9 @@ function Spells() {
     const [filter, setFilter] = useState(() => {
         const savedFilter = getLocalStorageItem(filterKey);
         if (savedFilter) {
-            const spellsDefaultFilter = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All' };
-            return sanitizeFilter(spellsDefaultFilter, savedFilter);
+            return sanitizeFilter(DEFAULT_SPELL_FILTER, savedFilter);
         }
-        return {
-            castingTime: 'All',
-            class: 'All',
-            levelMin: 0,
-            levelMax: 9,
-            name: '',
-            status: 'All'
-        };
+        return { ...DEFAULT_SPELL_FILTER };
     });
 
     // Save filter to versioned localStorage whenever it changes
@@ -94,7 +89,7 @@ function Spells() {
     };
 
     if (spellsLoading) {
-        return <div className="list"><div>Loading spells...</div></div>;
+        return <div className="list"><StateMessage type="loading" title="Loading spells..." /></div>;
     }
 
     const filteredSpells = spells.filter((spell) => filterSpells(filter, spell));
@@ -105,6 +100,21 @@ function Spells() {
 
             {/* Spells List */}
             <div className="list">
+                {filteredSpells.length === 0 && (
+                    <StateMessage
+                        type="empty"
+                        title="No spells match your filters"
+                        message="Try broadening your search or resetting the filters."
+                    >
+                        <button
+                            type="button"
+                            className="btn btn-sm btn-outline-primary"
+                            onClick={() => setFilter({ ...DEFAULT_SPELL_FILTER })}
+                        >
+                            Reset filters
+                        </button>
+                    </StateMessage>
+                )}
                 {filteredSpells.map((spell) => (
                     <div key={spell.index} id={spell.index}>
                         <Spell
