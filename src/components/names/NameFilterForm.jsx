@@ -1,6 +1,10 @@
 import { LOCAL_STORAGE_KEYS, setLocalStorageItem } from '../../utils/localStorage';
 
-function NameFilterForm({ filter, setFilter, filterChanged }) {
+/**
+ * @param {object} props
+ * @param {Array} props.names - the loaded names.json entries, used to build the race list
+ */
+function NameFilterForm({ filter, setFilter, filterChanged, names = [] }) {
     const typeOptions = [
         { value: 'building', label: 'Building' },
         { value: 'race', label: 'Race' }
@@ -16,6 +20,12 @@ function NameFilterForm({ filter, setFilter, filterChanged }) {
         { value: 'available', label: 'Available' },
         { value: 'used', label: 'Used' }
     ];
+
+    /** The entries of one `type`, or nothing when no type is chosen. */
+    const entriesFor = (type) => {
+        if (type !== 'building' && type !== 'race') return [];
+        return names.filter((entry) => entry.type === type);
+    };
 
     const handleTypeChange = (e) => {
         const newFilter = { ...filter, type: e.target.value, index: 'Select' };
@@ -69,23 +79,12 @@ function NameFilterForm({ filter, setFilter, filterChanged }) {
                 onChange={handleIndexChange}
             >
                 <option disabled>Select</option>
-                {filter.type === 'building' && (
-                    <>
-                        <option value="tavern">Tavern</option>
-                    </>
-                )}
-                {filter.type === 'race' && (
-                    <>
-                        <option value="dragonborn">Dragonborn</option>
-                        <option value="dwarf">Dwarf</option>
-                        <option value="elf">Elf</option>
-                        <option value="gnome">Gnome</option>
-                        <option value="halfling">Halfling</option>
-                        <option value="half-orc">Half Orc</option>
-                        <option value="tiefling">Tiefling</option>
-                        <option value="human-celtic">Human (Celtic)</option>
-                    </>
-                )}
+                {/* Built from the data rather than a hardcoded list: the race options used to be
+                    eight literal <option> elements, so any race added to names.json was silently
+                    unreachable from this dropdown. */}
+                {entriesFor(filter.type).map((entry) => (
+                    <option key={entry.index} value={entry.index}>{entry.name}</option>
+                ))}
             </select>
 
             {/* Sex (only for race) */}

@@ -60,3 +60,67 @@ describe('NameFilterForm', () => {
     expect(screen.getByRole('option', { name: 'Used' })).toBeInTheDocument();
   });
 });
+
+describe('NameFilterForm — race list comes from the data', () => {
+  // The race options used to be eight hardcoded <option> elements, so any race added to
+  // names.json was silently unreachable from this dropdown.
+  const NAMES = [
+    { index: 'elf', name: 'Elf', type: 'race' },
+    { index: 'goblin', name: 'Goblin', type: 'race' },
+    { index: 'tavern', name: 'Tavern', type: 'building' },
+  ];
+
+  // The `<option disabled>Select</option>` placeholder has no value attribute, so its value
+  // defaults to its text. Filter on `disabled` rather than on truthiness.
+  const indexValues = () => [...document.querySelector('select[name="index"]').options]
+    .filter((option) => !option.disabled).map((option) => option.value);
+
+  const raceOptions = (names) => {
+    render(
+      <NameFilterForm
+        filter={{ type: 'race', index: 'Select', sex: 'Select', used: 'All' }}
+        setFilter={() => {}}
+        filterChanged={() => {}}
+        names={names}
+      />
+    );
+    return indexValues();
+  };
+
+  it('lists every race in the data', () => {
+    expect(raceOptions(NAMES)).toEqual(['elf', 'goblin']);
+  });
+
+  it('does not list buildings under the race type', () => {
+    expect(raceOptions(NAMES)).not.toContain('tavern');
+  });
+
+  it('lists buildings under the building type', () => {
+    render(
+      <NameFilterForm
+        filter={{ type: 'building', index: 'Select', used: 'All' }}
+        setFilter={() => {}}
+        filterChanged={() => {}}
+        names={NAMES}
+      />
+    );
+    expect(indexValues()).toEqual(['tavern']);
+  });
+
+  it('renders no race options when names have not loaded', () => {
+    const values = raceOptions([]);
+    expect(values).toEqual([]);
+  });
+
+  it('renders nothing when no type is chosen', () => {
+    render(
+      <NameFilterForm
+        filter={{ type: 'Select', index: 'Select', used: 'All' }}
+        setFilter={() => {}}
+        filterChanged={() => {}}
+        names={NAMES}
+      />
+    );
+    expect(indexValues()).toEqual([]);
+  });
+});

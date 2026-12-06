@@ -210,6 +210,20 @@ const PLANS_COMPLETED = new Set([
     'races.json',
     '2024/races.json',
     'magic-items.json',
+    'equipment.json',
+    '2024/maneuvers.json',
+    '2024/backgrounds.json',
+    'wild-magic-surge.json',
+    'fighting-styles.json',
+    'names.json',
+    'conditions.json',
+    'ability-scores.json',
+    'monster-types.json',
+    'monster-subtypes.json',
+    'locations.json',
+    'rules.json',
+    'weapon-properties.json',
+    '2024/weapon-mastery.json',
 ]);
 
 describe('real data files', () => {

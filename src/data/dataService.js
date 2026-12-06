@@ -28,6 +28,9 @@ export {
     use2024Backgrounds,
     use2024Feats,
     useWeaponMastery2024,
+    use2024Maneuvers,
+    useFightingStyles,
+    useWildMagicSurge,
 } from './dataServiceHooks.js';
 
 // Utilities + test helpers

@@ -26,27 +26,27 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_SOURCE = resolve(REPO_ROOT, '..', 'dnd-campaign-suite', 'public', 'data');
 const DEST = join(REPO_ROOT, 'public', 'data');
 
-// The shared/authoritative manifest (17 × 5e + 7 × 2024). Keep in sync with
+// The shared/authoritative manifest (11 × 5e + 7 × 2024 = 18). Keep in sync with
 // .opencode/plans/02-data-sync.md.
+//
+// Six files were dropped in plan 07 Part B because nothing in the UI reads them and their contents
+// already appear inside other files' choice lists: languages, alignments, resistances-immunities,
+// environments, actions and passive-skills. They stay in dnd-campaign-suite; we simply stopped
+// fetching them. `npc-names.json` was dropped separately after its 15 races were merged into
+// names.json (deduplicated) — that file is local-only and has no upstream counterpart.
 // Exported so scripts/check-data-coverage.mjs and scripts/check-data-quality.mjs can reuse it
 // rather than keeping a second copy of the list.
 export const MANIFEST = [
     // 5e
     'ability-scores.json',
-    'actions.json',
-    'alignments.json',
     'classes.json',
     'conditions.json',
     'equipment.json',
     'feats.json',
     'fighting-styles.json',
-    'languages.json',
     'magic-items.json',
     'monsters.json',
-    'npc-names.json',
-    'passive-skills.json',
     'races.json',
-    'resistances-immunities.json',
     'spells.json',
     'wild-magic-surge.json',
     // 2024

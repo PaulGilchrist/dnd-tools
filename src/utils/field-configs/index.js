@@ -20,6 +20,16 @@ import { races5eFields, races2024Fields } from './races.js';
 import { magicItemsFields } from './magic-items.js';
 import { equipmentFields } from './equipment.js';
 import {
+    conditionsFields,
+    abilityScoresFields,
+    monsterTypesFields,
+    monsterSubtypesFields,
+    locationsFields,
+    rulesFields,
+    weaponPropertiesFields,
+    weaponMastery2024Fields,
+} from './reference.js';
+import {
     maneuvers2024Fields,
     backgrounds2024Fields,
     wildMagicSurgeFields,
@@ -44,14 +54,14 @@ export const DATA_FILE_REGISTRY = [
     { file: 'wild-magic-surge.json', label: 'wild magic surge', configs: wildMagicSurgeFields },
     { file: 'fighting-styles.json', label: 'fighting styles', configs: fightingStylesFields },
     { file: 'names.json', label: 'names', configs: namesFields },
-    { file: 'conditions.json', label: 'conditions', configs: [] },
-    { file: 'ability-scores.json', label: 'ability scores', configs: [] },
-    { file: 'monster-types.json', label: 'monster types', configs: [] },
-    { file: 'monster-subtypes.json', label: 'monster subtypes', configs: [] },
-    { file: 'locations.json', label: 'locations', configs: [] },
-    { file: 'rules.json', label: 'rules', configs: [] },
-    { file: 'weapon-properties.json', label: 'weapon properties', configs: [] },
-    { file: '2024/weapon-mastery.json', label: '2024 weapon mastery', configs: [] },
+    { file: 'conditions.json', label: 'conditions', configs: conditionsFields },
+    { file: 'ability-scores.json', label: 'ability scores', configs: abilityScoresFields },
+    { file: 'monster-types.json', label: 'monster types', configs: monsterTypesFields },
+    { file: 'monster-subtypes.json', label: 'monster subtypes', configs: monsterSubtypesFields },
+    { file: 'locations.json', label: 'locations', configs: locationsFields },
+    { file: 'rules.json', label: 'rules', configs: rulesFields },
+    { file: 'weapon-properties.json', label: 'weapon properties', configs: weaponPropertiesFields },
+    { file: '2024/weapon-mastery.json', label: '2024 weapon mastery', configs: weaponMastery2024Fields },
 ];
 
 /**

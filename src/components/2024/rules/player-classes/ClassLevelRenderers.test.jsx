@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { Feats2024, ExtraAttacks, EnergyInfo, SpellcastingInfo, ClassSpecificInfo, BarbarianInfo, BardicInfo, ChannelDivinity, DruidInfo, FighterInfo, MonkInfo, RangerInfo, RogueInfo, SorcererInfo, WarlockInfo } from './ClassLevelRenderers';
 import { SpellSlotsInfo } from '../../../common/FieldInfo';
 
@@ -278,10 +279,18 @@ describe('WarlockInfo pact magic', () => {
 });
 
 describe('FighterInfo superiority dice', () => {
+    // Wrapped in a router because the field now links to the Maneuvers page.
     it('renders superiority dice from level 3', () => {
-        render(<FighterInfo level={{ superiority_dice: 4 }} />);
+        render(<MemoryRouter><FighterInfo level={{ superiority_dice: 4 }} /></MemoryRouter>);
         expect(screen.getByText(/Superiority Dice/)).toBeInTheDocument();
         expect(document.body.textContent).toContain('4');
+    });
+
+    it('links superiority dice to the maneuvers page', () => {
+        render(<MemoryRouter><FighterInfo level={{ superiority_dice: 4 }} /></MemoryRouter>);
+        const link = document.querySelector('a[href="/2024/maneuvers"]');
+        expect(link).toBeInTheDocument();
+        expect(link.textContent).toContain('4');
     });
 
     it('hides superiority dice at level 1-2 (value 0)', () => {

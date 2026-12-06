@@ -129,3 +129,15 @@ export function use2024Feats() {
 export function useWeaponMastery2024() {
     return useDataCache('weaponMastery2024', getBaseUrl() + 'data/2024/weapon-mastery.json');
 }
+
+export function use2024Maneuvers() {
+    return useDataCache('maneuvers2024', getBaseUrl() + 'data/2024/maneuvers.json');
+}
+
+export function useFightingStyles() {
+    return useDataCache('fightingStyles', getBaseUrl() + 'data/fighting-styles.json');
+}
+
+export function useWildMagicSurge() {
+    return useDataCache('wildMagicSurge', getBaseUrl() + 'data/wild-magic-surge.json');
+}

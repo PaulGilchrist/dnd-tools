@@ -8,6 +8,7 @@
  * A "source" is any object from the JSON data: a class, a class level, a major, a monster action.
  * The pure logic behind these components lives in src/utils/fieldRenderers.js.
  */
+import { Link } from 'react-router-dom';
 import { shouldRender, resolveValue } from '../../utils/fieldRenderers';
 
 /**
@@ -15,19 +16,29 @@ import { shouldRender, resolveValue } from '../../utils/fieldRenderers';
  *
  * @param {object} props
  * @param {object} props.source - the data object to read `config.field` from
- * @param {object} props.config - { field, label, prefix?, suffix?, format?, condition?, showZero? }
+ * @param {object} props.config - { field, label, prefix?, suffix?, format?, condition?, showZero?,
+ *   linkTo? } — `linkTo` wraps the value in a link to another page. Used to connect a resource
+ *   (Superiority Dice) to the page that explains it (Maneuvers).
  */
 function SingleInfo({ source, config }) {
     if (!shouldRender(source, config)) {
         return null;
     }
 
-    return (
-        <div>
-            <b>{config.label}:</b>&nbsp;
+    const value = (
+        <>
             {config.prefix && <span>{config.prefix}</span>}
             {resolveValue(source, config)}
             {config.suffix && <span>{config.suffix}</span>}
+        </>
+    );
+
+    return (
+        <div>
+            <b>{config.label}:</b>&nbsp;
+            {config.linkTo
+                ? <Link to={config.linkTo}>{value}</Link>
+                : value}
         </div>
     );
 }

@@ -26,6 +26,9 @@ const Races = React.lazy(() => import('./components/rules/Races'));
 const Spells = React.lazy(() => import('./components/spells/Spells'));
 const Backgrounds2024 = React.lazy(() => import('./components/2024/rules/Backgrounds2024'));
 const WeaponMastery2024 = React.lazy(() => import('./components/2024/WeaponMastery2024'));
+const Maneuvers2024 = React.lazy(() => import('./components/2024/rules/maneuvers/Maneuvers2024'));
+const FightingStyles = React.lazy(() => import('./components/rules/FightingStyles'));
+const WildMagicSurge = React.lazy(() => import('./components/rules/WildMagicSurge'));
 
 function App() {
     // Get the base path - Vite sets BASE_URL based on vite.config.js
@@ -69,12 +72,16 @@ function App() {
                         <Route path="/rules/conditions" element={<Conditions />} />
                         <Route path="/rules/feats" element={<Feats />} />
                         <Route path="/rules/races" element={<Races />} />
+                        <Route path="/rules/fighting-styles" element={<FightingStyles />} />
+                        <Route path="/rules/wild-magic-surge" element={<WildMagicSurge />} />
                         <Route path="/spells" element={<Spells />} />
                         {/* 2024-only features (no 5e equivalent) */}
                         <Route path="/2024/rules/backgrounds" element={<Backgrounds2024 />} />
                         <Route path="/2024/backgrounds" element={<Navigate to="/2024/rules/backgrounds" replace />} />
                         <Route path="/2024/rules/weapon-mastery" element={<WeaponMastery2024 />} />
                         <Route path="/2024/weapon-mastery" element={<Navigate to="/2024/rules/weapon-mastery" replace />} />
+                        <Route path="/2024/rules/maneuvers" element={<Maneuvers2024 />} />
+                        <Route path="/2024/maneuvers" element={<Navigate to="/2024/rules/maneuvers" replace />} />
 
                         {/* Redirects from old /2024/ paths to unified routes */}
                         <Route path="/2024/spells" element={<Navigate to="/spells" replace />} />

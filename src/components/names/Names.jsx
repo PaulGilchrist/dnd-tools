@@ -167,7 +167,7 @@ function Names() {
 
     return (
         <div className="names-table">
-            <NameFilterForm filter={filter} setFilter={setFilter} filterChanged={filterChanged} />
+            <NameFilterForm filter={filter} setFilter={setFilter} filterChanged={filterChanged} names={names} />
             <br/>
             {shownNames.firstNames && shownNames.firstNames.length > 0 && (
                 <NameListTable

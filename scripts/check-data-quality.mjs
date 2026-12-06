@@ -19,16 +19,6 @@ const DATA_ROOT = join(REPO_ROOT, 'public', 'data');
 const REPORT_PATH = join(REPO_ROOT, 'docs', 'data-quality-report.md');
 const HOOKS_PATH = join(REPO_ROOT, 'src', 'data', 'dataServiceHooks.js');
 
-// Files the project has decided to drop rather than render (see plan 07, Part B).
-const DROPPED_FILES = new Set([
-    'languages.json',
-    'alignments.json',
-    'resistances-immunities.json',
-    'environments.json',
-    'actions.json',
-    'passive-skills.json',
-]);
-
 const CANONICAL_SKILLS = [
     'Acrobatics', 'Animal Handling', 'Arcana', 'Athletics', 'Deception', 'History', 'Insight',
     'Intimidation', 'Investigation', 'Medicine', 'Nature', 'Perception', 'Performance',
@@ -407,7 +397,6 @@ function checkOrphanedFiles(manifest) {
         return;
     }
     manifest.forEach((file) => {
-        if (DROPPED_FILES.has(file)) return;
         if (!hooks.includes(`data/${file}`)) {
             add('orphaned-file', file, 'no hook in dataServiceHooks.js references this file');
         }

@@ -24,7 +24,8 @@ const multiFieldConfigs = {
     fighter: [
         { field: 'second_wind', label: 'Second Wind' },
         { field: 'weapon_mastery', label: 'Weapon Masteries' },
-        { field: 'superiority_dice', label: 'Superiority Dice' },
+        // Links to the Maneuvers page — the dice are the resource those maneuvers spend.
+        { field: 'superiority_dice', label: 'Superiority Dice', linkTo: '/2024/maneuvers' },
     ],
     monk: [
         { field: 'martial_arts_die', label: 'Martial Arts Die', prefix: 'd' },
