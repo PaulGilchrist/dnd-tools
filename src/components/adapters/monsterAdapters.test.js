@@ -103,8 +103,6 @@ describe('monsterAdapters', () => {
                         description: '<p>30ft cone.</p>',
                         recharge: 'Recharge 5-6',
                         attack_bonus: 14,
-                        damage_dice: 'd12',
-                        damage: 'fire damage',
                         save_dc: 18,
                         save_type: 'Dexterity',
                         save_effect: 'half damage'
@@ -117,10 +115,56 @@ describe('monsterAdapters', () => {
             expect(result.actions[0].name).toBe('Fire Breath');
             expect(result.actions[0].recharge).toBe('Recharge 5-6');
             expect(result.actions[0].attackBonus).toBe(14);
-            expect(result.actions[0].damageDice).toBe('d12');
             expect(result.actions[0].saveDc).toBe(18);
             expect(result.actions[0].saveType).toBe('Dexterity');
             expect(typeof result.actions[0].renderDescription).toBe('function');
+        });
+
+        // Bug B1 regression: the adapter used to read `damage_dice` / `damage`, keys that do not
+        // exist in monsters.json (0 of 1639 actions), so every attack rendered "(melee) — damage".
+        // The real keys are damage_dice_primary / damage_type_primary and friends.
+        it('carries the real damage keys through (bug B1)', () => {
+            const monster = {
+                actions: [{
+                    name: 'Talon',
+                    description: '<p>Melee Weapon Attack.</p>',
+                    attack_bonus: 4,
+                    damage_dice_primary: '1d4 + 2',
+                    damage_type_primary: 'slashing',
+                    damage_dice_secondary: '1d4',
+                    damage_type_secondary: 'poison',
+                    reach: '5 ft.',
+                    range: '30/120 ft.',
+                }],
+            };
+            const result = normalizeMonster2024(monster);
+            const action = result.actions[0];
+
+            expect(action.damage_dice_primary).toBe('1d4 + 2');
+            expect(action.damage_type_primary).toBe('slashing');
+            expect(action.damage_dice_secondary).toBe('1d4');
+            expect(action.damage_type_secondary).toBe('poison');
+            expect(action.reach).toBe('5 ft.');
+            expect(action.range).toBe('30/120 ft.');
+            // The phantom keys are gone.
+            expect(action.damageDice).toBeUndefined();
+            expect(action.damage).toBeUndefined();
+        });
+
+        it('strips the automation block but keeps every other key', () => {
+            const monster = {
+                actions: [{
+                    name: 'Multiattack',
+                    automation: { type: 'multiattack', uses: 2 },
+                    hit_conditions: ['grappled'],
+                    dc_success: 'half',
+                }],
+            };
+            const action = normalizeMonster2024(monster).actions[0];
+
+            expect(action.automation).toBeUndefined();
+            expect(action.hit_conditions).toEqual(['grappled']);
+            expect(action.dc_success).toBe('half');
         });
 
         it('handles lair actions as array of strings', () => {
@@ -134,16 +178,40 @@ describe('monsterAdapters', () => {
             expect(result.lairActions.usage).toBeNull();
         });
 
+        // Bug B7 regression: structured lair actions used to be flattened to their description
+        // string, discarding damage dice / dc_success / zone / rescue_check.
         it('handles lair actions as array of objects', () => {
             const monster = {
                 lair_actions: [
-                    { description: '<p>Flame Burst</p>' },
-                    { description: '<p>Fear Wave</p>' }
+                    { name: 'Flame Burst', description: '<p>Flame Burst</p>' },
+                    { name: 'Fear Wave', description: '<p>Fear Wave</p>' }
                 ]
             };
             const result = normalizeMonster2024(monster);
 
-            expect(result.lairActions.actions).toEqual(['<p>Flame Burst</p>', '<p>Fear Wave</p>']);
+            expect(result.lairActions.actions).toHaveLength(2);
+            expect(result.lairActions.actions[0].name).toBe('Flame Burst');
+            expect(result.lairActions.actions[0].description).toBe('<p>Flame Burst</p>');
+        });
+
+        it('keeps structured lair action detail (bug B7)', () => {
+            const monster = {
+                lair_actions: [{
+                    name: 'Rockfalls',
+                    description: '<p>Chunks of rock fall.</p>',
+                    damage_dice_primary: '4d6',
+                    damage_type_primary: 'Bludgeoning',
+                    dc_success: 'half',
+                    zone: { radius_ft: 20, noun: 'debris' },
+                    rescue_check: { ability: 'Strength', dc: 10, ends: 'buried' },
+                }],
+            };
+            const action = normalizeMonster2024(monster).lairActions.actions[0];
+
+            expect(action.damage_dice_primary).toBe('4d6');
+            expect(action.dc_success).toBe('half');
+            expect(action.zone.radius_ft).toBe(20);
+            expect(action.rescue_check.dc).toBe(10);
         });
 
         it('handles lair actions as object format', () => {
@@ -257,7 +325,10 @@ describe('monsterAdapters', () => {
             };
             const result = normalizeMonster2024(monster);
 
-            expect(result.lairActions.actions).toEqual(['string action', 'object action', '']);
+            // Strings pass through untouched; objects are normalised; null stays null.
+            expect(result.lairActions.actions[0]).toBe('string action');
+            expect(result.lairActions.actions[1].description).toBe('object action');
+            expect(result.lairActions.actions[2]).toBeNull();
         });
 
         it('handles empty actions/traits/reactions arrays', () => {

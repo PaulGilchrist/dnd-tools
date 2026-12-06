@@ -202,7 +202,7 @@ describe('DATA_FILE_REGISTRY', () => {
 const PLANS_COMPLETED = new Set([
     'classes.json',
     '2024/classes.json',
-    // 'monsters.json',
+    'monsters.json',
 ]);
 
 describe('real data files', () => {

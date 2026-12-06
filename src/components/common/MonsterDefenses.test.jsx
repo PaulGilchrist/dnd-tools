@@ -244,14 +244,55 @@ describe('MonsterDefenses', () => {
       expect(screen.getByText(/Skills:/)).toBeInTheDocument();
        });
 
-   it('handles saving throws with unknown key names', () => {
-      const monster = createMonster({
-         savingThrows: { unknown: { modifier: 1 } },
-          });
-      render(<MonsterDefenses monster={monster} />);
-      expect(screen.getByText(/Saving Throws:/)).toBeInTheDocument();
-      expect(screen.getByText(/UNKNOWN \+1/)).toBeInTheDocument();
-       });
+    // Unknown keys are title-cased rather than upper-cased, matching how skills render.
+    it('handles saving throws with unknown key names', () => {
+        const monster = createMonster({
+            savingThrows: { unknown: { modifier: 1 } },
+        });
+        render(<MonsterDefenses monster={monster} />);
+        expect(screen.getByText(/Saving Throws:/)).toBeInTheDocument();
+        expect(screen.getByText(/Unknown \+1/)).toBeInTheDocument();
+    });
+
+    // The data uses both short (`str`) and long (`strength`) ability keys; 33 monsters mix them.
+    it('maps long-form ability keys to the same abbreviations', () => {
+        const monster = createMonster({
+            savingThrows: { strength: { modifier: 5 }, charisma: 2 },
+        });
+        render(<MonsterDefenses monster={monster} />);
+        expect(screen.getByText(/STR \+5/)).toBeInTheDocument();
+        expect(screen.getByText(/CHA \+2/)).toBeInTheDocument();
+    });
+
+    // Bug: 79 saving throws and 37 skills are stored as bare numbers, and reading `value.modifier`
+    // rendered "DEX +undefined".
+    it('renders a bare-number saving throw without "undefined"', () => {
+        const monster = createMonster({
+            savingThrows: { Dex: 9, Con: 17, Wis: 12 },
+        });
+        render(<MonsterDefenses monster={monster} />);
+        expect(screen.getByText(/DEX \+9/)).toBeInTheDocument();
+        expect(screen.getByText(/CON \+17/)).toBeInTheDocument();
+        expect(screen.getByText(/WIS \+12/)).toBeInTheDocument();
+        expect(screen.queryByText(/undefined/)).not.toBeInTheDocument();
+    });
+
+    it('renders a bare-number skill without "undefined"', () => {
+        const monster = createMonster({
+            skills: { Arcana: 19, History: 19 },
+        });
+        render(<MonsterDefenses monster={monster} />);
+        expect(screen.getByText(/Arcana \+19/)).toBeInTheDocument();
+        expect(screen.queryByText(/undefined/)).not.toBeInTheDocument();
+    });
+
+    it('renders a negative modifier with its sign', () => {
+        const monster = createMonster({
+            skills: { Perception: { modifier: -1, bonus: 6 } },
+        });
+        render(<MonsterDefenses monster={monster} />);
+        expect(screen.getByText(/Perception -1/)).toBeInTheDocument();
+    });
 
    it('does not display damage immunities when empty', () => {
       const monster = createMonster({ damageImmunities: [] });

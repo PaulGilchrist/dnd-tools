@@ -1,3 +1,26 @@
+import MonsterActionDetails from './MonsterActionDetails';
+import { formatUsage } from '../../utils/monsterActionFormat';
+
+/**
+ * Usage / recharge badge shown after an action's name.
+ *
+ * Both `usage` shapes exist in the data — a bare string ("2/Day") and an object
+ * `{ type, times, dice, min_value, rest_types }` — plus the 2024 `recharge` string.
+ */
+function UsageBadge({ item }) {
+    const parts = [];
+
+    const usageText = formatUsage(item.usage);
+    if (usageText) parts.push(usageText);
+
+    if (item.recharge) {
+        parts.push(`Recharge ${String(item.recharge).replace(/^Recharge\s*/i, '')}`);
+    }
+
+    if (parts.length === 0) return null;
+    return <span>&nbsp;({parts.join(', ')})</span>;
+}
+
 /**
  * Common MonsterActions component - Displays monster actions, traits, bonus actions, and lair actions
  * Works with normalized monster data from both 5e and 2024 versions
@@ -7,62 +30,43 @@
 function MonsterActions({ monster, sectionType = 'actions' }) {
     if (!monster) {
         return null;
-       }
+    }
 
     let items = [];
     if (sectionType === 'actions') {
         items = monster.actions || [];
-      } else if (sectionType === 'traits') {
+    } else if (sectionType === 'traits') {
         items = monster.traits || [];
-      } else if (sectionType === 'bonusActions') {
+    } else if (sectionType === 'bonusActions') {
         items = monster.bonusActions || [];
-      } else if (sectionType === 'lairActions') {
-        items = monster.lairActions || [];
-      }
+    } else if (sectionType === 'lairActions') {
+        // Lair actions arrive as `{ summary, actions, usage }` after normalisation, but the legacy
+        // bare-array shape is still tolerated. MonsterCard normally renders this section itself.
+        items = Array.isArray(monster.lairActions)
+            ? monster.lairActions
+            : (monster.lairActions?.actions || []);
+    }
 
-    if (items.length === 0) {
+    if (!Array.isArray(items) || items.length === 0) {
         return null;
-      }
+    }
 
     return (
-         <div>
-              {items.map((item) => (
-                  <div key={item.name}>
-                      <b>
-                          {item.name}
-                          {/* 5e usage format */}
-                          {item.usage && item.usage.type === 'recharge on roll' && (
-                              <span>&nbsp;(Recharge {item.usage.min_value}-6)</span>
-                          )}
-                          {item.usage && item.usage.type === 'per day' && (
-                              <span>&nbsp;({item.usage.times}/Day)</span>
-                          )}
-                          {/* 2024 recharge format */}
-                          {item.recharge && item.recharge !== 'Recharge 5-6' && (
-                              <span>&nbsp;(Recharge {item.recharge})</span>
-                          )}
-                          {item.recharge === 'Recharge 5-6' && (
-                              <span>&nbsp;(Recharge 5-6)</span>
-                          )}
-                          :
-                      </b>&nbsp;
-                      {item.renderDescription && <span dangerouslySetInnerHTML={item.renderDescription()} />}
-                      {/* 2024-specific attack and save info */}
-                      {item.attackBonus && (
-                          <span>
-                             Atk: +{item.attackBonus} ({item.damageDice || 'melee'}) — {item.damage || 'damage'}
-                          </span>
-                      )}
-                      {item.saveDc && (
-                          <span>
-                             DC {item.saveDc} {item.saveType} save or {item.saveEffect}
-                          </span>
-                      )}
-                  <br/>
-                  </div>
-              ))}
-          </div>
-      );
+        <div>
+            {items.map((item, index) => (
+                <div key={item.name || `item-${index}`}>
+                    <b>
+                        {typeof item === 'string' ? item : item.name}
+                        {typeof item !== 'string' && <UsageBadge item={item} />}
+                        :
+                    </b>&nbsp;
+                    {item.renderDescription && <span dangerouslySetInnerHTML={item.renderDescription()} />}
+                    {typeof item !== 'string' && <MonsterActionDetails action={item} />}
+                    <br />
+                </div>
+            ))}
+        </div>
+    );
 }
 
 export default MonsterActions;

@@ -95,3 +95,37 @@ describe('resolveMonsterIRV', () => {
         expect(result.conditionImmunities).toEqual(['charmed']);
     });
 });
+
+describe('resolveMonsterIRV — plural condition key', () => {
+    // 53 monsters carry their condition immunities ONLY under `conditions_immunities` (plural).
+    // Reading just the singular key left "Condition Immunities" blank on all of them.
+    it('falls back to conditions_immunities when the singular key is empty', () => {
+        const result = resolveMonsterIRV({
+            damage_immunities: ['Poison'],
+            condition_immunities: [],
+            conditions_immunities: ['Charmed', 'Exhaustion'],
+        });
+
+        expect(result.conditionImmunities).toEqual(['Charmed', 'Exhaustion']);
+        expect(result.immunities).toEqual(['Poison']);
+    });
+
+    it('prefers the singular key when both are present', () => {
+        const result = resolveMonsterIRV({
+            damage_immunities: ['Poison'],
+            condition_immunities: ['Poisoned'],
+            conditions_immunities: ['Charmed'],
+        });
+
+        expect(result.conditionImmunities).toEqual(['Poisoned']);
+    });
+
+    it('still splits condition names out of a legacy mixed immunities list', () => {
+        const result = resolveMonsterIRV({
+            immunities: ['Poison', 'charmed', 'fire'],
+        });
+
+        expect(result.immunities).toEqual(['Poison', 'fire']);
+        expect(result.conditionImmunities).toEqual(['charmed']);
+    });
+});

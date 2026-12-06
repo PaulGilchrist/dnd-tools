@@ -13,3 +13,55 @@
 .monster-card-combat-strategy h5 i {
     margin-right: 6px;
 }
+
+/* Flavor text — atmosphere above the mechanical description (plan 03). */
+.monster-card-flavor-text {
+    border-left: 3px solid var(--color-header);
+    padding-left: 10px;
+    color: var(--color-body);
+}
+
+/* Image attribution. 368 of 636 monsters carry an `artist`. */
+.monster-image-credit {
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    text-align: center;
+}
+
+/* Structured action detail block (plan 03). */
+.monster-action-details {
+    display: block;
+    margin-top: 0.25rem;
+}
+
+.monster-action-clause {
+    display: inline-block;
+    margin-right: 0.75rem;
+}
+
+.monster-generic-fields {
+    margin-top: 0.25rem;
+    padding-left: 1rem;
+    font-size: 0.875rem;
+}
+
+.monster-generic-field {
+    margin-bottom: 0.125rem;
+}
+
+/* Rays sub-table (Beholder and kin). */
+.monster-rays {
+    margin-top: 0.5rem;
+    padding-left: 1rem;
+}
+
+.monster-ray {
+    margin-bottom: 0.5rem;
+    padding-left: 0.75rem;
+    border-left: 2px solid var(--color-info);
+}
+
+.monster-ray-clauses {
+    margin-top: 0.125rem;
+}

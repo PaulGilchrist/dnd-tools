@@ -1,3 +1,5 @@
+import MonsterActionDetails from './MonsterActionDetails';
+
 /**
  * Common MonsterLegendaryActions component - Displays legendary actions
  * Works with normalized monster data from both 5e and 2024 versions
@@ -6,20 +8,31 @@
 function MonsterLegendaryActions({ monster }) {
     if (!monster || !monster.legendaryActions || monster.legendaryActions.length === 0) {
         return null;
-        }
+    }
+
+    const pool = monster.legendaryActions.find((action) => action.name && action.uses);
 
     return (
-           <div>
-               {monster.legendaryActions.find(a => a.name)?.uses ? `Monster can take ${monster.legendaryActions.find(a => a.name)?.uses} legendary actions, only one at a time. At the end of another creature's turn, the monster can take one of the following actions.` : ''}
-                {monster.legendaryActions.map((legendaryAction) => (
-                    <span key={legendaryAction.name}>
-                       <b>{legendaryAction.name}:</b>&nbsp;
-                       {legendaryAction.renderDescription && <span dangerouslySetInnerHTML={legendaryAction.renderDescription()} />}
-                       <br />
-                   </span>
-               ))}
-           </div>
-       );
+        <div>
+            {pool && (
+                <div>
+                    Monster can take {pool.uses} legendary actions, only one at a time. At the end of
+                    another creature&apos;s turn, the monster can take one of the following actions.
+                </div>
+            )}
+            {monster.legendaryActions.map((legendaryAction, index) => (
+                <div key={legendaryAction.name || `legendary-${index}`}>
+                    <b>{legendaryAction.name}:</b>&nbsp;
+                    {legendaryAction.renderDescription && (
+                        <span dangerouslySetInnerHTML={legendaryAction.renderDescription()} />
+                    )}
+                    {typeof legendaryAction !== 'string' && (
+                        <MonsterActionDetails action={legendaryAction} />
+                    )}
+                </div>
+            ))}
+        </div>
+    );
 }
 
 export default MonsterLegendaryActions;

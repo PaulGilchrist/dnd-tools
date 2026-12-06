@@ -17,6 +17,11 @@ function hasEntries(list) {
  *    names mixed together inside `immunities`
  * Resolve either shape into split lists. 2024 keys win when they have entries.
  *
+ * Condition immunities additionally appear under a **plural** key, `conditions_immunities`, on 54
+ * monsters — and on 53 of those the singular `condition_immunities` is empty. Reading only the
+ * singular key dropped real data ("Condition Immunities" was blank on 53 monsters), so the plural
+ * key is used as a fallback. Both spellings are flagged upstream.
+ *
  * @param {object} monsterData - Raw monster data from monsters.json
  * @returns {{ immunities: string[], resistances: string[], vulnerabilities: string[], conditionImmunities: string[] }}
  *   where `immunities` contains damage-type immunities only
@@ -31,21 +36,28 @@ export function resolveMonsterIRV(monsterData) {
         ? data.damage_vulnerabilities
         : (data.vulnerabilities || []);
 
+    // Singular key wins; the plural spelling is the fallback.
+    const conditionImmunities = hasEntries(data.condition_immunities)
+        ? data.condition_immunities
+        : (data.conditions_immunities || []);
+
     if (hasEntries(data.damage_immunities)) {
         return {
             immunities: data.damage_immunities,
             resistances,
             vulnerabilities,
-            conditionImmunities: data.condition_immunities || [],
+            conditionImmunities,
         };
     }
 
     const legacyImmunities = data.immunities || [];
-    const conditionImmunities = legacyImmunities.filter(v => LEGACY_CONDITION_NAMES.has(String(v).toLowerCase()));
-    const immunities = legacyImmunities.filter(v => !LEGACY_CONDITION_NAMES.has(String(v).toLowerCase()));
+    const legacyConditionImmunities = legacyImmunities
+        .filter(v => LEGACY_CONDITION_NAMES.has(String(v).toLowerCase()));
+    const immunities = legacyImmunities
+        .filter(v => !LEGACY_CONDITION_NAMES.has(String(v).toLowerCase()));
 
-    if (!hasEntries(conditionImmunities) && hasEntries(data.condition_immunities)) {
-        return { immunities, resistances, vulnerabilities, conditionImmunities: data.condition_immunities };
+    if (!hasEntries(legacyConditionImmunities) && hasEntries(conditionImmunities)) {
+        return { immunities, resistances, vulnerabilities, conditionImmunities };
     }
-    return { immunities, resistances, vulnerabilities, conditionImmunities };
+    return { immunities, resistances, vulnerabilities, conditionImmunities: legacyConditionImmunities };
 }

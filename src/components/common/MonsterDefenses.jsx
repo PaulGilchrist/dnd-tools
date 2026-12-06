@@ -1,4 +1,5 @@
 import { getNameString } from '../../utils/monsterUtils';
+import { asLabel } from '../../utils/fieldFormatters';
 
 /**
  * Common MonsterDefenses component - Displays monster defenses
@@ -10,46 +11,48 @@ function MonsterDefenses({ monster }) {
         return null;
       }
 
+    // Saving throws and skills arrive in three shapes: `{ modifier }`, `{ modifier, bonus }` and a
+    // bare number. Reading `value.modifier` unconditionally rendered "+undefined" on the 79 saving
+    // throws and 37 skills stored as bare numbers.
+    const readModifier = (value) => {
+        if (value === null || value === undefined) return undefined;
+        if (typeof value === 'number') return value;
+        if (typeof value === 'object') return value.modifier;
+        return undefined;
+    };
+
+    const formatModifier = (value) => {
+        const modifier = readModifier(value);
+        if (modifier === undefined) return '';
+        return `${modifier >= 0 ? '+' : ''}${modifier}`;
+    };
+
     const getSavingThrows = () => {
         if (!monster.savingThrows || Object.keys(monster.savingThrows).length === 0) return '';
         const entries = Object.entries(monster.savingThrows);
+        // The data uses both short (`str`) and long (`strength`) ability keys; 33 monsters mix them.
         const abilityMap = {
-            str: 'STR',
-            dex: 'DEX',
-            con: 'CON',
-            int: 'INT',
-            wis: 'WIS',
-            cha: 'CHA'
-         };
+            str: 'STR', strength: 'STR',
+            dex: 'DEX', dexterity: 'DEX',
+            con: 'CON', constitution: 'CON',
+            int: 'INT', intelligence: 'INT',
+            wis: 'WIS', wisdom: 'WIS',
+            cha: 'CHA', charisma: 'CHA',
+        };
         return entries.map(([key, value]) => {
-            const abilityName = abilityMap[key] || key.toUpperCase();
-            return `${abilityName} +${value.modifier}`;
+            const abilityName = abilityMap[String(key).toLowerCase()] || asLabel(key);
+            const modifier = formatModifier(value);
+            return modifier ? `${abilityName} ${modifier}` : abilityName;
          }).join(', ');
      };
 
     const getSkills = () => {
         if (!monster.skills || Object.keys(monster.skills).length === 0) return '';
         const entries = Object.entries(monster.skills);
-        const skillMap = {
-            acrobatics: 'Acrobatics',
-            animal_handling: 'Animal Handling',
-            arcana: 'Arcana',
-            athletics: 'Athletics',
-            deception: 'Deception',
-            history: 'History',
-            insight: 'Insight',
-            intimidation: 'Intimidation',
-            perception: 'Perception',
-            performance: 'Performance',
-            persuasion: 'Persuasion',
-            religion: 'Religion',
-            sleight_of_hand: 'Sleight of Hand',
-            stealth: 'Stealth',
-            survival: 'Survival'
-         };
         return entries.map(([key, value]) => {
-            const skillName = skillMap[key] || key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-            return `${skillName} +${value.modifier}`;
+            const skillName = asLabel(key);
+            const modifier = formatModifier(value);
+            return modifier ? `${skillName} ${modifier}` : skillName;
          }).join(', ');
      };
 
@@ -160,6 +163,12 @@ function MonsterDefenses({ monster }) {
               {monster.legendaryResistance && monster.legendaryResistance > 0 && (
                   <div>
                       <b>Legendary Resistance:</b>&nbsp;{monster.legendaryResistance} uses/day
+                  </div>
+              )}
+              {/* null on 122 of 636 monsters — rendered only where the data has a value. */}
+              {monster.proficiencyBonus !== undefined && monster.proficiencyBonus !== null && (
+                  <div>
+                      <b>Proficiency Bonus:</b>&nbsp;+{monster.proficiencyBonus}
                   </div>
               )}
               {monster.equipment && monster.equipment.length > 0 && (
