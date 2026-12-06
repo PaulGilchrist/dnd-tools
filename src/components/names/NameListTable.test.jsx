@@ -11,7 +11,9 @@ describe('NameListTable', () => {
       familyType: 'Family'
     },
     isNameUsed: vi.fn(name => name === 'Alice'),
-    toggleUsed: vi.fn()
+    toggleUsed: vi.fn(),
+    isBookmarked: vi.fn(name => name === 'Alice'),
+    toggleBookmark: vi.fn()
   };
 
   beforeEach(() => {
@@ -48,7 +50,9 @@ describe('NameListTable', () => {
         familyType: null
       },
       isNameUsed: vi.fn(),
-      toggleUsed: vi.fn()
+      toggleUsed: vi.fn(),
+      isBookmarked: vi.fn(),
+      toggleBookmark: vi.fn()
     };
     render(<NameListTable {...buildingProps} />);
     expect(screen.getByText('First Part')).toBeInTheDocument();

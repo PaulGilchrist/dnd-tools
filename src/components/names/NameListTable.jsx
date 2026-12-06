@@ -1,6 +1,19 @@
 import './Names.css';
 
-function NameListTable({ filter, shownNames, isNameUsed, toggleUsed }) {
+function NameListTable({ filter, shownNames, isNameUsed, toggleUsed, isBookmarked, toggleBookmark }) {
+    const renderBookmarkCell = (name) => (
+        <td>
+            <button
+                type="button"
+                className={`name-bookmark${isBookmarked(name) ? ' active' : ''}`}
+                onClick={() => toggleBookmark(name, !isBookmarked(name))}
+                aria-label={isBookmarked(name) ? `Remove bookmark for ${name}` : `Bookmark ${name}`}
+                title="Bookmark"
+            >
+                <i className="fa-solid fa-bookmark" aria-hidden="true"></i>
+            </button>
+        </td>
+    );
     const renderFirstTable = () => (
         <table className="table table-condensed table-striped table-hover">
             <thead>
@@ -13,6 +26,7 @@ function NameListTable({ filter, shownNames, isNameUsed, toggleUsed }) {
                         )}
                     </th>
                     <th className="col-form-label">Used</th>
+                    <th className="col-form-label">Saved</th>
                 </tr>
             </thead>
             <tbody>
@@ -27,6 +41,7 @@ function NameListTable({ filter, shownNames, isNameUsed, toggleUsed }) {
                                 checked={isNameUsed(name)}
                             />
                         </td>
+                        {renderBookmarkCell(name)}
                     </tr>
                 ))}
             </tbody>
@@ -45,6 +60,7 @@ function NameListTable({ filter, shownNames, isNameUsed, toggleUsed }) {
                         )}
                     </th>
                     <th className="col-form-label">Used</th>
+                    <th className="col-form-label">Saved</th>
                 </tr>
             </thead>
             <tbody>
@@ -59,6 +75,7 @@ function NameListTable({ filter, shownNames, isNameUsed, toggleUsed }) {
                                 checked={isNameUsed(name)}
                             />
                         </td>
+                        {renderBookmarkCell(name)}
                     </tr>
                 ))}
             </tbody>

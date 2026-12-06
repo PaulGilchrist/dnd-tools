@@ -144,7 +144,7 @@ function Spells() {
                             className="btn btn-sm btn-outline-primary"
                             onClick={() => setFilter({ ...DEFAULT_SPELL_FILTER })}
                         >
-                            Reset filters
+                            <i className="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset filters
                         </button>
                     </StateMessage>
                 )}

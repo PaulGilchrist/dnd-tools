@@ -9,3 +9,18 @@
     margin-top: 20px;
     max-width: 500px;
 }
+
+/* Per-name bookmark toggle (Plan 03, item 6) */
+.name-bookmark {
+    background-color: transparent;
+    border: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    padding: 0 4px;
+    line-height: 1;
+}
+
+.name-bookmark:hover,
+.name-bookmark.active {
+    color: var(--color-header);
+}

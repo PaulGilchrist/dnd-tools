@@ -45,7 +45,18 @@ function MagicItemCard({ magicItem, expand, onExpand, onBookmarkChange, sectionR
     return (
            <div className={`card w-100 ${isExpanded ? 'active' : ''}`} id={magicItem.index} data-item-index={magicItem.index}>
                <div className="card-header clickable">
-                   <div onClick={toggleDetails}>
+                   <div
+                       role="button"
+                       tabIndex={0}
+                       aria-expanded={isExpanded}
+                       onClick={toggleDetails}
+                       onKeyDown={(e) => {
+                           if (e.key === 'Enter' || e.key === ' ') {
+                               e.preventDefault();
+                               toggleDetails();
+                           }
+                       }}
+                   >
                        <div className="card-title">{magicItem.name}</div>
                        <div>
                            <span className="card-badges">

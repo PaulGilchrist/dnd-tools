@@ -52,8 +52,19 @@ function SpellCard({ spell, expand, onExpand, onKnownChange, onPreparedChange, o
 
     return (
         <div className={`card w-100 ${isExpanded ? 'active' : ''}`} id={spell.index}>
-            <div className="card-header clickable" onClick={toggleDetails}>
-                <div>
+            <div className="card-header clickable">
+                <div
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isExpanded}
+                    onClick={toggleDetails}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            toggleDetails();
+                        }
+                    }}
+                >
                     <div className="card-title">{spell.name}</div>
                     <CategoryBadge label={getLevelText(spell.level)} tone={getSpellLevelTier(spell.level)} />{' '}
                     <i>{spell.school && spell.school.toLowerCase()}</i>
@@ -69,7 +80,7 @@ function SpellCard({ spell, expand, onExpand, onKnownChange, onPreparedChange, o
                             id={`bookmarked-${spell.index}`}
                             name="bookmarked"
                             checked={spell.bookmarked || false}
-                            onChange={toggleBookmarked}
+                            onChange={(e) => { e.stopPropagation(); toggleBookmarked(); }}
                         />
                         <label className="form-check-label" htmlFor={`bookmarked-${spell.index}`}>
                             Bookmarked
@@ -83,7 +94,7 @@ function SpellCard({ spell, expand, onExpand, onKnownChange, onPreparedChange, o
                             name="prepared"
                             disabled={spell.known !== true}
                             checked={spell.prepared || false}
-                            onChange={togglePrepared}
+                            onChange={(e) => { e.stopPropagation(); togglePrepared(); }}
                         />
                         <label className="form-check-label" htmlFor={`prepared-${spell.index}`}>
                             Prepared
@@ -96,7 +107,7 @@ function SpellCard({ spell, expand, onExpand, onKnownChange, onPreparedChange, o
                             id={`known-${spell.index}`}
                             name="known"
                             checked={spell.known || false}
-                            onChange={toggleKnown}
+                            onChange={(e) => { e.stopPropagation(); toggleKnown(); }}
                         />
                         <label className="form-check-label" htmlFor={`known-${spell.index}`}>
                             Known

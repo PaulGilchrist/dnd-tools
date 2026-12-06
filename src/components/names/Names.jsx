@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNames } from '../../data/dataService';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
+import { useBookmarks } from '../../hooks/useBookmarks';
 import './Names.css';
 import NameFilterForm from './NameFilterForm';
 import NameListTable from './NameListTable';
@@ -8,6 +9,7 @@ import NameListTable from './NameListTable';
 function Names() {
     const [names, setNames] = useState([]);
     const [namesUsed, setNamesUsed] = useState([]);
+    const { isBookmarked, toggle: toggleBookmark } = useBookmarks(LOCAL_STORAGE_KEYS.NAMES_BOOKMARKED);
     const [shownNames, setShownNames] = useState({
         familyType: null,
         firstNames: [],
@@ -168,7 +170,14 @@ function Names() {
             <NameFilterForm filter={filter} setFilter={setFilter} filterChanged={filterChanged} />
             <br/>
             {shownNames.firstNames && shownNames.firstNames.length > 0 && (
-                <NameListTable filter={filter} shownNames={shownNames} isNameUsed={isNameUsed} toggleUsed={toggleUsed} />
+                <NameListTable
+                    filter={filter}
+                    shownNames={shownNames}
+                    isNameUsed={isNameUsed}
+                    toggleUsed={toggleUsed}
+                    isBookmarked={isBookmarked}
+                    toggleBookmark={toggleBookmark}
+                />
             )}
         </div>
     );

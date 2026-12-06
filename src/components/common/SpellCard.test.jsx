@@ -191,8 +191,8 @@ describe('SpellCard', () => {
                 onPreparedChange={mockOnPreparedChange}
             />
         );
-                const clickable = screen.getByText('Fireball').closest('.clickable');
-        fireEvent.click(clickable);
+        const toggle = screen.getByText('Fireball').closest('[role="button"]');
+        fireEvent.click(toggle);
         expect(mockOnExpand).toHaveBeenCalled();
     });
 
