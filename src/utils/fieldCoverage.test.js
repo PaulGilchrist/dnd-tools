@@ -203,6 +203,8 @@ const PLANS_COMPLETED = new Set([
     'classes.json',
     '2024/classes.json',
     'monsters.json',
+    'spells.json',
+    '2024/spells.json',
 ]);
 
 describe('real data files', () => {

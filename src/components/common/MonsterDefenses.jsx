@@ -1,5 +1,6 @@
 import { getNameString } from '../../utils/monsterUtils';
 import { asLabel } from '../../utils/fieldFormatters';
+import { abilityAbbreviation } from '../../utils/abilityNames';
 
 /**
  * Common MonsterDefenses component - Displays monster defenses
@@ -31,16 +32,9 @@ function MonsterDefenses({ monster }) {
         if (!monster.savingThrows || Object.keys(monster.savingThrows).length === 0) return '';
         const entries = Object.entries(monster.savingThrows);
         // The data uses both short (`str`) and long (`strength`) ability keys; 33 monsters mix them.
-        const abilityMap = {
-            str: 'STR', strength: 'STR',
-            dex: 'DEX', dexterity: 'DEX',
-            con: 'CON', constitution: 'CON',
-            int: 'INT', intelligence: 'INT',
-            wis: 'WIS', wisdom: 'WIS',
-            cha: 'CHA', charisma: 'CHA',
-        };
         return entries.map(([key, value]) => {
-            const abilityName = abilityMap[String(key).toLowerCase()] || asLabel(key);
+            // Stat blocks print abbreviations (STR +5), and the data mixes `str` / `strength`.
+            const abilityName = abilityAbbreviation(key);
             const modifier = formatModifier(value);
             return modifier ? `${abilityName} ${modifier}` : abilityName;
          }).join(', ');

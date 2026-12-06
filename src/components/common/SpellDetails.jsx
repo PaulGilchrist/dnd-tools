@@ -1,11 +1,18 @@
 import { renderHtmlContent } from '../../utils/htmlUtils';
-import { getClasses } from '../../utils/spellUtils';
+import { getClasses, formatAreaOfEffect } from '../../utils/spellUtils';
+import { asLabel } from '../../utils/fieldFormatters';
+import SpellDcInfo from './SpellDcInfo';
+import SpellScalingInfo from './SpellScalingInfo';
 
 /**
  * SpellDetails - Renders the expanded body of a spell card
  * Extracted from SpellCard
  */
 function SpellDetails({ spell }) {
+    // Bug A3: the two rule versions store this differently and the old template produced
+    // "5-foot-radius foot" on every 2024 spell.
+    const areaOfEffectText = formatAreaOfEffect(spell.areaOfEffect);
+
     const renderComponents = () => {
         if (!spell.components) {
             return null;
@@ -37,18 +44,32 @@ function SpellDetails({ spell }) {
             return null;
         }
 
-        const damageType = spell.damage.damage_type;
-        const damageText = spell.damage.damage_at_slot_level
-            ? Object.entries(spell.damage.damage_at_slot_level)
-                .map(([level, damage]) => `At Higher Levels: ${damage} (level ${level})`)
-                .join('<br>')
-            : null;
+        // The damage maps are rendered by SpellScalingInfo, not here — building an HTML string from
+        // a template made it untestable without mounting React.
+        const types = [
+            spell.damage.damage_type,
+            spell.damage.damage_type_primary,
+            spell.damage.damage_type_secondary,
+        ].filter(Boolean);
+
+        if (types.length === 0 && !spell.damage.damage_dice_primary) return null;
+
+        // Four spells per version carry the base dice alongside the combined type string.
+        const dice = [spell.damage.damage_dice_primary, spell.damage.damage_dice_secondary]
+            .filter(Boolean)
+            .join(' + ');
 
         return (
             <div>
-                <b>Damage Type:</b>&nbsp;{damageType}<br />
-                {damageText && (
-                    <div dangerouslySetInnerHTML={renderHtmlContent(damageText)} />
+                {dice && (
+                    <div>
+                        <b>Damage:</b>&nbsp;{dice}<br />
+                    </div>
+                )}
+                {types.length > 0 && (
+                    <div>
+                        <b>Damage Type:</b>&nbsp;{types.join(', ')}<br />
+                    </div>
                 )}
             </div>
         );
@@ -101,9 +122,17 @@ function SpellDetails({ spell }) {
                         {spell.subclasses && spell.subclasses.length > 0 && (
                             <div><b>Subclasses:</b>&nbsp;{spell.subclasses.join(', ')}<br /></div>
                         )}
-                        {spell.areaOfEffect && (
-                            <div><b>Area of Effect:</b>&nbsp;{spell.areaOfEffect.size} foot {spell.areaOfEffect.type}<br /></div>
+                        {areaOfEffectText && (
+                            <div><b>Area of Effect:</b>&nbsp;{areaOfEffectText}<br /></div>
                         )}
+                        {spell.attackType && (
+                            <div><b>Attack:</b>&nbsp;{asLabel(spell.attackType)}<br /></div>
+                        )}
+                        {spell.travelMode && (
+                            <div><b>Travel:</b>&nbsp;{asLabel(spell.travelMode)}<br /></div>
+                        )}
+                        <SpellDcInfo spell={spell} />
+                        <SpellScalingInfo spell={spell} />
                         {renderDamage()}
                         {spell.savingThrow && (
                             <div><b>Saving Throw:</b>&nbsp;{spell.savingThrow}<br /></div>

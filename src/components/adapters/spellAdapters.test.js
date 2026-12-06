@@ -78,7 +78,8 @@ describe('spellAdapters', () => {
             expect(result.subclasses).toEqual([]);
             expect(result.areaOfEffect).toEqual({ type: 'sphere', size: 20 });
             expect(result.damage).toEqual({ dc: 'constitution', dice: '8d6', type: 'fire' });
-            expect(result.savingThrow).toBeNull();
+            // No `dc` on this fixture, so there is no saving throw to name.
+            expect(result.savingThrow).toBe('');
             expect(result.statusEffects).toEqual([]);
             expect(result.known).toBe(false);
             expect(result.prepared).toBe(true);
@@ -105,10 +106,33 @@ describe('spellAdapters', () => {
             expect(result.subclasses).toEqual([]);
         });
 
-        it('defaults savingThrow to null', () => {
+        it('defaults savingThrow to an empty string when there is no dc', () => {
             const spell = { index: 'test', name: 'Test' };
             const result = normalizeSpell5e(spell);
-            expect(result.savingThrow).toBeNull();
+            expect(result.savingThrow).toBe('');
+        });
+
+        // Bug A1: subclasses / dc / status_effects were hardcoded away, so 187 of 341 5e spells
+        // showed no subclass list and 105 showed no saving throw.
+        it('carries subclasses, dc and status_effects through (bug A1)', () => {
+            const result = normalizeSpell5e({
+                index: 'color-spray',
+                name: 'Color Spray',
+                subclasses: ['Divination', 'Necromancy'],
+                dc: { dc_type: 'CON', dc_success: 'none', description: 'On fail, blinded.' },
+                status_effects: ['blinded'],
+            });
+
+            expect(result.subclasses).toEqual(['Divination', 'Necromancy']);
+            expect(result.dc).toEqual({ dc_type: 'CON', dc_success: 'none', description: 'On fail, blinded.' });
+            expect(result.savingThrow).toBe('Constitution');
+            expect(result.statusEffects).toEqual(['Blinded']);
+        });
+
+        // `beast-bond` uses the plural key; every other spell uses the singular.
+        it('accepts the plural `materials` key', () => {
+            const result = normalizeSpell5e({ index: 'beast-bond', name: 'Beast Bond', materials: 'A feather.' });
+            expect(result.material).toBe('A feather.');
         });
 
         it('defaults statusEffects to empty array', () => {
@@ -181,7 +205,9 @@ describe('spellAdapters', () => {
                 subclasses: ['Warlock'],
                 area_of_effect: { type: 'sphere', size: 20 },
                 damage: { dc: 'constitution', dice: '8d6', type: 'fire' },
-                saving_throw: 'Constitution',
+                // Bug A2: the old adapter read `saving_throw`, present on 0 of 394 spells. The real
+                // shape is `dc: { dc_type, dc_success }`.
+                dc: { dc_type: 'CON', dc_success: 'half' },
                 status_effects: ['blinded'],
                 known: true,
                 prepared: false,
@@ -195,9 +221,20 @@ describe('spellAdapters', () => {
             expect(result.classes).toEqual(['Sorcerer', 'Wizard']);
             expect(result.subclasses).toEqual(['Warlock']);
             expect(result.savingThrow).toBe('Constitution');
-            expect(result.statusEffects).toEqual(['blinded']);
+            expect(result.dc).toEqual({ dc_type: 'CON', dc_success: 'half' });
+            // Casing is normalised so the list reads consistently.
+            expect(result.statusEffects).toEqual(['Blinded']);
             expect(result.description).toEqual(['<p>A bright flash erupts...</p>']);
             expect(result.higherLevel).toEqual(['<p>2 additional d6 per slot level.</p>']);
+        });
+
+        it('derives savingThrow from dc.dc_type (bug A2)', () => {
+            const result = normalizeSpell2024({
+                index: 'toll-the-dead',
+                name: 'Toll the Dead',
+                dc: { dc_type: 'WIS', dc_success: 'none' },
+            });
+            expect(result.savingThrow).toBe('Wisdom');
         });
 
         it('defaults components to empty array when missing', () => {
@@ -263,7 +300,8 @@ describe('spellAdapters', () => {
             expect(result.material).toBeUndefined();
             expect(result.areaOfEffect).toBeUndefined();
             expect(result.damage).toBeUndefined();
-            expect(result.savingThrow).toBeUndefined();
+            // Always a string now, so a missing dc renders as "" rather than undefined.
+            expect(result.savingThrow).toBe('');
             expect(result.known).toBeUndefined();
             expect(result.prepared).toBeUndefined();
             expect(result.higherLevel).toEqual([]);

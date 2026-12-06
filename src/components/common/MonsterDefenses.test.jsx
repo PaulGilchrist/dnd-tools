@@ -244,14 +244,14 @@ describe('MonsterDefenses', () => {
       expect(screen.getByText(/Skills:/)).toBeInTheDocument();
        });
 
-    // Unknown keys are title-cased rather than upper-cased, matching how skills render.
+    // An unknown ability key is upper-cased rather than dropped, so it still reaches the screen.
     it('handles saving throws with unknown key names', () => {
         const monster = createMonster({
             savingThrows: { unknown: { modifier: 1 } },
         });
         render(<MonsterDefenses monster={monster} />);
         expect(screen.getByText(/Saving Throws:/)).toBeInTheDocument();
-        expect(screen.getByText(/Unknown \+1/)).toBeInTheDocument();
+        expect(screen.getByText(/UNKNOWN \+1/)).toBeInTheDocument();
     });
 
     // The data uses both short (`str`) and long (`strength`) ability keys; 33 monsters mix them.
