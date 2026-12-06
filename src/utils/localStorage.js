@@ -13,6 +13,7 @@ export const LOCAL_STORAGE_KEYS = {
   SPELL_FILTER: 'spellFilter',
   SPELLS_KNOWN: 'spellsKnown',
   SPELLS_PREPARED: 'spellsPrepared',
+  SPELLS_BOOKMARKED: 'spellsBookmarked',
 
   // Magic Items
   MAGIC_ITEMS_FILTER: 'magicItemsFilter',
@@ -25,6 +26,7 @@ export const LOCAL_STORAGE_KEYS = {
   // Names
   NAMES_FILTER: 'namesFilter',
   NAMES_USED: 'namesUsed',
+  NAMES_BOOKMARKED: 'namesBookmarked',
 
   // Races
   RACES_FILTER: 'racesFilter',

@@ -9,6 +9,9 @@ import { useSpellPersistence } from '../../hooks/useSpellPersistence';
 import { LOCAL_STORAGE_KEYS, getVersionedStorageKey, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import { scrollIntoView } from '../../data/utils';
 import StateMessage from '../common/StateMessage';
+import { useBookmarks } from '../../hooks/useBookmarks';
+import { filterToParams, paramsToFilter } from '../../utils/filterUrl';
+import './Spells.css';
 
 const DEFAULT_SPELL_FILTER = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All' };
 
@@ -24,6 +27,10 @@ function Spells() {
 
     // Filter state with default value and localStorage initialization
     const [filter, setFilter] = useState(() => {
+        const fromUrl = paramsToFilter(searchParams, DEFAULT_SPELL_FILTER);
+        if (fromUrl) {
+            return fromUrl;
+        }
         const savedFilter = getLocalStorageItem(filterKey);
         if (savedFilter) {
             return sanitizeFilter(DEFAULT_SPELL_FILTER, savedFilter);
@@ -48,13 +55,28 @@ function Spells() {
 
     // Use extracted hooks with versioning
     const { knownSpells, preparedSpells, addKnown, removeKnown, addPrepared, removePrepared } = useSpellPersistence({ ruleVersion });
+    const { bookmarked, toggle: toggleBookmark } = useBookmarks(
+        getVersionedStorageKey(LOCAL_STORAGE_KEYS.SPELLS_BOOKMARKED, ruleVersion)
+    );
 
     // Derive enhanced spells from data + persistence state
     const spells = spellsData && spellsData.length > 0 ? spellsData.map(spell => ({
         ...spell,
         known: knownSpells.includes(spell.index),
-        prepared: preparedSpells.includes(spell.index)
+        prepared: preparedSpells.includes(spell.index),
+        bookmarked: bookmarked.includes(spell.index)
     })) : [];
+
+    const [copied, setCopied] = useState(false);
+
+    const copyLink = async () => {
+        const url = `${window.location.origin}${window.location.pathname}?${filterToParams(filter)}`;
+        try {
+            await navigator.clipboard.writeText(url);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch { /* clipboard unavailable */ }
+    };
 
     const expandCard = (index, expanded) => {
         if (expanded) {
@@ -88,6 +110,10 @@ function Spells() {
         }
     };
 
+    const handleBookmarkChange = (index, isBookmarked) => {
+        toggleBookmark(index, isBookmarked);
+    };
+
     if (spellsLoading) {
         return <div className="list"><StateMessage type="loading" title="Loading spells..." /></div>;
     }
@@ -97,6 +123,13 @@ function Spells() {
     return (
         <>
             <SpellFilter filter={filter} onFilterChange={setFilter} />
+
+            <div className="spell-share">
+                <button type="button" className="btn btn-sm btn-outline-primary" onClick={copyLink}>
+                    <i className="fa-solid fa-link" aria-hidden="true"></i> Copy link
+                </button>
+                {copied && <span className="spell-share-copied" role="status">Link copied</span>}
+            </div>
 
             {/* Spells List */}
             <div className="list">
@@ -123,6 +156,7 @@ function Spells() {
                             onExpand={(expanded) => expandCard(spell.index, expanded)}
                             onKnownChange={handleKnownChange}
                             onPreparedChange={handlePreparedChange}
+                            onBookmarkChange={handleBookmarkChange}
                         />
                     </div>
                 ))}

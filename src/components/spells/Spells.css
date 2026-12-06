@@ -1,0 +1,14 @@
+/* Spells browser share-link row (Plan 03, item 6) */
+.spell-share {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 1000px;
+    margin: 0 auto 8px auto;
+    padding-left: 5px;
+}
+
+.spell-share-copied {
+    color: var(--color-header);
+    font-size: 0.875rem;
+}

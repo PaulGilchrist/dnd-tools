@@ -12,7 +12,7 @@ import { getLevelText, getSpellLevelTier } from '../../utils/spellUtils';
  * @param {function} onKnownChange - Callback when known status changes
  * @param {function} onPreparedChange - Callback when prepared status changes
  */
-function SpellCard({ spell, expand, onExpand, onKnownChange, onPreparedChange }) {
+function SpellCard({ spell, expand, onExpand, onKnownChange, onPreparedChange, onBookmarkChange }) {
     const [isExpanded, setIsExpanded] = useState(expand);
 
     useEffect(() => {
@@ -42,6 +42,10 @@ function SpellCard({ spell, expand, onExpand, onKnownChange, onPreparedChange })
         onPreparedChange(spell.index, newPrepared);
     };
 
+    const toggleBookmarked = () => {
+        onBookmarkChange(spell.index, !spell.bookmarked);
+    };
+
     if (!spell) {
         return null;
     }
@@ -59,16 +63,29 @@ function SpellCard({ spell, expand, onExpand, onKnownChange, onPreparedChange })
                 </div>
                 <div>
                     <div className="form-check">
+                        <input
+                            className="form-check-input"
+                            type="checkbox"
+                            id={`bookmarked-${spell.index}`}
+                            name="bookmarked"
+                            checked={spell.bookmarked || false}
+                            onChange={toggleBookmarked}
+                        />
+                        <label className="form-check-label" htmlFor={`bookmarked-${spell.index}`}>
+                            Bookmarked
+                        </label>
+                    </div>
+                    <div className="form-check">
                         <input 
                             className="form-check-input" 
                             type="checkbox" 
-                            id="prepared" 
+                            id={`prepared-${spell.index}`}
                             name="prepared"
                             disabled={spell.known !== true}
                             checked={spell.prepared || false}
                             onChange={togglePrepared}
                         />
-                        <label className="form-check-label" htmlFor="prepared">
+                        <label className="form-check-label" htmlFor={`prepared-${spell.index}`}>
                             Prepared
                         </label>
                     </div>
@@ -76,12 +93,12 @@ function SpellCard({ spell, expand, onExpand, onKnownChange, onPreparedChange })
                         <input 
                             className="form-check-input" 
                             type="checkbox" 
-                            id="known" 
+                            id={`known-${spell.index}`}
                             name="known"
                             checked={spell.known || false}
                             onChange={toggleKnown}
                         />
-                        <label className="form-check-label" htmlFor="known">
+                        <label className="form-check-label" htmlFor={`known-${spell.index}`}>
                             Known
                         </label>
                     </div>

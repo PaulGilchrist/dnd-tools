@@ -25,6 +25,7 @@ export function normalizeSpell5e(spell) {
         statusEffects: [],
         known: spell.known,
         prepared: spell.prepared,
+        bookmarked: spell.bookmarked,
 
          // Description
         description: spell.description || [],
@@ -62,6 +63,7 @@ export function normalizeSpell2024(spell) {
         statusEffects: spell.status_effects || [],
         known: spell.known,
         prepared: spell.prepared,
+        bookmarked: spell.bookmarked,
 
          // Description
         description: spell.description || [],
