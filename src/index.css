@@ -129,3 +129,21 @@ th {
   print-color-adjust: exact;
 }
 
+/* Visible keyboard focus ring (Plan 03, item 7) */
+:focus-visible {
+    outline: 2px solid var(--border-color-focus);
+    outline-offset: 2px;
+}
+
+/* Respect reduced-motion preferences (Plan 03, item 7) */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms;
+        animation-iteration-count: 1;
+        transition-duration: 0.01ms;
+        scroll-behavior: auto;
+    }
+}
+
