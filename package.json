@@ -17,6 +17,8 @@
     "test:coverage": "vitest run --coverage",
     "lint": "eslint .",
     "preview": "vite preview",
+    "sync-data": "node scripts/sync-data.mjs",
+    "sync-data:check": "node scripts/sync-data.mjs --check",
     "deploy": "gh-pages -d dist"
   },
   "dependencies": {
