@@ -137,7 +137,7 @@ describe('EquipmentFilterForm', () => {
         it('contains all category options', () => {
             render(<EquipmentFilterForm {...createProps()} />);
             const select = document.querySelector('select[name="category"]');
-            expect(select.options.length).toBe(7);
+            expect(select.options.length).toBe(8);
          });
 
         it('reflects selected category in the select element', () => {

@@ -19,6 +19,12 @@ vi.mock('../../data/dataService', () => ({
   useMonsters: (...args) => mockUseMonsters(...args),
 }));
 
+// Encounters imports useMonsters from dataServiceHooks (not dataService), so the
+// hook module itself must be mocked for the data stubs to take effect.
+vi.mock('../../data/dataServiceHooks', () => ({
+  useMonsters: (...args) => mockUseMonsters(...args),
+}));
+
 vi.mock('../../utils/localStorage', () => ({
   LOCAL_STORAGE_KEYS: {
     ENCOUNTER_FILTER: 'encounterFilter',
