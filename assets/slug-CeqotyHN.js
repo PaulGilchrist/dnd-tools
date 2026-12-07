@@ -1,0 +1,1 @@
+var e=e=>e==null||e===``?``:String(e).trim().toLowerCase().replace(/['’]/g,``).replace(/[^a-z0-9]+/g,`-`).replace(/^-+|-+$/g,``),t=t=>e(t);export{e as n,t};
