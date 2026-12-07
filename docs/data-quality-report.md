@@ -5,7 +5,7 @@ every run. These are flagged for fixing in `dnd-campaign-suite` (the authoritati
 then brought across with `npm run sync-data`. Per the agreed decision, the UI does not
 paper over any of them.
 
-Files checked: 24. Findings: 117 across 15 rules.
+Files checked: 24. Findings: 104 across 13 rules.
 
 ## always-empty (4)
 
@@ -44,13 +44,6 @@ Files checked: 24. Findings: 117 across 15 rules.
 - `classes.json` — Paladin/Ancients: level 3 appears 2 times
 - `classes.json` — Paladin/Vengeance: level 3 appears 2 times
 - `2024/classes.json` — Barbarian: level 3 appears 2 times
-
-## duplicate-list-values (4)
-
-- `monsters.json` — [].condition_immunities (7 entries): blinded ×2
-- `monsters.json` — [].condition_immunities (3 entries): blinded ×2
-- `magic-items.json` — [].action_types (2 entries): Action ×2
-- `magic-items.json` — [].action_types (3 entries): Action ×2
 
 ## empty-placeholder-object (1)
 
@@ -105,18 +98,6 @@ Files checked: 24. Findings: 117 across 15 rules.
 - `2024/maneuvers.json` — 20 of 20 entities have no `index` (e.g. Ambush, Bait and Switch, Commander's Strike, Commanding Presence)
 - `fighting-styles.json` — 13 of 13 entities have no `index` (e.g. Archery, Blind Fighting, Defense, Dueling)
 - `2024/weapon-mastery.json` — 8 of 8 entities have no `index` (e.g. Cleave, Graze, Nick, Push)
-
-## ocr-suspect (9)
-
-- `2024/classes.json` — majors.features.description: o1n
-- `2024/spells.json` — school: Transn1utation
-- `2024/races.json` — subraces.description: tl1emselves
-- `2024/backgrounds.json` — description: modicu1n
-- `2024/backgrounds.json` — equipment: Calligrapher1s
-- `2024/backgrounds.json` — description: pt1blic
-- `2024/backgrounds.json` — description: ct1ltivating
-- `2024/backgrounds.json` — description: for1native
-- `2024/backgrounds.json` — description: me1nories
 
 ## singular-plural-keys (4)
 
