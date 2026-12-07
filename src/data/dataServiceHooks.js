@@ -82,17 +82,6 @@ export function useMonsterSubtypes() {
     return useDataCache('monsterSubtypes', getBaseUrl() + 'data/monster-subtypes.json');
 }
 
-// npc-names.json is the shared, upstream-authoritative name bank (dnd-campaign-suite owns it).
-// Object-shaped: { "Race": { male: [], female: [], family?: [], familyType?: string } }.
-export function useNames() {
-    return useDataCache('names', getBaseUrl() + 'data/npc-names.json');
-}
-
-// building-names.json holds the non-race name banks ({ "tavern": { first: [], second: [] } }).
-export function useBuildingNames() {
-    return useDataCache('buildingNames', getBaseUrl() + 'data/building-names.json');
-}
-
 export function usePlayerClasses() {
     return useDataCache('playerClasses', getBaseUrl() + 'data/classes.json');
 }

@@ -38,7 +38,7 @@ Browse the complete spell list for both rule versions with powerful filtering an
 
 ### 👾 Monsters
 
-Three distinct ways to explore the monster compendium:
+Two distinct ways to explore the monster compendium:
 
 **Search** — Find any monster with powerful multi-axis filters:
 - Filter by **Challenge Rating** range, **XP** range, **size**, **type**, and **environment**
@@ -52,15 +52,6 @@ Three distinct ways to explore the monster compendium:
 - Click any monster within a type to see its full stat block
 - *2024 version* includes both monster types and subtypes for even more granular organization
 - Perfect for world-building and understanding monster ecosystems
-
-**Encounters** — Build and balance encounters on the fly:
-- Set your **party composition** — Add multiple players of different levels
-- Choose a **difficulty** target (Easy, Medium, Hard, Deadly)
-- Select monsters from a filtered list and adjust quantities with +/− controls
-- See **real-time XP calculations** — Total XP, monster count, difficulty multiplier, effective XP, and the resulting encounter difficulty rating
-- Search and filter monsters within the encounter builder by name, type, or subtype
-- Clear all selections and start over with one click
-- Filters persist between sessions so your last encounter setup is always there
 
 ### 🎒 Magic Items
 
@@ -122,16 +113,6 @@ D&D locations with descriptions and source references:
 - **Full-screen map images** — Click the Image button to view large map images for each location
 - Source book and page references for deeper research
 
-### 👤 Names Generator
-
-Generate character and building names for your campaign:
-
-- **Character names** by race (Dragonborn, Dwarf, Elf, Gnome, Halfling, Half-Orc, Tiefling, Human Celtic) and sex (male/female)
-- **Family names** where available for certain races — Generate both first and last names
-- **Building names** for world-building — Generate names for taverns, shops, guildhalls, and more
-- **Track used names** — Mark names as used to avoid repetition
-- **Filter by usage** — Show only available (unused) names, only used names, or all names
-
 ---
 
 ## 🔄 Two Rule Versions, One App
@@ -161,8 +142,6 @@ All your preferences are saved locally in your browser — no account, no server
 - **Filters persist** — Your last-used filters in every section are restored when you return
 - **Bookmarks persist** — Your favorite monsters, items, and equipment stay bookmarked across sessions
 - **Spell tracking persists** — Known and prepared spells are remembered between sessions (separately for 5e and 2024)
-- **Used names persist** — Your name history carries forward across sessions
-- **Encounter settings persist** — Your party composition and difficulty settings are saved
 
 ---
 
@@ -189,9 +168,7 @@ Every entry in the app has a unique URL. Share a link to a specific spell, monst
 ### Between Sessions
 - **Bookmark** monsters and items you expect to encounter
 - **Mark your spells** as known and prepared for upcoming sessions
-- **Build test encounters** to balance upcoming sessions using the Encounter Builder
 - **Browse monster lore** for inspiration and world-building
-- **Generate names** for NPCs and locations, tracking which ones you've used
 
 ---
 

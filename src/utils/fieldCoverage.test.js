@@ -215,8 +215,6 @@ const PLANS_COMPLETED = new Set([
     '2024/backgrounds.json',
     'wild-magic-surge.json',
     'fighting-styles.json',
-    'npc-names.json',
-    'building-names.json',
     'conditions.json',
     'ability-scores.json',
     'monster-types.json',

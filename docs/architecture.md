@@ -29,11 +29,10 @@ dnd-tools/
 │   ├── 404.html                     # SPA redirect helper for GitHub Pages
 │   ├── favicon.svg                  # Purple d20 favicon
 │   ├── icons.svg                    # Icon sprite sheet (social links)
-│   └── data/                      # 31 JSON data files (5e + 2024), synced from dnd-campaign-suite
+│   └── data/                      # 29 JSON data files (5e + 2024), synced from dnd-campaign-suite
 │       ├── ability-scores.json
 │       ├── actions.json
 │       ├── alignments.json
-│       ├── building-names.json
 │       ├── classes.json
 │       ├── conditions.json
 │       ├── environments.json
@@ -45,7 +44,6 @@ dnd-tools/
 │       ├── magic-items.json
 │       ├── monster-types.json
 │       ├── monsters.json
-│       ├── npc-names.json
 │       ├── passive-skills.json
 │       ├── races.json
 │       ├── resistances-immunities.json
@@ -93,8 +91,7 @@ dnd-tools/
 │       ├── common/                # Shared UI components (16 files)
 │       ├── equipment-items/       # Equipment browser (8 files)
 │       ├── magic-items/           # Magic items browser (8 files)
-│       ├── monsters/              # Monster tools (22 files)
-│       ├── names/                 # Name generator (5 files)
+│       ├── monsters/              # Monster tools (21 files)
 │       ├── rules/                 # Rules reference (30 files)
 │       ├── spells/                # Spell browser (4 files)
 │       └── 2024/                  # 2024-only features (60+ files)
@@ -142,7 +139,7 @@ dnd-tools/
 
 **`src/data/dataServiceHooks.js`** — 20+ React hooks for data fetching:
 - `useDataCache(key, url)` — Generic hook with loading/error states, early return for cached data
-- Individual hooks: `useSpells()`, `useMonsters()`, `useMagicItems()`, `useEquipment()`, `useFeats()`, `useRaces()`, `usePlayerClasses()`, `useConditions()`, `useRules()`, `useLocations()`, `useNames()`, `useMonsterTypes()`, `useWeaponProperties()`, plus 2024 variants
+- Individual hooks: `useSpells()`, `useMonsters()`, `useMagicItems()`, `useEquipment()`, `useFeats()`, `useRaces()`, `usePlayerClasses()`, `useConditions()`, `useRules()`, `useLocations()`, `useMonsterTypes()`, `useWeaponProperties()`, plus 2024 variants
 
 **`src/data/dataServiceUtils.js`** — Utilities: `getBaseUrl()` (reads Vite `BASE_URL`), `sort()`, `handleError()`, `__clearCache()` (test helper).
 
@@ -163,11 +160,10 @@ dnd-tools/
 | Module | Directory | Components | Description |
 |--------|-----------|------------|-------------|
 | **Spells** | `src/components/spells/` | 4 | Spell browser with filters (name, class, level, casting time, status), known/prepared tracking, URL index handling |
-| **Monsters** | `src/components/monsters/` | 22 | Monster search, lore (type grouping), encounter builder (difficulty calc, XP tracking, monster selection with quantity controls) |
+| **Monsters** | `src/components/monsters/` | 21 | Monster search, lore (type grouping) |
 | **Magic Items** | `src/components/magic-items/` | 8 | Unified 5e + 2024 magic items browser with filters (name, rarity, type, attunement, bookmarked) |
 | **Equipment** | `src/components/equipment-items/` | 8 | Equipment browser with filters (category, property, range, name, bookmarked), category-specific rendering (weapons, armor, tools, etc.) |
 | **Rules** | `src/components/rules/` | 30 | General rules search (full-text with sticky header, keyboard nav, match highlighting), ability scores, conditions, feats, races, player classes (all 12 classes with level selectors, subclass systems, spellcasting) |
-| **Names** | `src/components/names/` | 5 | Name generator with race/building selection, sex filter, used/available tracking, dual table display |
 | **Locations** | `src/components/Locations.jsx` | 1 | Location browser with images |
 | **2024** | `src/components/2024/` | 60+ | 2024 rule set components: backgrounds, weapon mastery, plus 5e equivalents with 2024 data support |
 
@@ -289,10 +285,6 @@ main.jsx
               │     ├── useMonsters() + useMonsterTypes()
               │     └── monsterGrouping.js (hierarchical grouping for 2024)
               │
-              ├── Encounters
-              │     ├── useMonsters() + useMonsterTypes()
-              │     └── Encounter builder (difficulty calc, XP tracking)
-              │
               ├── MagicItems
               │     ├── useMagicItems() + use2024MagicItems()
               │     └── normalizeMagicItem5e()/normalizeMagicItem2024()
@@ -305,9 +297,6 @@ main.jsx
               │     ├── useRules(), useAbilityScores(), usePlayerClasses(), etc.
               │     ├── useVersionedData() (entity map for versioned fetching)
               │     └── PlayerClassLevels (all 12 class stat components)
-              │
-              ├── Names
-              │     └── useNames()
               │
               ├── Locations
               │     └── useLocations()
@@ -327,7 +316,7 @@ main.jsx
 ## 6. Architectural Patterns
 
 ### 6.1 Feature-Based Module Organization
-Components are organized by feature domain (spells, monsters, magic-items, equipment, rules, names, locations, 2024) rather than by technical role. Each feature directory contains its own list, filter, and item components.
+Components are organized by feature domain (spells, monsters, magic-items, equipment, rules, locations, 2024) rather than by technical role. Each feature directory contains its own list, filter, and item components.
 
 ### 6.2 Adapter Pattern (Data Normalization)
 Three adapter modules (`monsterAdapters.js`, `spellAdapters.js`, `magicItemAdapters.js`) normalize version-specific JSON data into a common shape. This allows UI components to work with a single data structure regardless of the active rule version.
@@ -440,7 +429,7 @@ All route components are lazy-loaded via `React.lazy()` with `Suspense` fallback
 ### 9.4 Testing
 - **Increase test coverage** — many components lack unit tests
 - **Add integration tests** for data fetching and rendering pipelines
-- **Add E2E tests** for critical user flows (spell lookup, encounter building)
+- **Add E2E tests** for critical user flows (spell lookup, monster search)
 
 ### 9.5 Maintainability
 - **Reduce component duplication** — many 2024 components mirror 5e components with minor data differences; a shared component with version-aware props could reduce code by ~40%

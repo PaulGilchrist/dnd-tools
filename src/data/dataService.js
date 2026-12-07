@@ -4,7 +4,7 @@
 export { dataCache, loadingPromises } from './dataServiceUtils.js';
 export { fetchAndCache } from './dataServiceCore.js';
 
-// Hooks (core + 25 individual)
+// Hooks (core + 23 individual)
 export {
     useDataCache,
     useAbilityScores,
@@ -16,8 +16,6 @@ export {
     useMonsters,
     useMonsterTypes,
     useMonsterSubtypes,
-    useNames,
-    useBuildingNames,
     usePlayerClasses,
     useRaces,
     useRules,

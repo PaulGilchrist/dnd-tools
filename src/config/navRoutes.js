@@ -8,12 +8,10 @@ const navRoutes = [
         label: 'Monsters',
         icon: 'fa-dragon',
         items: [
-            { label: 'Encounters', path: '/monsters/encounters', icon: 'fa-people-group' },
             { label: 'Lore', path: '/monsters/lore', icon: 'fa-scroll' },
             { label: 'Search', path: '/monsters/search', icon: 'fa-magnifying-glass' },
         ],
     },
-    { type: 'link', key: 'names', label: 'Names', path: '/names', icon: 'fa-signature' },
     {
         type: 'dropdown',
         key: 'rules',

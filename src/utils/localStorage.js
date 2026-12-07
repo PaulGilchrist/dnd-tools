@@ -6,9 +6,6 @@ export const LOCAL_STORAGE_KEYS = {
   MONSTER_FILTER: 'monsterFilter',
   MONSTER_LORE_FILTER: 'monsterLoreFilter',
 
-  // Encounters
-  ENCOUNTER_FILTER: 'encounterFilter',
-
   // Spells
   SPELL_FILTER: 'spellFilter',
   SPELLS_KNOWN: 'spellsKnown',
@@ -22,11 +19,6 @@ export const LOCAL_STORAGE_KEYS = {
   // Equipment Items
   EQUIPMENT_ITEMS_FILTER: 'equipmentItemsFilter',
   EQUIPMENT_ITEMS_BOOKMARKED: 'equipmentItemsBookmarked',
-
-  // Names
-  NAMES_FILTER: 'namesFilter',
-  NAMES_USED: 'namesUsed',
-  NAMES_BOOKMARKED: 'namesBookmarked',
 
   // Races
   RACES_FILTER: 'racesFilter',

@@ -10,9 +10,9 @@
  * resistances-immunities, environments, actions, passive-skills) stay out of the manifest without
  * being hidden as "exclusions".
  *
- * `names.json` used to sit here and is gone. Its contents were merged into `npc-names.json`, which
- * dnd-campaign-suite owns and this repo syncs, and the non-race banks moved to a new
- * `building-names.json`. Both are registered below.
+ * `names.json` used to sit here and is gone, and so are `npc-names.json` and `building-names.json`.
+ * The Names page moved to dnd-campaign-suite, which owns the better implementation, so this repo no
+ * longer renders name banks and no longer syncs them.
  */
 import { withGlobalExclusions } from './_exclusions.js';
 import { classes5eFields } from './classes-5e.js';
@@ -38,8 +38,6 @@ import {
     backgrounds2024Fields,
     wildMagicSurgeFields,
     fightingStylesFields,
-    npcNamesFields,
-    buildingNamesFields,
 } from './misc.js';
 
 export const DATA_FILE_REGISTRY = [
@@ -58,8 +56,6 @@ export const DATA_FILE_REGISTRY = [
     { file: '2024/backgrounds.json', label: '2024 backgrounds', configs: backgrounds2024Fields },
     { file: 'wild-magic-surge.json', label: 'wild magic surge', configs: wildMagicSurgeFields },
     { file: 'fighting-styles.json', label: 'fighting styles', configs: fightingStylesFields },
-    { file: 'npc-names.json', label: 'npc names', configs: npcNamesFields },
-    { file: 'building-names.json', label: 'building names', configs: buildingNamesFields },
     { file: 'conditions.json', label: 'conditions', configs: conditionsFields },
     { file: 'ability-scores.json', label: 'ability scores', configs: abilityScoresFields },
     { file: 'monster-types.json', label: 'monster types', configs: monsterTypesFields },

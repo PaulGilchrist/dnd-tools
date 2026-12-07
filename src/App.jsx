@@ -13,10 +13,8 @@ import './App.css'
 const EquipmentItems = React.lazy(() => import('./components/equipment-items/EquipmentItems'));
 const Locations = React.lazy(() => import('./components/Locations'));
 const MagicItems = React.lazy(() => import('./components/magic-items/MagicItems'));
-const Encounters = React.lazy(() => import('./components/monsters/Encounters'));
 const MonsterSearch = React.lazy(() => import('./components/monsters/MonsterSearch'));
 const MonsterLore = React.lazy(() => import('./components/monsters/MonsterLore'));
-const Names = React.lazy(() => import('./components/names/Names'));
 const Rules = React.lazy(() => import('./components/rules/Rules'));
 const AbilityScores = React.lazy(() => import('./components/rules/AbilityScores'));
 const PlayerClasses = React.lazy(() => import('./components/rules/player-classes/PlayerClasses'));
@@ -62,10 +60,8 @@ function App() {
                         <Route path="/equipment-items" element={<EquipmentItems />} />
                         <Route path="/locations" element={<Locations />} />
                         <Route path="/magic-items" element={<MagicItems />} />
-                        <Route path="/monsters/encounters" element={<Encounters />} />
                         <Route path="/monsters/lore" element={<MonsterLore />} />
                         <Route path="/monsters/search" element={<MonsterSearch />} />
-                        <Route path="/names" element={<Names />} />
                         <Route path="/rules/general" element={<Rules />} />
                         <Route path="/rules/ability-scores" element={<AbilityScores />} />
                         <Route path="/rules/classes" element={<PlayerClasses />} />

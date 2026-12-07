@@ -97,7 +97,7 @@ describe('navRoutes config', () => {
     });
 
     it('has the expected number of routes', () => {
-        expect(navRoutes.length).toBe(7);
+        expect(navRoutes.length).toBe(6);
     });
 
     it('has specific link routes', () => {
@@ -107,7 +107,6 @@ describe('navRoutes config', () => {
         expect(linkKeys).toContain('equipment');
         expect(linkKeys).toContain('locations');
         expect(linkKeys).toContain('magic-items');
-        expect(linkKeys).toContain('names');
         expect(linkKeys).toContain('spells');
     });
 

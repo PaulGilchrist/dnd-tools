@@ -26,7 +26,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_SOURCE = resolve(REPO_ROOT, '..', 'dnd-campaign-suite', 'public', 'data');
 const DEST = join(REPO_ROOT, 'public', 'data');
 
-// The shared/authoritative manifest (11 × 5e + 7 × 2024 + 2 × name banks = 20). Keep in sync with
+// The shared/authoritative manifest (11 × 5e + 7 × 2024 = 18). Keep in sync with
 // .opencode/plans/02-data-sync.md.
 //
 // Six files were dropped in plan 07 Part B because nothing in the UI reads them and their contents
@@ -34,12 +34,10 @@ const DEST = join(REPO_ROOT, 'public', 'data');
 // environments, actions and passive-skills. They stay in dnd-campaign-suite; we simply stopped
 // fetching them.
 //
-// `npc-names.json` and `building-names.json` joined the manifest in the npc-names-unify plan, which
-// REVERSES plan 07's Q5 decision ("merge npc-names.json into names.json, deduplicated"). The old
-// claim that npc-names.json "is local-only and has no upstream counterpart" was never true — an
-// upstream copy has always existed here — and the merge it described left 143 duplicate entries
-// behind. names.json is now dissolved into the upstream npc-names.json and deleted; dnd-campaign-suite
-// owns both name banks.
+// `npc-names.json` and `building-names.json` went the same way with the Names page. dnd-campaign-suite
+// owns the better implementation of that feature, so this repo renders no name banks and has no
+// reason to sync them — and `check-data-quality.mjs`'s orphaned-file rule would flag either one the
+// moment its hook disappeared while the manifest still listed it.
 // Exported so scripts/check-data-coverage.mjs and scripts/check-data-quality.mjs can reuse it
 // rather than keeping a second copy of the list.
 export const MANIFEST = [
@@ -63,9 +61,6 @@ export const MANIFEST = [
     '2024/races.json',
     '2024/spells.json',
     '2024/weapon-mastery.json',
-    // name banks (authored upstream, consumed by the /names page)
-    'building-names.json',
-    'npc-names.json',
 ];
 
 function parseArgs(argv) {

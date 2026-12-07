@@ -41,9 +41,8 @@ async function loadManifest() {
  * (locations.json, rules.json, weapon-properties.json, monster-types/subtypes). Checking only the
  * MANIFEST meant those dnd-tools-only files were never quality-checked at all.
  *
- * `names.json` is gone. Its contents were merged into `npc-names.json`, which dnd-campaign-suite
- * owns and this repo syncs, and the non-race banks moved to a new `building-names.json`. Both are
- * in the MANIFEST now, so both land in this list too.
+ * `names.json`, `npc-names.json` and `building-names.json` are all gone. The Names page moved to
+ * dnd-campaign-suite, so none of the three name banks is in the registry or the MANIFEST any more.
  */
 async function loadCheckedFiles() {
     const mod = await import('../src/utils/field-configs/index.js');

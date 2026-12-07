@@ -195,7 +195,7 @@ describe('useRouteInfo', () => {
 
     describe('isDropdownActive', () => {
         it('returns true when current pathname starts with a child route path', () => {
-            useLocation.mockReturnValue({ pathname: '/monsters/encounters' });
+            useLocation.mockReturnValue({ pathname: '/monsters/lore' });
 
             const { result } = renderHook(() => useRouteInfo());
 
@@ -211,7 +211,7 @@ describe('useRouteInfo', () => {
         });
 
         it('returns false for non-existent dropdown key', () => {
-            useLocation.mockReturnValue({ pathname: '/monsters/encounters' });
+            useLocation.mockReturnValue({ pathname: '/monsters/lore' });
 
             const { result } = renderHook(() => useRouteInfo());
 

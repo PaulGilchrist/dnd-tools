@@ -1,6 +1,5 @@
 import { dataCache, loadingPromises } from './dataServiceUtils.js';
-// No per-key sorting here: the name banks are objects keyed by race/building rather than arrays
-// of { name } entries, so there is no property to sort on. The Names UI sorts the keys instead.
+// No per-key sorting here: every synced file is an array of { name } entries, so `sort()` covers it.
 // Fetch data with caching - never re-fetches once loaded or loading
 export async function fetchAndCache(key, url) {
     // Return cached data if already loaded
