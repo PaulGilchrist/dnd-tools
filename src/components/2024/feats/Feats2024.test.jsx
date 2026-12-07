@@ -17,13 +17,17 @@ vi.mock('react-router-dom', () => ({
   useSearchParams: vi.fn(() => [new URLSearchParams(), vi.fn()]),
 }));
 
-vi.mock('../../../utils/localStorage', () => ({
-  LOCAL_STORAGE_KEYS: {
-    FEAT_FILTER_2024: 'featFilter2024',
-  },
-  getLocalStorageItem: (...args) => mockGetLocalStorageItem(...args),
-  setLocalStorageItem: (...args) => mockSetLocalStorageItem(...args),
-}));
+vi.mock('../../../utils/localStorage', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    LOCAL_STORAGE_KEYS: {
+      FEAT_FILTER_2024: 'featFilter2024',
+    },
+    getLocalStorageItem: (...args) => mockGetLocalStorageItem(...args),
+    setLocalStorageItem: (...args) => mockSetLocalStorageItem(...args),
+  };
+});
 
 vi.mock('../../../data/utils', () => ({
   scrollIntoView: (...args) => mockScrollIntoView(...args),
@@ -40,6 +44,9 @@ vi.mock('./Feat2024Filter', () => ({
 describe('Feats2024', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // clearAllMocks does not reset mockReturnValue, so reset it explicitly
+    // to prevent a saved filter from leaking between tests
+    mockGetLocalStorageItem.mockReturnValue(null);
     mockUse2024Feats.mockReturnValue({ data: [], loading: false });
   });
 
@@ -64,7 +71,7 @@ describe('Feats2024', () => {
     expect(screen.getByTestId('feat-filter')).toBeInTheDocument();
   });
 
-  it.skip('loads saved filter from localStorage', () => {
+  it('loads saved filter from localStorage', () => {
     const savedFilter = {
       name: 'test',
       type: 'General',
@@ -79,7 +86,7 @@ describe('Feats2024', () => {
     expect(mockGetLocalStorageItem).toHaveBeenCalledWith('featFilter2024');
   });
 
-  it.skip('saves filter to localStorage on change', () => {
+  it('saves filter to localStorage on change', () => {
     mockUse2024Feats.mockReturnValue({ data: [], loading: false });
     
     render(<Feats2024 />);

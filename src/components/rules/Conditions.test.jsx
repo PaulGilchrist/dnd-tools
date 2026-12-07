@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { act } from 'react';
 import Conditions from './Conditions';
+import { scrollIntoView } from '../../data/utils';
 
 const useConditionsState = { data: [], loading: false };
 
@@ -112,14 +113,14 @@ describe('Conditions', () => {
     expect(screen.getByText(/A condition is a tempotary game state/)).toBeInTheDocument();
   });
 
-  it.skip('handles URL index parameter', async () => {
-    const scrollIntoView = vi.fn();
-    
-    // We need to mock the module before importing
-    vi.doMock('../../data/utils', () => ({
-      scrollIntoView: scrollIntoView,
-    }));
-    
+  it('handles URL index parameter', async () => {
+    // Make requestAnimationFrame run its callback synchronously so the
+    // scroll effect fires within the act() flush
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      cb(0);
+      return 1;
+    });
+
     await act(async () => {
       useConditionsState.data = mockConditions;
       render(
@@ -128,9 +129,11 @@ describe('Conditions', () => {
         </MemoryRouter>
       );
     });
-    
-    // Check that scrollIntoView was called
-    expect(scrollIntoView).toHaveBeenCalled();
+
+    // scrollIntoView is mocked at module level (see vi.mock above); doMock
+    // inside the test has no effect since the module is already loaded
+    expect(scrollIntoView).toHaveBeenCalledWith('blinded');
+    rafSpy.mockRestore();
   });
 
   it('handles missing conditions data gracefully', async () => {
