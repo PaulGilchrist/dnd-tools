@@ -41,7 +41,7 @@ function Spells() {
     // Save filter to versioned localStorage whenever it changes
     useEffect(() => {
         setLocalStorageItem(filterKey, filter);
-    }, [filter]);
+    }, [filterKey, filter]);
 
     // Derive shownCard from URL params (normalize spaces to hyphens to match card indices)
     const shownCard = (searchParams.get('index') || '').replace(/[\s+]/g, '-');

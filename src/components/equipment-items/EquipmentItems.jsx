@@ -126,7 +126,7 @@ function EquipmentItems() {
                 }
             }
         }
-    }, [equipmentData, filter]);
+    }, [equipmentData, filter, searchParams]);
 
     if (equipmentLoading || wpLoading) {
         return <div className="list"><div>Loading equipment...</div></div>;

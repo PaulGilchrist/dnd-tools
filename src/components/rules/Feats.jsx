@@ -36,7 +36,7 @@ function Feats() {
         }
     }, [shownCard]);
 
-    // Initialize localStorage filter on mount for 2024
+    // Seed localStorage filter for 2024 (guarded: only writes when nothing is saved yet)
     useEffect(() => {
         if (ruleVersion === '2024') {
             const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.FEAT_FILTER);
@@ -44,7 +44,7 @@ function Feats() {
                 setLocalStorageItem(LOCAL_STORAGE_KEYS.FEAT_FILTER, filter);
             }
         }
-    }, []);
+    }, [ruleVersion, filter]);
 
     // Fetch versioned data
     const { data: featsData, loading: featsLoading } = useVersionedData('feats');

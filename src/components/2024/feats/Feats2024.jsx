@@ -33,13 +33,13 @@ function Feats2024() {
         }
     }, [shownCard]);
 
-    // Initialize localStorage filter on mount
+    // Seed localStorage filter (guarded: only writes when nothing is saved yet)
     useEffect(() => {
         const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.FEAT_FILTER_2024);
         if (!savedFilter) {
             setLocalStorageItem(LOCAL_STORAGE_KEYS.FEAT_FILTER_2024, filter);
         }
-    }, []);
+    }, [filter]);
 
     // Fetch data
     const { data: featsData, loading: featsLoading } = use2024Feats();

@@ -73,6 +73,9 @@ function MonsterLore() {
     const { data: monsterTypesData, loading: subtypeLoading } = useMonsterTypes();
     const { data: subtypesData, loading: subtypesLoading } = useMonsterSubtypes();
 
+    // Derive URL index at render time (normalize spaces to hyphens to match subtype indices)
+    const urlIndex = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
+
     const expandCard = (index, expanded) => {
         if (expanded) { setShownCard(index); setShownMonster(''); scrollIntoView(index); }
         else { setShownCard(''); }
@@ -99,15 +102,14 @@ function MonsterLore() {
             // eslint-disable-next-line react-hooks/set-state-in-effect
             setMonsters(monstersData);
 
-            // Check for index parameter in URL (normalize spaces to hyphens)
-            const index = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
-            if (index) {
-                const foundType = monsterTypesData?.find(subtype => subtype.index === index);
-                const foundSubtype = subtypesData?.find(subtype => subtype.index === index);
+            // Check for index parameter in URL (normalized at render time above)
+            if (urlIndex) {
+                const foundType = monsterTypesData?.find(subtype => subtype.index === urlIndex);
+                const foundSubtype = subtypesData?.find(subtype => subtype.index === urlIndex);
                 const found = foundType || foundSubtype;
                 if (found) {
-                    setShownSubtype(index);
-                    scrollIntoView(index);
+                    setShownSubtype(urlIndex);
+                    scrollIntoView(urlIndex);
                 }
             } else {
                 // Set search filters from localStorage - default to "All" when no saved data
@@ -120,7 +122,7 @@ function MonsterLore() {
         }
 
         if (subtypesData) setMonsterSubtypes(subtypesData);
-    }, [monstersData, monsterTypesData, subtypesData, searchParams.get('index')]);
+    }, [monstersData, monsterTypesData, subtypesData, urlIndex]);
 
     // Loading check: wait for monsters, types, and subtypes
     const isLoading = monstersLoading || subtypeLoading || subtypesLoading;

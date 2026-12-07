@@ -66,4 +66,4 @@ function Bonuses({ magicItem }) {
 }
 
 export default Bonuses;
-export { Bonuses, BONUS_FIELDS };
+export { Bonuses };

@@ -35,7 +35,6 @@ function MonsterCard({ cardType = 'outer', expand, monster, onExpand, onBookmark
      // Update local state when prop changes
      useEffect(() => {
         if (expand !== expandRef.current) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect
             setIsExpanded(expand);
             expandRef.current = expand;
          }
