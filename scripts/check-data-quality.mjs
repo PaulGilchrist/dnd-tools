@@ -446,6 +446,23 @@ function checkOcrSuspect(data, file) {
     });
 }
 
+// ─── Rule: soft-hyphen corruption — an invisible U+00AD smuggled into text ────────
+// A soft hyphen is an invisible line-break hint that editors render as nothing, so it
+// survives copy/paste into prose and then reads as a lost letter or a stray space
+// ("dec­ipher", "non­ magical"). JSON.parse decodes the ­ escape into the real
+// character, so a single scan of parsed values covers BOTH spellings — a raw-text scan
+// of the file misses the escaped ones entirely. U+2011 NON-BREAKING-HYPHEN is
+// deliberate typography ("sun‑baked" in 2024/races.json) and is NOT flagged.
+function checkSoftHyphen(data, file) {
+    walk(data, (key, value, path) => {
+        if (typeof value !== 'string' || !value.includes('\u00ad')) return;
+        // `walk` passes the ANCESTOR path, so the key has to be appended here.
+        const where = [...path, key].join('.');
+        const count = value.split('\u00ad').length - 1;
+        add('soft-hyphen', file, `${where}: ${count} soft hyphen(s)`);
+    });
+}
+
 // ─── Rule: manifest files with no data hook ──────────────────────────────────────
 function checkOrphanedFiles(manifest) {
     let hooks = '';
@@ -489,6 +506,7 @@ async function main() {
         checkSpellAbilityMismatch(data, file);
         checkUnknownSkills(data, file);
         checkOcrSuspect(data, file);
+        checkSoftHyphen(data, file);
         checkDuplicateListValues(data, file);
     });
 
