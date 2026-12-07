@@ -2,9 +2,10 @@ import { LOCAL_STORAGE_KEYS, setLocalStorageItem } from '../../utils/localStorag
 
 /**
  * @param {object} props
- * @param {Array} props.names - the loaded names.json entries, used to build the race list
+ * @param {object} props.names - the loaded npc-names.json object, keyed by race name ("Half-Elf")
+ * @param {object} props.buildings - the loaded building-names.json object, keyed by building type
  */
-function NameFilterForm({ filter, setFilter, filterChanged, names = [] }) {
+function NameFilterForm({ filter, setFilter, filterChanged, names = {}, buildings = {} }) {
     const typeOptions = [
         { value: 'building', label: 'Building' },
         { value: 'race', label: 'Race' }
@@ -21,10 +22,16 @@ function NameFilterForm({ filter, setFilter, filterChanged, names = [] }) {
         { value: 'used', label: 'Used' }
     ];
 
-    /** The entries of one `type`, or nothing when no type is chosen. */
-    const entriesFor = (type) => {
-        if (type !== 'building' && type !== 'race') return [];
-        return names.filter((entry) => entry.type === type);
+    // Race keys are already display-ready ("Half-Elf"); building keys are lowercase tokens
+    // ("tavern"), so only those get a first-letter capital. The option VALUE is always the raw
+    // key — that is what the filter stores and what the data is looked up by.
+    const buildingLabel = (key) => key.charAt(0).toUpperCase() + key.slice(1);
+
+    /** The keys of one `type`, sorted, or nothing when no type is chosen. */
+    const keysFor = (type) => {
+        if (type === 'race') return Object.keys(names).sort();
+        if (type === 'building') return Object.keys(buildings).sort();
+        return [];
     };
 
     const handleTypeChange = (e) => {
@@ -80,10 +87,13 @@ function NameFilterForm({ filter, setFilter, filterChanged, names = [] }) {
             >
                 <option disabled>Select</option>
                 {/* Built from the data rather than a hardcoded list: the race options used to be
-                    eight literal <option> elements, so any race added to names.json was silently
-                    unreachable from this dropdown. */}
-                {entriesFor(filter.type).map((entry) => (
-                    <option key={entry.index} value={entry.index}>{entry.name}</option>
+                    eight literal <option> elements, so any race added to the name bank was silently
+                    unreachable from this dropdown. The bank is keyed by race name, so the key serves
+                    as both the option value and its label. */}
+                {keysFor(filter.type).map((key) => (
+                    <option key={key} value={key}>
+                        {filter.type === 'building' ? buildingLabel(key) : key}
+                    </option>
                 ))}
             </select>
 

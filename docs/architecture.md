@@ -29,10 +29,11 @@ dnd-tools/
 │   ├── 404.html                     # SPA redirect helper for GitHub Pages
 │   ├── favicon.svg                  # Purple d20 favicon
 │   ├── icons.svg                    # Icon sprite sheet (social links)
-│   └── data/                      # 33 JSON data files (5e + 2024)
+│   └── data/                      # 31 JSON data files (5e + 2024), synced from dnd-campaign-suite
 │       ├── ability-scores.json
 │       ├── actions.json
 │       ├── alignments.json
+│       ├── building-names.json
 │       ├── classes.json
 │       ├── conditions.json
 │       ├── environments.json
@@ -44,7 +45,7 @@ dnd-tools/
 │       ├── magic-items.json
 │       ├── monster-types.json
 │       ├── monsters.json
-│       ├── names.json
+│       ├── npc-names.json
 │       ├── passive-skills.json
 │       ├── races.json
 │       ├── resistances-immunities.json

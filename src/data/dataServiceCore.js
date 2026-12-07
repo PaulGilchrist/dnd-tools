@@ -1,4 +1,6 @@
-import { dataCache, loadingPromises, sort } from './dataServiceUtils.js';
+import { dataCache, loadingPromises } from './dataServiceUtils.js';
+// No per-key sorting here: the name banks are objects keyed by race/building rather than arrays
+// of { name } entries, so there is no property to sort on. The Names UI sorts the keys instead.
 // Fetch data with caching - never re-fetches once loaded or loading
 export async function fetchAndCache(key, url) {
     // Return cached data if already loaded
@@ -19,11 +21,6 @@ export async function fetchAndCache(key, url) {
                 throw new Error(`HTTP error! status: ${response.status}`);
             }
             const jsonData = await response.json();
-
-            // Special handling for names - sort by name
-            if (key === 'names') {
-                sort(jsonData, 'name');
-            }
 
             dataCache[key] = jsonData;
             return jsonData;

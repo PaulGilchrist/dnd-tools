@@ -1,13 +1,26 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNames } from '../../data/dataService';
+import { useNames, useBuildingNames } from '../../data/dataService';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import { useBookmarks } from '../../hooks/useBookmarks';
 import './Names.css';
 import NameFilterForm from './NameFilterForm';
 import NameListTable from './NameListTable';
 
+// The name banks are keyed by display name ("Half-Elf"), but a filter saved while the data was
+// still an array of { index, name } entries stores a slug ("half-elf"). Compare on the letters
+// alone so a saved selection survives the change instead of silently resetting to Select.
+const normalizeKey = (value) => String(value ?? '').toLowerCase().replace(/[^a-z]/g, '');
+
+const resolveIndex = (keys, saved) => {
+    if (!saved || saved === 'Select') return saved;
+    if (keys.includes(saved)) return saved;
+    const target = normalizeKey(saved);
+    return keys.find((key) => normalizeKey(key) === target) ?? '';
+};
+
 function Names() {
-    const [names, setNames] = useState([]);
+    const [names, setNames] = useState({});
+    const [buildings, setBuildings] = useState({});
     const [namesUsed, setNamesUsed] = useState([]);
     const { isBookmarked, toggle: toggleBookmark } = useBookmarks(LOCAL_STORAGE_KEYS.NAMES_BOOKMARKED);
     const [shownNames, setShownNames] = useState({
@@ -24,14 +37,9 @@ function Names() {
 
     // Fetch data
     const { data: namesData, loading } = useNames();
+    const { data: buildingsData, loading: buildingsLoading } = useBuildingNames();
 
     const getNames = useCallback((currentFilter) => {
-        setShownNames({
-            familyType: null,
-            firstNames: [],
-            lastNames: []
-        });
-
         const filterToUse = currentFilter || filter;
 
         // Only proceed if we have a valid index selection
@@ -39,26 +47,36 @@ function Names() {
             return;
         }
 
-        const availableNames = names.find(n => n.index === filterToUse.index);
+        const isBuilding = filterToUse.type === 'building';
+        const availableNames = (isBuilding ? buildings : names)[filterToUse.index];
         if (!availableNames) {
             return;
         }
 
-        // Debug: log availableNames to see structure
+        // Reset only once there is something to show. Clearing up front let a call that early-
+        // returns blank a table another call had already rendered — the mount effect defers a
+        // no-arg getNames behind setTimeout(0) whose closure still holds the pre-load `names`, so
+        // it fired after the filter-change effect and wiped a restored selection.
+        setShownNames({
+            familyType: null,
+            firstNames: [],
+            lastNames: []
+        });
 
         let firstNames = [];
         let lastNames = [];
 
         switch (filterToUse.type) {
             case 'building':
-                firstNames = availableNames.lists?.first || [];
-                lastNames = availableNames.lists?.second || [];
+                // building-names.json: two columns rather than male/female.
+                firstNames = availableNames.first || [];
+                lastNames = availableNames.second || [];
                 break;
             case 'race':
-                firstNames = filterToUse.sex === 'female' ? availableNames.lists?.females : availableNames.lists?.males;
-                if (availableNames.family_type) {
-                    lastNames = availableNames.lists?.family || [];
-                    setShownNames(prev => ({ ...prev, familyType: availableNames.family_type }));
+                firstNames = filterToUse.sex === 'female' ? availableNames.female : availableNames.male;
+                if (availableNames.familyType) {
+                    lastNames = availableNames.family || [];
+                    setShownNames(prev => ({ ...prev, familyType: availableNames.familyType }));
                 }
                 break;
             default:
@@ -88,7 +106,7 @@ function Names() {
                     lastNames: lastNames || []
                 }));
         }
-    }, [filter, names, namesUsed]);
+    }, [filter, names, buildings, namesUsed]);
 
     const filterChanged = (newFilter) => {
         // if the index no longer matches the type, change it
@@ -118,7 +136,7 @@ function Names() {
 
     useEffect(() => {
         // Initialization guard: only run when namesData is first loaded and names haven't been set yet
-        if (!namesData || namesData.length === 0 || names.length > 0) {
+        if (!namesData || Object.keys(namesData).length === 0 || Object.keys(names).length > 0) {
             return;
         }
 
@@ -138,36 +156,54 @@ function Names() {
 
             // Set the filter and then call getNames if we have valid selections
             const namesDefaultFilter = { index: '', type: 'Select', sex: 'Select', used: 'All' };
-            setFilter(sanitizeFilter(namesDefaultFilter, savedFilter));
+            const restored = sanitizeFilter(namesDefaultFilter, savedFilter);
+            // A slug saved while the data was still an array ("half-elf") no longer matches a
+            // display-name key ("Half-Elf"); resolve it once so the selection is not silently lost.
+            const restoredKeys = restored.type === 'building'
+                ? Object.keys(buildingsData || {})
+                : Object.keys(namesData);
+            const resolvedFilter = { ...restored, index: resolveIndex(restoredKeys, restored.index) };
+            setFilter(resolvedFilter);
 
-            // If we have valid selections from localStorage, call getNames after filter is set
-            if (savedFilter.index && savedFilter.index !== '' && savedFilter.index !== 'Select') {
-                setTimeout(() => getNames(), 0);
-            } else {
-                // Otherwise just call getNames once to initialize
-                setTimeout(() => getNames(), 0);
-            }
+            // One deferred call either way — it closes over the pre-setFilter value and early-
+            // returns on an empty index, so a restored selection is driven by the effect below.
+            setTimeout(() => getNames(), 0);
         } else {
             setLocalStorageItem(LOCAL_STORAGE_KEYS.NAMES_FILTER, filter);
             setTimeout(() => getNames(), 0);
         }
-    }, [namesData, getNames]);
+    }, [namesData, buildingsData, getNames]);
+
+    // building-names.json is fetched independently of npc-names.json; land it the moment it arrives
+    // so a slow or failed second file cannot block the race list.
+    useEffect(() => {
+        if (buildingsData) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            setBuildings(buildingsData);
+        }
+    }, [buildingsData]);
 
     useEffect(() => {
         // Call getNames when filter changes after initial load
-        if (names.length > 0 && filter.index !== '') {
+        if (Object.keys(names).length > 0 && filter.index !== '') {
             // eslint-disable-next-line react-hooks/set-state-in-effect
             getNames();
         }
     }, [filter, names, getNames]);
 
-    if (loading) {
+    if (loading || buildingsLoading) {
         return <div className="list"><div>Loading names...</div></div>;
     }
 
     return (
         <div className="names-table">
-            <NameFilterForm filter={filter} setFilter={setFilter} filterChanged={filterChanged} names={names} />
+            <NameFilterForm
+                filter={filter}
+                setFilter={setFilter}
+                filterChanged={filterChanged}
+                names={names}
+                buildings={buildings}
+            />
             <br/>
             {shownNames.firstNames && shownNames.firstNames.length > 0 && (
                 <NameListTable

@@ -38,9 +38,12 @@ async function loadManifest() {
  * Every data file the app consumes, imported from the coverage registry rather than duplicated.
  *
  * This is a SUPERSET of the MANIFEST: it also covers the files that exist only here
- * (names.json, locations.json, rules.json, weapon-properties.json, monster-types/subtypes). Checking
- * only the MANIFEST meant `names.json` — which now holds the merged npc-names data — was never
- * quality-checked at all.
+ * (locations.json, rules.json, weapon-properties.json, monster-types/subtypes). Checking only the
+ * MANIFEST meant those dnd-tools-only files were never quality-checked at all.
+ *
+ * `names.json` is gone. Its contents were merged into `npc-names.json`, which dnd-campaign-suite
+ * owns and this repo syncs, and the non-race banks moved to a new `building-names.json`. Both are
+ * in the MANIFEST now, so both land in this list too.
  */
 async function loadCheckedFiles() {
     const mod = await import('../src/utils/field-configs/index.js');

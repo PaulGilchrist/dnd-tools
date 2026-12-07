@@ -1,6 +1,6 @@
 /**
  * Field registries for the small reference files: 2024/maneuvers, 2024/backgrounds,
- * wild-magic-surge, fighting-styles and names.
+ * wild-magic-surge, fighting-styles, npc-names and building-names.
  *
  * Each entry is one of:
  *   { path: 'a.b.c', component: SomeComponent }   // rendered
@@ -76,18 +76,41 @@ export const fightingStylesFields = [
     { path: 'description', component: 'FightingStyles' },
 ];
 
-export const namesFields = [
-    { path: 'index', component: 'Names' },
-    { path: 'name', component: 'Names' },
-    // 'race' or 'building' — picks which name shape to read.
-    { path: 'type', component: 'Names' },
-    // The heading above a race's family-name column ("Clan Names", "Virtue Names").
-    { path: 'family_type', component: 'Names' },
-    { path: 'lists', component: 'NameListTable' },
-    { path: 'lists.males', component: 'Names' },
-    { path: 'lists.females', component: 'Names' },
-    { path: 'lists.family', component: 'Names' },
-    // Building names: two columns rather than male/female.
-    { path: 'lists.first', component: 'Names' },
-    { path: 'lists.second', component: 'Names' },
+/**
+ * npc-names.json is an OBJECT keyed by race name rather than an array of entries, so the race key
+ * is itself a data path (`Human`, `Human-Celtic`, …) and each entry covers the pools nested beneath
+ * it. The keys are listed explicitly instead of wildcarded ON PURPOSE: a `**.male`-style entry would
+ * also match a race added upstream, swallowing it instead of reporting it as `unaccounted`. A race
+ * added or removed in dnd-campaign-suite therefore fails this registry loudly rather than being
+ * silently dropped from the UI.
+ *
+ * Fields a race object can carry: `male`, `female`, and — for the six races that have surnames —
+ * `family` plus the `familyType` that heads that column ("Clan Names", "Family Names",
+ * "Virtue Names").
+ */
+export const npcNamesFields = [
+    { path: 'Human', component: 'Names' },
+    { path: 'Human-Celtic', component: 'Names' },
+    { path: 'Elf', component: 'Names' },
+    { path: 'Dwarf', component: 'Names' },
+    { path: 'Halfling', component: 'Names' },
+    { path: 'Half-Elf', component: 'Names' },
+    { path: 'Half-Orc', component: 'Names' },
+    { path: 'Tiefling', component: 'Names' },
+    { path: 'Dragonborn', component: 'Names' },
+    { path: 'Gnome', component: 'Names' },
+    { path: 'Goliath', component: 'Names' },
+    { path: 'Tabaxi', component: 'Names' },
+    { path: 'Firbolg', component: 'Names' },
+    { path: 'Kenku', component: 'Names' },
+    { path: 'Lizardfolk', component: 'Names' },
+    { path: 'Goblin', component: 'Names' },
+];
+
+/**
+ * building-names.json — the non-race name banks, keyed by building type. Each holds two columns
+ * (`first`, `second`) rather than male/female.
+ */
+export const buildingNamesFields = [
+    { path: 'tavern', component: 'Names' },
 ];

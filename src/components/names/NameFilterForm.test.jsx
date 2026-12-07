@@ -33,7 +33,7 @@ describe('NameFilterForm', () => {
     const filterWithType = { type: 'race', index: 'Select', sex: 'Select', used: 'All' };
     render(<NameFilterForm filter={filterWithType} setFilter={mockSetFilter} filterChanged={mockFilterChanged} />);
     const selects = screen.getAllByRole('combobox');
-    fireEvent.change(selects[1], { target: { value: 'elf' } });
+    fireEvent.change(selects[1], { target: { value: 'Elf' } });
     expect(mockFilterChanged).toHaveBeenCalled();
   });
 
@@ -62,18 +62,24 @@ describe('NameFilterForm', () => {
 });
 
 describe('NameFilterForm — race list comes from the data', () => {
-  // The race options used to be eight hardcoded <option> elements, so any race added to
-  // names.json was silently unreachable from this dropdown.
-  const NAMES = [
-    { index: 'elf', name: 'Elf', type: 'race' },
-    { index: 'goblin', name: 'Goblin', type: 'race' },
-    { index: 'tavern', name: 'Tavern', type: 'building' },
-  ];
+  // The race options used to be eight hardcoded <option> elements, so any race added to the name
+  // bank was silently unreachable from this dropdown. npc-names.json is keyed by race NAME, so the
+  // key is both the option value and its label — there is no separate slug any more.
+  const NAMES = {
+    Elf: { male: ['Aelar'], female: ['Bree'] },
+    Goblin: { male: ['Blik'], female: ['Azha'] },
+  };
+  const BUILDINGS = {
+    tavern: { first: ['The Silver'], second: ['Eel'] },
+  };
 
   // The `<option disabled>Select</option>` placeholder has no value attribute, so its value
   // defaults to its text. Filter on `disabled` rather than on truthiness.
   const indexValues = () => [...document.querySelector('select[name="index"]').options]
     .filter((option) => !option.disabled).map((option) => option.value);
+
+  const indexLabels = () => [...document.querySelector('select[name="index"]').options]
+    .filter((option) => !option.disabled).map((option) => option.textContent);
 
   const raceOptions = (names) => {
     render(
@@ -88,7 +94,19 @@ describe('NameFilterForm — race list comes from the data', () => {
   };
 
   it('lists every race in the data', () => {
-    expect(raceOptions(NAMES)).toEqual(['elf', 'goblin']);
+    expect(raceOptions(NAMES)).toEqual(['Elf', 'Goblin']);
+  });
+
+  it('sorts the race options rather than relying on file order', () => {
+    render(
+      <NameFilterForm
+        filter={{ type: 'race', index: 'Select', sex: 'Select', used: 'All' }}
+        setFilter={() => {}}
+        filterChanged={() => {}}
+        names={{ Goblin: {}, Elf: {}, Human: {} }}
+      />
+    );
+    expect(indexValues()).toEqual(['Elf', 'Goblin', 'Human']);
   });
 
   it('does not list buildings under the race type', () => {
@@ -101,15 +119,51 @@ describe('NameFilterForm — race list comes from the data', () => {
         filter={{ type: 'building', index: 'Select', used: 'All' }}
         setFilter={() => {}}
         filterChanged={() => {}}
-        names={NAMES}
+        buildings={BUILDINGS}
       />
     );
     expect(indexValues()).toEqual(['tavern']);
   });
 
-  it('renders no race options when names have not loaded', () => {
-    const values = raceOptions([]);
-    expect(values).toEqual([]);
+  it('capitalises the building label while keeping the raw key as its value', () => {
+    render(
+      <NameFilterForm
+        filter={{ type: 'building', index: 'Select', used: 'All' }}
+        setFilter={() => {}}
+        filterChanged={() => {}}
+        buildings={BUILDINGS}
+      />
+    );
+    expect(indexValues()).toEqual(['tavern']);
+    expect(indexLabels()).toEqual(['Tavern']);
+  });
+
+  it('renders race keys verbatim, hyphens and all', () => {
+    render(
+      <NameFilterForm
+        filter={{ type: 'race', index: 'Select', sex: 'Select', used: 'All' }}
+        setFilter={() => {}}
+        filterChanged={() => {}}
+        names={{ 'Half-Elf': {}, 'Human-Celtic': {} }}
+      />
+    );
+    expect(indexValues()).toEqual(['Half-Elf', 'Human-Celtic']);
+    expect(indexLabels()).toEqual(['Half-Elf', 'Human-Celtic']);
+  });
+
+  it('renders no race options when the name bank has not loaded', () => {
+    expect(raceOptions({})).toEqual([]);
+  });
+
+  it('renders no building options when the building bank has not loaded', () => {
+    render(
+      <NameFilterForm
+        filter={{ type: 'building', index: 'Select', used: 'All' }}
+        setFilter={() => {}}
+        filterChanged={() => {}}
+      />
+    );
+    expect(indexValues()).toEqual([]);
   });
 
   it('renders nothing when no type is chosen', () => {
@@ -119,6 +173,7 @@ describe('NameFilterForm — race list comes from the data', () => {
         setFilter={() => {}}
         filterChanged={() => {}}
         names={NAMES}
+        buildings={BUILDINGS}
       />
     );
     expect(indexValues()).toEqual([]);
