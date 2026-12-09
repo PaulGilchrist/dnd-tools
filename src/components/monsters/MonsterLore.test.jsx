@@ -94,6 +94,8 @@ vi.mock('../2024/monsters/SubtypeCard', () => ({
 
 import MonsterLore from './MonsterLore';
 import Monster2024 from '../2024/monsters/Monster2024';
+import SubtypeCard from '../2024/monsters/SubtypeCard';
+import { scrollIntoView } from '../../data/utils';
 
 describe('MonsterLore', () => {
     const mockMonsterTypes = [
@@ -287,6 +289,83 @@ describe('MonsterLore', () => {
              );
             expect(screen.getByText('Subtypes')).toBeInTheDocument();
             });
+        });
+
+    // Regression: lore deep links never restored the expanded group (case mismatch —
+    // the app writes ?index=Dragon but matching compared lowercase data indices, and
+    // shownSubtype was stored against the display name). See
+    // .opencode/plans/resolved/bug-monster-lore-deep-link-never-expands.md
+    describe('lore deep link (?index=) expansion', () => {
+        // Mini dataset mirroring the real shape: type 'dragon' owns subtype 'drakes'
+        // (resolved via black-drake) plus one monster without a subtype (wyvern).
+        const deepLinkMonsters = [
+            { index: 'black-drake', name: 'Black Drake' },
+            { index: 'drake-whelp', name: 'Drake Whelp' },
+            { index: 'wyvern', name: 'Wyvern' },
+        ];
+        const deepLinkTypes = [
+            { index: 'dragon', name: 'Dragon', description: '', monsters: ['black-drake', 'wyvern'], book: 'MM', page: 1 },
+        ];
+        const deepLinkSubtypes = [
+            { index: 'drakes', name: 'Drakes', type: 'dragon', description: 'Drakes live in caves.', monsters: ['drake-whelp', 'black-drake'] },
+        ];
+
+        const renderWithIndex = (index) => {
+            useMonstersState.data = deepLinkMonsters;
+            useMonsterTypesState.data = deepLinkTypes;
+            useMonsterSubtypesState.data = deepLinkSubtypes;
+            return render(
+                <RuleVersionProvider>
+                    <MemoryRouter initialEntries={[`/?index=${index}`]}>
+                        <MonsterLore />
+                    </MemoryRouter>
+                </RuleVersionProvider>
+            );
+        };
+
+        it('expands the group for the title-case display name the app writes (?index=Dragon)', () => {
+            const { container } = renderWithIndex('Dragon');
+            const active = container.querySelector('.outer.card.active');
+            expect(active).toBeInTheDocument();
+            expect(active.id).toBe('Dragon');
+            expect(screen.getByText('Subtypes')).toBeInTheDocument();
+            expect(scrollIntoView).toHaveBeenCalledWith('Dragon');
+        });
+
+        it('expands the group for the lowercase data index (?index=dragon)', () => {
+            const { container } = renderWithIndex('dragon');
+            expect(container.querySelector('.outer.card.active')?.id).toBe('Dragon');
+            expect(screen.getByText('Subtypes')).toBeInTheDocument();
+            expect(scrollIntoView).toHaveBeenCalledWith('Dragon');
+        });
+
+        it('expands the parent group and the subtype card for a subtype index (?index=drakes)', () => {
+            const { container } = renderWithIndex('drakes');
+            expect(container.querySelector('.outer.card.active')?.id).toBe('Dragon');
+            const lastCall = SubtypeCard.mock.calls[SubtypeCard.mock.calls.length - 1];
+            expect(lastCall[0].shownCard).toBe('drakes');
+            expect(scrollIntoView).toHaveBeenCalledWith('drakes');
+        });
+
+        it('expands the group and stat block for a monster without subtype (?index=wyvern)', () => {
+            renderWithIndex('wyvern');
+            expect(screen.getByTestId('expand-monster2024-wyvern')).toHaveAttribute('aria-expanded', 'true');
+            expect(scrollIntoView).toHaveBeenCalledWith('wyvern');
+        });
+
+        it('expands the group, parent subtype and stat block for a monster inside a subtype (?index=black-drake)', () => {
+            renderWithIndex('black-drake');
+            const lastCall = SubtypeCard.mock.calls[SubtypeCard.mock.calls.length - 1];
+            expect(lastCall[0].shownCard).toBe('drakes');
+            expect(lastCall[0].shownMonster).toBe('black-drake');
+            expect(scrollIntoView).toHaveBeenCalledWith('black-drake');
+        });
+
+        it('leaves everything collapsed for an unknown index', () => {
+            const { container } = renderWithIndex('not-a-lore-entity');
+            expect(container.querySelector('.outer.card.active')).not.toBeInTheDocument();
+            expect(scrollIntoView).not.toHaveBeenCalled();
+        });
         });
 
     describe('expandCard', () => {
