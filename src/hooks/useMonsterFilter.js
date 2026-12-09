@@ -89,9 +89,14 @@ export function useMonsterFilter({ initialFilter } = {}) {
             return false;
         }
 
-        // Size filter
-        if (filter.size !== 'All' && filter.size !== monster.size) {
-            return false;
+        // Size filter — case-insensitive (Gas Spore stores "large") and
+        // compound-tolerant ("Medium or Small" matches both Medium and Small,
+        // like the 10 stat blocks that allow either size).
+        if (filter.size !== 'All') {
+            const sizes = String(monster.size || '').toLowerCase().split(/\s+or\s+/);
+            if (!sizes.includes(filter.size.toLowerCase())) {
+                return false;
+            }
         }
 
         // Type filter
