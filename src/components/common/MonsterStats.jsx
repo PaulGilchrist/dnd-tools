@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { getMonsterImageUrl } from '../../utils/monsterUtils';
 
 /**
@@ -7,6 +8,13 @@ import { getMonsterImageUrl } from '../../utils/monsterUtils';
  * @param {function} handleImageClick - Callback to open image modal
  */
 function MonsterStats({ monster, handleImageClick }) {
+    // 7 of the 636 monsters have no public/images/<index>.jpg art yet (e.g.
+    // fey-spirit-trickster, rhinoceros). Degrade gracefully: drop the whole image
+    // box (thumbnail + artist credit) on load failure instead of showing a
+    // broken-image icon and a dead fullscreen overlay. Cards are keyed by monster
+    // index upstream, so this state resets per monster.
+    const [imageFailed, setImageFailed] = useState(false);
+
     if (!monster) {
         return null;
     }
@@ -50,21 +58,24 @@ function MonsterStats({ monster, handleImageClick }) {
                     <span>, {monster.speed.other.join(', ')}</span>
                 )}<br />
             </div>
-            <div className="monster-image">
-                <img
-                    className="monster-thumbnail"
-                    src={getMonsterImageUrl(monster.index)}
-                    alt={monster.name}
-                    onClick={handleImageClick}
-                />
-                {/* Image attribution — 368 of 636 monsters carry an `artist`. Shown on the card and
-                    repeated in the full-size overlay. */}
-                {monster.artist && (
-                    <div className="monster-image-credit">
-                        <i>Artist: {monster.artist}</i>
-                    </div>
-                )}
-            </div>
+            {!imageFailed && (
+                <div className="monster-image">
+                    <img
+                        className="monster-thumbnail"
+                        src={getMonsterImageUrl(monster.index)}
+                        alt={monster.name}
+                        onClick={handleImageClick}
+                        onError={() => setImageFailed(true)}
+                    />
+                    {/* Image attribution — 368 of 636 monsters carry an `artist`. Shown on the card and
+                        repeated in the full-size overlay. */}
+                    {monster.artist && (
+                        <div className="monster-image-credit">
+                            <i>Artist: {monster.artist}</i>
+                        </div>
+                    )}
+                </div>
+            )}
         </div>
     );
 }
