@@ -20,7 +20,7 @@ export function normalizeSpell5e(spell) {
         // `beast-bond` carries `materials` (plural) where every other spell carries `material`.
         // Tolerant read so that one spell is not silently blank; the quality report still flags it.
         material: spell.material || spell.materials,
-        duration: spell.duration,
+        duration: stripConcentrationPrefix(spell.duration, spell.concentration),
         concentration: spell.concentration,
         classes: spell.classes || [],
         // Bug A1: this was hardcoded to [] while 187 of 341 spells carry real subclasses.
@@ -66,7 +66,7 @@ export function normalizeSpell2024(spell) {
         range: spell.range,
         components: spell.components || [],
         material: spell.material,
-        duration: spell.duration,
+        duration: stripConcentrationPrefix(spell.duration, spell.concentration),
         concentration: spell.concentration,
         classes: spell.classes || [],
         subclasses: spell.subclasses || [],
@@ -92,6 +92,23 @@ export function normalizeSpell2024(spell) {
          // Version metadata
         version: '2024'
      };
+}
+
+/**
+ * Drop a leading "Concentration," from the duration string when the spell's concentration flag is set.
+ *
+ * The 2024 dataset encodes concentration twice — once in the boolean flag and again as a prefix of
+ * the duration ("Concentration, up to 1 hour") — while the 5e dataset encodes it only in the flag
+ * ("Up to 1 hour"). SpellDetails always prints its own "Concentration," prefix from the flag, so
+ * leaving the data's own prefix in place printed the word twice on 164 of 394 2024 spells.
+ *
+ * @param {string} duration
+ * @param {boolean} concentration
+ * @returns {string} the duration without the redundant prefix (or the input untouched)
+ */
+function stripConcentrationPrefix(duration, concentration) {
+    if (!concentration || typeof duration !== 'string') return duration;
+    return duration.replace(/^concentration,?\s*/i, '');
 }
 
 /**

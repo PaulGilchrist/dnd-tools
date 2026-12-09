@@ -135,6 +135,18 @@ describe('spellAdapters', () => {
             expect(result.material).toBe('A feather.');
         });
 
+        // The 5e convention is flag-only ("Up to 1 hour" + concentration: true), so a flag-set
+        // duration without the prefix must pass through untouched — the component owns the prefix.
+        it('leaves a flag-set duration without a prefix untouched', () => {
+            const result = normalizeSpell5e({
+                index: 'alter-self',
+                name: 'Alter Self',
+                concentration: true,
+                duration: 'Up to 1 hour',
+            });
+            expect(result.duration).toBe('Up to 1 hour');
+        });
+
         it('defaults statusEffects to empty array', () => {
             const spell = { index: 'test', name: 'Test' };
             const result = normalizeSpell5e(spell);
@@ -235,6 +247,53 @@ describe('spellAdapters', () => {
                 dc: { dc_type: 'WIS', dc_success: 'none' },
             });
             expect(result.savingThrow).toBe('Wisdom');
+        });
+
+        // 2024 spells carry concentration BOTH in the flag and as a prefix of the duration string
+        // (164 of 394), which rendered "Concentration, Concentration, up to 1 hour" on the card.
+        // The adapter now strips the data's prefix; SpellDetails prints the only "Concentration,".
+        it('strips the leading "Concentration," prefix when the flag is set', () => {
+            const result = normalizeSpell2024({
+                index: 'alter-self',
+                name: 'Alter Self',
+                concentration: true,
+                duration: 'Concentration, up to 1 hour',
+            });
+            expect(result.duration).toBe('up to 1 hour');
+        });
+
+        // One 2024 spell (protection-from-evil-and-good) omits the comma after the prefix.
+        it('strips the prefix even when the comma is missing', () => {
+            const result = normalizeSpell2024({
+                index: 'protection-from-evil-and-good',
+                name: 'Protection from Evil and Good',
+                concentration: true,
+                duration: 'Concentration up to 10 minutes',
+            });
+            expect(result.duration).toBe('up to 10 minutes');
+        });
+
+        it('leaves the duration untouched when the concentration flag is not set', () => {
+            const result = normalizeSpell2024({
+                index: 'fireball',
+                name: 'Fireball',
+                concentration: false,
+                duration: 'Instantaneous',
+            });
+            expect(result.duration).toBe('Instantaneous');
+        });
+
+        // Defensive: with the flag unset the component prints no prefix, so a duration that
+        // happens to start with "Concentration" keeps its text (no such spell exists in either
+        // dataset today — the guard only matters if upstream data ever gains one).
+        it('keeps a "Concentration" duration when the flag is unset', () => {
+            const result = normalizeSpell2024({
+                index: 'test',
+                name: 'Test',
+                concentration: false,
+                duration: 'Concentration, 1 round',
+            });
+            expect(result.duration).toBe('Concentration, 1 round');
         });
 
         it('defaults components to empty array when missing', () => {
