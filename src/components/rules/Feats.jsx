@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useVersionedData } from '../../hooks/useVersionedData';
 import { useRuleVersion } from '../../context/RuleVersionContext';
 import { scrollIntoView } from '../../data/utils';
-import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
+import { LOCAL_STORAGE_KEYS, getVersionedStorageKey, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import { slugify, normaliseIndexParam } from '../../utils/slug';
 import Feat from './Feat';
 import Feat2024 from '../2024/feats/Feat2024';
@@ -14,6 +14,10 @@ function Feats() {
     const [searchParams, setSearchParams] = useSearchParams();
     const { ruleVersion } = useRuleVersion();
 
+    // Version-aware storage key for the filter (featFilter -> featFilter2024 under 2024),
+    // mirroring Races.jsx and Spells.jsx — the feats filter UI is 2024-only in practice.
+    const filterKey = getVersionedStorageKey(LOCAL_STORAGE_KEYS.FEAT_FILTER, ruleVersion);
+
     // Derive shownCard from URL params. 2024 feats have no usable id (the card is keyed on
     // `feat.name`, which contains spaces), so both sides go through the same slugify.
     const shownCard = normaliseIndexParam(searchParams.get('index') || '');
@@ -21,7 +25,7 @@ function Feats() {
     // Filter state for 2024 feats
     const [filter, setFilter] = useState(() => {
         if (ruleVersion !== '2024') return { name: '' };
-        const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.FEAT_FILTER);
+        const savedFilter = getLocalStorageItem(filterKey);
         if (savedFilter) {
             const defaultFilter = { name: '', type: 'All', repeatable: 'All', minLevel: 0, abilityScore: 'All' };
             return sanitizeFilter(defaultFilter, savedFilter);
@@ -39,12 +43,12 @@ function Feats() {
     // Seed localStorage filter for 2024 (guarded: only writes when nothing is saved yet)
     useEffect(() => {
         if (ruleVersion === '2024') {
-            const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.FEAT_FILTER);
+            const savedFilter = getLocalStorageItem(filterKey);
             if (!savedFilter) {
-                setLocalStorageItem(LOCAL_STORAGE_KEYS.FEAT_FILTER, filter);
+                setLocalStorageItem(filterKey, filter);
             }
         }
-    }, [ruleVersion, filter]);
+    }, [ruleVersion, filter, filterKey]);
 
     // Fetch versioned data
     const { data: featsData, loading: featsLoading } = useVersionedData('feats');
@@ -101,7 +105,7 @@ function Feats() {
                     filter={filter}
                     onFilterChange={(newFilter) => {
                         setFilter(newFilter);
-                        setLocalStorageItem(LOCAL_STORAGE_KEYS.FEAT_FILTER, newFilter);
+                        setLocalStorageItem(filterKey, newFilter);
                     }}
                 />
             )}

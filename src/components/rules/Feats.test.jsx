@@ -17,12 +17,17 @@ vi.mock('../../data/utils', () => ({
   scrollIntoView: vi.fn(),
 }));
 
-vi.mock('../../utils/localStorage', () => ({
-  LOCAL_STORAGE_KEYS: { FEAT_FILTER: 'featFilter' },
-  getLocalStorageItem: vi.fn(() => null),
-  setLocalStorageItem: vi.fn(),
-  sanitizeFilter: vi.fn((defaults) => defaults),
-}));
+// Spread ...actual and mock only FUNCTIONS: LOCAL_STORAGE_KEYS, getVersionedStorageKey,
+// and sanitizeFilter come from the real module so key assertions test the real derived
+// strings (docs/test-setup-playbook.md: "Never mock constant modules with invented values").
+vi.mock('../../utils/localStorage', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    getLocalStorageItem: vi.fn(() => null),
+    setLocalStorageItem: vi.fn(),
+  };
+});
 
 vi.mock('../2024/feats/Feat2024', () => ({
   default: vi.fn(({ feat, expand, onExpand }) => (
@@ -34,7 +39,15 @@ vi.mock('../2024/feats/Feat2024', () => ({
 }));
 
 vi.mock('../2024/feats/Feat2024Filter', () => ({
-  default: vi.fn(() => <div data-testid="feat2024-filter" />),
+  default: vi.fn(({ onFilterChange }) => (
+    <div data-testid="feat2024-filter">
+      <button
+        onClick={() => onFilterChange({ name: 'Alert', type: 'All', repeatable: 'All', minLevel: 0, abilityScore: 'All' })}
+      >
+        Change filter
+      </button>
+    </div>
+  )),
 }));
 
 vi.mock('./Feat', () => ({
@@ -47,6 +60,7 @@ vi.mock('./Feat', () => ({
 }));
 
 import Feats from './Feats';
+import { getLocalStorageItem, setLocalStorageItem } from '../../utils/localStorage';
 
 describe('Feats', () => {
   const mockFeats5e = [
@@ -140,5 +154,92 @@ describe('Feats', () => {
     renderWithRouter(<Feats />);
     expect(screen.getByTestId('feat2024-Actor')).toBeInTheDocument();
     expect(screen.getByTestId('feat2024-Alert')).toBeInTheDocument();
+  });
+});
+
+// Regression: the feats filter UI is 2024-only in practice (5e has no feats in the rules),
+// so the persisted filter key must be versioned via getVersionedStorageKey — the same
+// pattern Races.jsx (racesFilter -> racesFilter2024) and Spells.jsx (spellFilter ->
+// spellFilter2024) use. Pre-fix the page persisted under the unversioned `featFilter` base
+// key, colliding with any future 5e feats filter. Assertions use the REAL derived key
+// strings (localStorage mock spreads ...actual) — no invented key values.
+describe('Feats — versioned filter storage key', () => {
+  const mockFeats2024 = [
+    { name: 'Actor', type: 'General Feat' },
+    { name: 'Alert', type: 'General Feat' },
+  ];
+
+  beforeEach(() => {
+    useVersionedDataState.data = [];
+    useVersionedDataState.loading = false;
+    useRuleVersionState.ruleVersion = '5e';
+    vi.clearAllMocks();
+    // vi.clearAllMocks keeps implementations; restore the default so a
+    // previous test's mockImplementation cannot leak into this one.
+    getLocalStorageItem.mockImplementation(() => null);
+  });
+
+  const renderWithRouter = (component) =>
+    render(<MemoryRouter>{component}</MemoryRouter>);
+
+  it('reads the saved 2024 filter from featFilter2024, never the unversioned featFilter key', () => {
+    useRuleVersionState.ruleVersion = '2024';
+    useVersionedDataState.data = mockFeats2024;
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'featFilter2024') {
+        return { name: 'Actor', type: 'All', repeatable: 'All', minLevel: 0, abilityScore: 'All' };
+      }
+      return null;
+    });
+
+    renderWithRouter(<Feats />);
+
+    expect(getLocalStorageItem).toHaveBeenCalledWith('featFilter2024');
+    expect(getLocalStorageItem.mock.calls.map(([key]) => key)).not.toContain('featFilter');
+    for (const [key] of getLocalStorageItem.mock.calls) {
+      expect(key).not.toBe('undefined');
+    }
+  });
+
+  it('seeds the default 2024 filter into featFilter2024 when nothing is saved', () => {
+    useRuleVersionState.ruleVersion = '2024';
+    useVersionedDataState.data = mockFeats2024;
+
+    renderWithRouter(<Feats />);
+
+    expect(setLocalStorageItem).toHaveBeenCalledWith('featFilter2024', {
+      name: '', type: 'All', repeatable: 'All', minLevel: 0, abilityScore: 'All',
+    });
+    expect(setLocalStorageItem.mock.calls.map(([key]) => key)).not.toContain('featFilter');
+    for (const [key] of setLocalStorageItem.mock.calls) {
+      expect(key).not.toBe('undefined');
+    }
+  });
+
+  it('persists filter changes to featFilter2024', () => {
+    useRuleVersionState.ruleVersion = '2024';
+    useVersionedDataState.data = mockFeats2024;
+
+    renderWithRouter(<Feats />);
+    setLocalStorageItem.mockClear(); // drop the mount-time seed write
+
+    fireEvent.click(screen.getByText('Change filter'));
+
+    expect(setLocalStorageItem).toHaveBeenCalledWith('featFilter2024', {
+      name: 'Alert', type: 'All', repeatable: 'All', minLevel: 0, abilityScore: 'All',
+    });
+    expect(setLocalStorageItem.mock.calls.map(([key]) => key)).not.toContain('featFilter');
+    for (const [key] of setLocalStorageItem.mock.calls) {
+      expect(key).not.toBe('undefined');
+    }
+  });
+
+  it('never touches localStorage in 5e mode (the feats filter UI is 2024-only)', () => {
+    useVersionedDataState.data = [{ index: 'alert', name: 'Alert' }];
+
+    renderWithRouter(<Feats />);
+
+    expect(getLocalStorageItem).not.toHaveBeenCalled();
+    expect(setLocalStorageItem).not.toHaveBeenCalled();
   });
 });
