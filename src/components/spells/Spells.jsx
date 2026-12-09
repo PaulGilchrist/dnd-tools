@@ -15,6 +15,20 @@ import './Spells.css';
 
 const DEFAULT_SPELL_FILTER = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All' };
 
+// Load the filter for a versioned storage key: URL params take precedence,
+// then the version's saved filter, then defaults.
+function loadSpellFilter(filterKey, searchParams) {
+    const fromUrl = paramsToFilter(searchParams, DEFAULT_SPELL_FILTER);
+    if (fromUrl) {
+        return fromUrl;
+    }
+    const savedFilter = getLocalStorageItem(filterKey);
+    if (savedFilter) {
+        return sanitizeFilter(DEFAULT_SPELL_FILTER, savedFilter);
+    }
+    return { ...DEFAULT_SPELL_FILTER };
+}
+
 function Spells() {
     const { ruleVersion } = useRuleVersion();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -26,17 +40,17 @@ function Spells() {
     const { data: spellsData, loading: spellsLoading } = useVersionedData('spells');
 
     // Filter state with default value and localStorage initialization
-    const [filter, setFilter] = useState(() => {
-        const fromUrl = paramsToFilter(searchParams, DEFAULT_SPELL_FILTER);
-        if (fromUrl) {
-            return fromUrl;
-        }
-        const savedFilter = getLocalStorageItem(filterKey);
-        if (savedFilter) {
-            return sanitizeFilter(DEFAULT_SPELL_FILTER, savedFilter);
-        }
-        return { ...DEFAULT_SPELL_FILTER };
-    });
+    const [filter, setFilter] = useState(() => loadSpellFilter(filterKey, searchParams));
+
+    // A rule version toggle swaps the versioned filter key: swap in the new
+    // version's saved filter during render (React's "adjusting state when a
+    // prop changes" pattern) so the save effect below never persists the
+    // previous version's filter into the newly-active version's key.
+    const [filterKeyLoaded, setFilterKeyLoaded] = useState(filterKey);
+    if (filterKeyLoaded !== filterKey) {
+        setFilterKeyLoaded(filterKey);
+        setFilter(loadSpellFilter(filterKey, searchParams));
+    }
 
     // Save filter to versioned localStorage whenever it changes
     useEffect(() => {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LOCAL_STORAGE_KEYS, getLocalStorageList, setLocalStorageItem, getVersionedStorageKey } from '../utils/localStorage';
 
 export function useSpellPersistence({ ruleVersion } = {}) {
@@ -8,6 +8,23 @@ export function useSpellPersistence({ ruleVersion } = {}) {
 
     const [knownSpells, setKnownSpells] = useState(() => getLocalStorageList(knownKey));
     const [preparedSpells, setPreparedSpells] = useState(() => getLocalStorageList(preparedKey));
+
+    // Update the lists when the rule version changes the storage keys (same
+    // key-change reload pattern as MonsterCard's expandRef). Without this,
+    // toggling 5e <-> 2024 mid-session leaves the previous version's lists in
+    // state and the next mutation writes them across into the newly-active
+    // version's keys, destroying the stored list.
+    const knownKeyRef = useRef(knownKey);
+    const preparedKeyRef = useRef(preparedKey);
+
+    useEffect(() => {
+        if (knownKey !== knownKeyRef.current || preparedKey !== preparedKeyRef.current) {
+            knownKeyRef.current = knownKey;
+            preparedKeyRef.current = preparedKey;
+            setKnownSpells(getLocalStorageList(knownKey));
+            setPreparedSpells(getLocalStorageList(preparedKey));
+        }
+    }, [knownKey, preparedKey]);
 
     const saveKnown = (spellsList) => {
         const spellsKnown = spellsList

@@ -108,4 +108,51 @@ describe('useBookmarks', () => {
          );
       });
    });
+
+   // Regression: bug-version-toggle-spells-state-bleed — a storage key change
+   // (a rule version toggle swaps spellsBookmarked <-> spellsBookmarked2024)
+   // must reload the bookmarked list from the newly-active key. Before the
+   // fix the previous key's list stayed in state and the next toggle wrote
+   // it across into the other version's key.
+   describe('storage key change reloads the list', () => {
+      it('reloads bookmarks from the new key when the storage key changes', () => {
+         mockGetLocalStorageItem.mockImplementation((key) => {
+            if (key === 'spellsBookmarked2024') return ['fire-bolt'];
+            if (key === 'spellsBookmarked') return ['acid-splash'];
+            return null;
+         });
+
+         const { result, rerender } = renderHook(({ storageKey }) => useBookmarks(storageKey), {
+            initialProps: { storageKey: 'spellsBookmarked2024' },
+         });
+         expect(result.current.bookmarked).toEqual(['fire-bolt']);
+
+         rerender({ storageKey: 'spellsBookmarked' });
+         expect(result.current.bookmarked).toEqual(['acid-splash']);
+      });
+
+      it('toggle after a key change writes only the new key', () => {
+         mockGetLocalStorageItem.mockImplementation(() => null);
+
+         const { result, rerender } = renderHook(({ storageKey }) => useBookmarks(storageKey), {
+            initialProps: { storageKey: 'spellsBookmarked2024' },
+         });
+
+         act(() => {
+            result.current.toggle('fire-bolt', true);
+         });
+
+         rerender({ storageKey: 'spellsBookmarked' });
+
+         act(() => {
+            result.current.toggle('acid-splash', true);
+         });
+
+         expect(mockSetLocalStorageItem).toHaveBeenCalledWith('spellsBookmarked', ['acid-splash']);
+         const writesTo2024Key = mockSetLocalStorageItem.mock.calls.filter(
+            ([key]) => key === 'spellsBookmarked2024'
+         );
+         expect(writesTo2024Key).toHaveLength(1);
+      });
+   });
 });

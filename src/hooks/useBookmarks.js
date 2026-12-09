@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getLocalStorageList, setLocalStorageItem } from '../utils/localStorage';
 
 /**
@@ -9,6 +9,20 @@ import { getLocalStorageList, setLocalStorageItem } from '../utils/localStorage'
  */
 export function useBookmarks(storageKey) {
     const [bookmarked, setBookmarked] = useState(() => getLocalStorageList(storageKey));
+
+    // Update the list when the storage key changes (same key-change reload
+    // pattern as MonsterCard's expandRef) — e.g. a rule version toggle swaps
+    // spellsBookmarked <-> spellsBookmarked2024. Without this, the previous
+    // key's list stays in state and the next toggle writes it across into the
+    // newly-active key.
+    const storageKeyRef = useRef(storageKey);
+
+    useEffect(() => {
+        if (storageKey !== storageKeyRef.current) {
+            storageKeyRef.current = storageKey;
+            setBookmarked(getLocalStorageList(storageKey));
+        }
+    }, [storageKey]);
 
     const toggle = useCallback((index, isBookmarked) => {
         setBookmarked((prev) => {
