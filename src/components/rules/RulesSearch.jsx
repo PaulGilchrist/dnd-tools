@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useReducer } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { flattenRules } from './ruleSearchUtils';
+import { flattenRules, findRuleMatches } from './ruleSearchUtils';
 import RuleSearchItem from './RuleSearchItem';
 import './RulesSearch.css';
 
@@ -64,43 +64,10 @@ function RulesSearch({ rules, ruleVersion }) {
     const flatRules = useMemo(() => flattenRules(rules || [], ruleVersion), [rules, ruleVersion]);
 
     // Find all matches in the flattened rules and update state via reducer
+    // (findRuleMatches dedupes: an item matching by both name and description
+    // counts once, so the counter and ▲▼ nav never double-stop on one element)
     useEffect(() => {
-        const trimmedSearch = searchText.trim();
-        
-        if (flatRules.length === 0 || !trimmedSearch) {
-            dispatch({ type: 'SET_MATCHES', matches: [] });
-            return;
-        }
-
-        const searchLower = trimmedSearch.toLowerCase();
-        const allMatches = [];
-        
-        flatRules.forEach((item, idx) => {
-            // Check name
-            if (item.name && item.name.toLowerCase().includes(searchLower)) {
-                allMatches.push({ 
-                    index: idx, 
-                    type: item.type,
-                    ruleIndex: item.index,
-                    matchText: item.name
-                });
-            }
-            
-            // Check desc - strip HTML tags for searching
-            if (item.description) {
-                const descText = item.description.replace(/<[^>]*>/g, '').toLowerCase();
-                if (descText.includes(searchLower)) {
-                    allMatches.push({ 
-                        index: idx, 
-                        type: item.type,
-                        ruleIndex: item.index,
-                        matchText: item.desc
-                    });
-                }
-            }
-        });
-
-        dispatch({ type: 'SET_MATCHES', matches: allMatches });
+        dispatch({ type: 'SET_MATCHES', matches: findRuleMatches(flatRules, searchText) });
     }, [flatRules, searchText]);
 
     // Scroll to match

@@ -20,6 +20,13 @@ const mockRules = [
                 description: 'You can see nothing in total darkness.'
             }
         ]
+    },
+    {
+        // Name AND description both contain "fly" — exercises the
+        // name+desc overlap that used to double-count as two matches
+        index: 'flying-movement',
+        name: 'Flying Movement',
+        description: 'A flying creature flies through the air using its fly speed.'
     }
 ];
 
@@ -138,6 +145,36 @@ describe('RulesSearch', () => {
             fireEvent.click(buttons[1]);
 
             expect(window.scrollTo).toHaveBeenCalledWith({ top: 311, behavior: 'smooth' });
+        });
+    });
+
+    describe('match dedupe regression (name+desc overlap)', () => {
+        it('counts an item once when BOTH its name and description contain the query', () => {
+            renderRulesSearch();
+
+            // "fly" appears in the "Flying Movement" rule's name AND description
+            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
+                target: { value: 'fly' }
+            });
+
+            // Must be "1 / 1" — the old code pushed a name match AND a desc
+            // match for the same item, inflating this to "1 / 2"
+            expect(document.querySelector('.match-count-display').textContent.trim()).toBe('1 / 1');
+        });
+
+        it('▼ never visits a phantom duplicate stop for the same item', () => {
+            renderRulesSearch();
+
+            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
+                target: { value: 'fly' }
+            });
+
+            const buttons = document.querySelectorAll('.rules-navigation button');
+            // With a single distinct match, ▼ stays on stop 1 of 1 (wraps to itself)
+            fireEvent.click(buttons[1]);
+            expect(document.querySelector('.match-count-display').textContent.trim()).toBe('1 / 1');
+            fireEvent.click(buttons[1]);
+            expect(document.querySelector('.match-count-display').textContent.trim()).toBe('1 / 1');
         });
     });
 });
