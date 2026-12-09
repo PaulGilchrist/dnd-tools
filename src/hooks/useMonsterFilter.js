@@ -48,8 +48,14 @@ export function useMonsterFilter({ initialFilter } = {}) {
      * Handles both 5e (environments as array) and 2024 (environment as string) monster shapes.
      */
     const showMonster = (monster) => {
-        // Bookmarked filter
-        if (filter.bookmarked !== 'All' && !monster.bookmarked) {
+        // Bookmarked filter — 'false' is "Not Bookmarked" (hide bookmarked
+        // monsters); 'true' (Bookmarked Only) and the legacy pre-refactor
+        // value 'Bookmarked' require a bookmark; 'All' is a no-op.
+        if (filter.bookmarked === 'false') {
+            if (monster.bookmarked) {
+                return false;
+            }
+        } else if (filter.bookmarked !== 'All' && !monster.bookmarked) {
             return false;
         }
 
