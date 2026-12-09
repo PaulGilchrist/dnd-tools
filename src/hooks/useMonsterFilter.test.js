@@ -349,6 +349,17 @@ describe('useMonsterFilter', () => {
             expect(result.current.showMonster(lowCRMonster)).toBe(true);
         });
 
+        it('treats empty string challengeRatingMax as 30', () => {
+            const { result } = renderHook(() => useMonsterFilter());
+            act(() => {
+                result.current.updateFilter('challengeRatingMax', '');
+            });
+
+            const highCRMonster = create5eMonster({ challenge_rating: 20 });
+
+            expect(result.current.showMonster(highCRMonster)).toBe(true);
+        });
+
         it('treats empty string xpMax as 150000', () => {
             const { result } = renderHook(() => useMonsterFilter());
             act(() => {
