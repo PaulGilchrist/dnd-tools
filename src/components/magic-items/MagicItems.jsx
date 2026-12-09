@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMagicItems } from '../../data/dataServiceHooks';
 import { scrollIntoView } from '../../data/utils';
-import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
+import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import MagicItemCard from '../common/MagicItemCard';
 import MagicItemSections from '../common/MagicItemSections';
 import { normalizeMagicItem } from '../adapters/magicItemAdapters';
@@ -22,7 +22,6 @@ const defaultFilter = {
  * Conditionally renders the appropriate filter form and normalizes items
  * based on the active rule version.
  */
-// eslint-disable-next-line max-lines-per-function
 function MagicItems() {
     const [searchParams, setSearchParams] = useSearchParams();
 
@@ -57,17 +56,7 @@ function MagicItems() {
     }, [saveFilterToStorage]);
 
     // Bookmarked indexes state with localStorage persistence
-    const [bookmarkedIndexes, setBookmarkedIndexes] = useState(() => {
-        const saved = getLocalStorageItem(bookmarkedKey);
-        if (saved) {
-            try {
-                return saved;
-            } catch (e) {
-                console.error('Error parsing bookmarked items:', e);
-            }
-        }
-        return [];
-    });
+    const [bookmarkedIndexes, setBookmarkedIndexes] = useState(() => getLocalStorageList(bookmarkedKey));
 
     const [shownCard, setShownCard] = useState('');
 

@@ -23,6 +23,11 @@ vi.mock('../../utils/localStorage', () => ({
         MAGIC_ITEMS_BOOKMARKED: 'magicItemsBookmarked',
     },
     getLocalStorageItem: (...args) => mockGetLocalStorageItem(...args),
+    // Mirrors the real implementation: array passthrough, wrong-type -> []
+    getLocalStorageList: (...args) => {
+        const value = mockGetLocalStorageItem(...args);
+        return Array.isArray(value) ? value : [];
+    },
     setLocalStorageItem: (...args) => mockSetLocalStorageItem(...args),
     sanitizeFilter: vi.fn((defaultFilter, savedFilter) => ({ ...defaultFilter, ...savedFilter })),
 }));
@@ -187,6 +192,34 @@ describe('MagicItems', () => {
 
             renderWithRouter(<MagicItems />);
             expect(mockGetLocalStorageItem).toHaveBeenCalledWith('magicItemsBookmarked');
+        });
+
+        // Regression: bug-localstorage-list-corruption-no-array-guard — a
+        // wrong-type stored bookmarks value (bare JSON string) must be
+        // rejected at read time, never character-spread on first mutation.
+        it('ignores a wrong-type bookmarked value (bare string) on init', () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsBookmarked') return 'item1';
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />);
+
+            // item1 must NOT render as bookmarked (String.includes substring match)
+            expect(screen.getByTestId('bookmark-item1')).toHaveTextContent('Bookmark');
+        });
+
+        it('bookmark mutation after a wrong-type boot writes a clean array, not character-spread garbage', () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsBookmarked') return 'item1';
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />);
+
+            fireEvent.click(screen.getByTestId('bookmark-item2'));
+
+            expect(mockSetLocalStorageItem).toHaveBeenCalledWith('magicItemsBookmarked', ['item2']);
         });
     });
 

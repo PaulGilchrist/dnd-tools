@@ -20,12 +20,18 @@ vi.mock('../../utils/localStorage', () => {
     const store = {};
     function resetStore() { Object.keys(store).forEach(k => delete store[k]); }
     const __getMockStore = () => store;
+    const getLocalStorageItem = vi.fn((key) => store[key] ?? null);
     return {
         LOCAL_STORAGE_KEYS: {
             EQUIPMENT_ITEMS_FILTER: 'equipmentItemsFilter',
             EQUIPMENT_ITEMS_BOOKMARKED: 'equipmentItemsBookmarked',
            },
-        getLocalStorageItem: vi.fn((key) => store[key] ?? null),
+        getLocalStorageItem,
+        // Mirrors the real implementation: array passthrough, wrong-type -> []
+        getLocalStorageList: vi.fn((key) => {
+            const value = getLocalStorageItem(key);
+            return Array.isArray(value) ? value : [];
+        }),
         setLocalStorageItem: vi.fn((key, value) => { store[key] = value; }),
         removeLocalStorageItem: vi.fn((key) => { delete store[key]; }),
         getLocalStorageString: vi.fn((key) => store[key]?.toString() ?? null),
@@ -581,6 +587,44 @@ describe('EquipmentItems', () => {
         render(wrap(<EquipmentItems />));
         await waitFor(() => expect(screen.getByTestId('bookmark-backpack')).toHaveTextContent('Unbookmark'));
         await waitFor(() => expect(screen.getByTestId('bookmark-longsword')).toHaveTextContent('Unbookmark'));
+      });
+
+    // Regression: bug-localstorage-list-corruption-no-array-guard — a wrong-type
+    // stored bookmarks value (bare JSON string) must be rejected at read time,
+    // never character-spread into the bookmarks list on first mutation.
+    it('ignores a wrong-type bookmarked value (bare string) on init', async () => {
+        getLocalStorageItem.mockImplementation((key) => {
+            if (key === LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED) return 'backpack';
+            return null;
+        });
+        const mockParams = new URLSearchParams();
+        useSearchParams.mockReturnValue([mockParams, vi.fn()]);
+        useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
+        useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
+
+        render(wrap(<EquipmentItems />));
+        await waitFor(() => expect(screen.getByTestId('bookmark-backpack')).toHaveTextContent('Bookmark'));
+      });
+
+    it('bookmark mutation after a wrong-type boot writes a clean array, not character-spread garbage', async () => {
+        getLocalStorageItem.mockImplementation((key) => {
+            if (key === LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED) return 'backpack';
+            return null;
+        });
+        const mockParams = new URLSearchParams();
+        useSearchParams.mockReturnValue([mockParams, vi.fn()]);
+        useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
+        useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
+
+        render(wrap(<EquipmentItems />));
+        await waitFor(() => expect(screen.getByTestId('bookmark-longsword')).toBeInTheDocument());
+
+        fireEvent.click(screen.getByTestId('bookmark-longsword'));
+
+        expect(setLocalStorageItem).toHaveBeenCalledWith(
+            LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED,
+            ['longsword']
+        );
       });
 
     it('filters by rule version - hides non-matching non-Tools items', async () => {

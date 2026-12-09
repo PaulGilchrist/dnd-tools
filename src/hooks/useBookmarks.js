@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { getLocalStorageItem, setLocalStorageItem } from '../utils/localStorage';
+import { getLocalStorageList, setLocalStorageItem } from '../utils/localStorage';
 
 /**
  * Bookmark (favourite) management for a list of entities keyed by index,
@@ -8,7 +8,7 @@ import { getLocalStorageItem, setLocalStorageItem } from '../utils/localStorage'
  * @returns {{bookmarked: string[], toggle: (index: string, isBookmarked: boolean) => void, isBookmarked: (index: string) => boolean}}
  */
 export function useBookmarks(storageKey) {
-    const [bookmarked, setBookmarked] = useState(() => getLocalStorageItem(storageKey) || []);
+    const [bookmarked, setBookmarked] = useState(() => getLocalStorageList(storageKey));
 
     const toggle = useCallback((index, isBookmarked) => {
         setBookmarked((prev) => {

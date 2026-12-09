@@ -2,20 +2,28 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
 // Mock the module with vi.mock
-vi.mock('../utils/localStorage', () => ({
-   LOCAL_STORAGE_KEYS: {
-      SPELLS_KNOWN: 'spellsKnown',
-      SPELLS_PREPARED: 'spellsPrepared',
-   },
-   getLocalStorageItem: vi.fn(() => null),
-   setLocalStorageItem: vi.fn(),
-   getVersionedStorageKey: vi.fn((baseKey, ruleVersion) => {
-      if (ruleVersion === '2024') {
-         return `${baseKey}2024`;
-      }
-      return baseKey;
-   }),
-}));
+vi.mock('../utils/localStorage', () => {
+   const mockGetLocalStorageItem = vi.fn(() => null);
+   return {
+      LOCAL_STORAGE_KEYS: {
+         SPELLS_KNOWN: 'spellsKnown',
+         SPELLS_PREPARED: 'spellsPrepared',
+      },
+      getLocalStorageItem: mockGetLocalStorageItem,
+      // Mirrors the real implementation: array passthrough, wrong-type -> []
+      getLocalStorageList: vi.fn((key) => {
+         const value = mockGetLocalStorageItem(key);
+         return Array.isArray(value) ? value : [];
+      }),
+      setLocalStorageItem: vi.fn(),
+      getVersionedStorageKey: vi.fn((baseKey, ruleVersion) => {
+         if (ruleVersion === '2024') {
+            return `${baseKey}2024`;
+         }
+         return baseKey;
+      }),
+   };
+});
 
 import { useSpellPersistence } from './useSpellPersistence';
 import { getLocalStorageItem, setLocalStorageItem } from '../utils/localStorage';
@@ -279,6 +287,59 @@ describe('useSpellPersistence', () => {
          });
 
          expect(result.current.preparedSpells).not.toContain('fireball');
+      });
+   });
+
+   // Regression: bug-localstorage-list-corruption-no-array-guard — a wrong-type
+   // stored value (bare JSON string, hand-edited or foreign-app-written) must be
+   // rejected at read time, never character-spread into the list on first mutation.
+   describe('wrong-type localStorage values', () => {
+      it('initializes with an empty array when the stored known spells value is a bare string', () => {
+         getLocalStorageItem
+            .mockReturnValueOnce('fire-bolt')   // useState - known (wrong-type value)
+            .mockReturnValueOnce(null);          // useState - prepared
+
+         const { result } = renderHook(() => useSpellPersistence());
+         expect(result.current.knownSpells).toEqual([]);
+      });
+
+      it('initializes with an empty array when the stored prepared spells value is a bare string', () => {
+         getLocalStorageItem
+            .mockReturnValueOnce(null)           // useState - known
+            .mockReturnValueOnce('fire-bolt');   // useState - prepared (wrong-type value)
+
+         const { result } = renderHook(() => useSpellPersistence());
+         expect(result.current.preparedSpells).toEqual([]);
+      });
+
+      it('addKnown after a wrong-type boot writes a clean array, not character-spread garbage', () => {
+         getLocalStorageItem
+            .mockReturnValueOnce('fire-bolt')    // useState - known (wrong-type value)
+            .mockReturnValueOnce(null);           // useState - prepared
+
+         const { result } = renderHook(() => useSpellPersistence());
+
+         act(() => {
+            result.current.addKnown('acid-splash');
+         });
+
+         expect(result.current.knownSpells).toEqual(['acid-splash']);
+         expect(setLocalStorageItem).toHaveBeenCalledWith('spellsKnown', ['acid-splash']);
+      });
+
+      it('addPrepared after a wrong-type boot writes a clean array, not character-spread garbage', () => {
+         getLocalStorageItem
+            .mockReturnValueOnce(null)           // useState - known
+            .mockReturnValueOnce('fire-bolt');   // useState - prepared (wrong-type value)
+
+         const { result } = renderHook(() => useSpellPersistence());
+
+         act(() => {
+            result.current.addPrepared('acid-splash');
+         });
+
+         expect(result.current.preparedSpells).toEqual(['acid-splash']);
+         expect(setLocalStorageItem).toHaveBeenCalledWith('spellsPrepared', ['acid-splash']);
       });
    });
 });

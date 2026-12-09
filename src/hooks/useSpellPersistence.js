@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, getVersionedStorageKey } from '../utils/localStorage';
+import { LOCAL_STORAGE_KEYS, getLocalStorageList, setLocalStorageItem, getVersionedStorageKey } from '../utils/localStorage';
 
 export function useSpellPersistence({ ruleVersion } = {}) {
     const version = ruleVersion || '5e';
     const knownKey = getVersionedStorageKey(LOCAL_STORAGE_KEYS.SPELLS_KNOWN, version);
     const preparedKey = getVersionedStorageKey(LOCAL_STORAGE_KEYS.SPELLS_PREPARED, version);
 
-    const [knownSpells, setKnownSpells] = useState(() => getLocalStorageItem(knownKey) || []);
-    const [preparedSpells, setPreparedSpells] = useState(() => getLocalStorageItem(preparedKey) || []);
+    const [knownSpells, setKnownSpells] = useState(() => getLocalStorageList(knownKey));
+    const [preparedSpells, setPreparedSpells] = useState(() => getLocalStorageList(preparedKey));
 
     const saveKnown = (spellsList) => {
         const spellsKnown = spellsList

@@ -90,6 +90,26 @@ export const getLocalStorageItem = (key) => {
   }
 };
 
+/**
+ * Read a localStorage key that must hold an array of strings (e.g. known/
+ * prepared spell lists, bookmarked index lists). Wrong-type values — hand-
+ * edited, or written by another app on the shared origin — fall back to []
+ * instead of being spread character-by-character into the list on the first
+ * mutation. Array-shaped counterpart to sanitizeFilter (for filter objects).
+ *
+ * @param {string} key
+ * @returns {Array} the stored array, or [] when missing, malformed, or wrong-type
+ */
+export const getLocalStorageList = (key) => {
+  const value = getLocalStorageItem(key);
+  if (value == null) return [];
+  if (!Array.isArray(value)) {
+    console.warn(`localStorage key "${key}" does not hold an array; ignoring stored value.`);
+    return [];
+  }
+  return value;
+};
+
 export const setLocalStorageItem = (key, value) => {
   try {
     localStorage.setItem(key, JSON.stringify(value));

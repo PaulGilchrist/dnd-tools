@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem } from '../utils/localStorage';
+import { LOCAL_STORAGE_KEYS, getLocalStorageList, setLocalStorageItem } from '../utils/localStorage';
 
 export function useMonsterBookmarks() {
     const bookmarkedKey = LOCAL_STORAGE_KEYS.MONSTERS_BOOKMARKED;
 
     const [monstersBookmarked, setMonstersBookmarked] = useState(() => {
-        return getLocalStorageItem(bookmarkedKey) || [];
+        return getLocalStorageList(bookmarkedKey);
     });
 
     // Update monsters with bookmarked status when monsters data changes

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
    LOCAL_STORAGE_KEYS,
    getLocalStorageItem,
+   getLocalStorageList,
    setLocalStorageItem,
    removeLocalStorageItem,
    setLocalStorageString,
@@ -73,6 +74,45 @@ describe('localStorage utilities', () => {
             throw new Error('Storage error');
          });
          expect(getLocalStorageItem('test')).toBeNull();
+      });
+   });
+
+   describe('getLocalStorageList', () => {
+      it('returns empty array when key does not exist', () => {
+         expect(getLocalStorageList('nonexistent')).toEqual([]);
+      });
+
+      it('returns the stored array unchanged', () => {
+         localStorage.setItem('test', JSON.stringify(['fire-bolt', 'acid-splash']));
+         expect(getLocalStorageList('test')).toEqual(['fire-bolt', 'acid-splash']);
+      });
+
+      it('returns empty array for a bare JSON string value and warns', () => {
+         vi.spyOn(console, 'warn').mockImplementation(() => {});
+         localStorage.setItem('test', JSON.stringify('fire-bolt'));
+         expect(getLocalStorageList('test')).toEqual([]);
+         expect(console.warn).toHaveBeenCalledWith(
+            expect.stringContaining('does not hold an array')
+         );
+      });
+
+      it('returns empty array for a number value and warns', () => {
+         vi.spyOn(console, 'warn').mockImplementation(() => {});
+         localStorage.setItem('test', '42');
+         expect(getLocalStorageList('test')).toEqual([]);
+         expect(console.warn).toHaveBeenCalled();
+      });
+
+      it('returns empty array for an object value and warns', () => {
+         vi.spyOn(console, 'warn').mockImplementation(() => {});
+         localStorage.setItem('test', JSON.stringify({ 0: 'fire-bolt', length: 1 }));
+         expect(getLocalStorageList('test')).toEqual([]);
+         expect(console.warn).toHaveBeenCalled();
+      });
+
+      it('returns empty array when JSON parse fails', () => {
+         localStorage.setItem('test', 'invalid json');
+         expect(getLocalStorageList('test')).toEqual([]);
       });
    });
 
