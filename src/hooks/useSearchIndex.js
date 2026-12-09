@@ -21,13 +21,13 @@ export function useSearchIndex() {
             entries.push({ type: 'Spell', name: spell.name, path: `/spells?index=${spell.index}` });
         });
         (monsters || []).forEach((monster) => {
-            entries.push({ type: 'Monster', name: monster.name, path: '/monsters/search' });
+            entries.push({ type: 'Monster', name: monster.name, path: `/monsters/search?index=${monster.index}` });
         });
         (magicItems || []).forEach((item) => {
-            entries.push({ type: 'Magic item', name: item.name, path: '/magic-items' });
+            entries.push({ type: 'Magic item', name: item.name, path: `/magic-items?index=${item.index}` });
         });
         (equipment || []).forEach((item) => {
-            entries.push({ type: 'Equipment', name: item.name, path: '/equipment-items' });
+            entries.push({ type: 'Equipment', name: item.name, path: `/equipment-items?index=${item.index}` });
         });
         return entries;
     }, [spells, monsters, magicItems, equipment]);
