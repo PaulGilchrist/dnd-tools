@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useReducer } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { flattenRules } from './ruleSearchUtils';
 import RuleSearchItem from './RuleSearchItem';
 import './RulesSearch.css';
@@ -23,12 +23,42 @@ function searchReducer(state, action) {
     }
 }
 
+// Scroll the rule with the given index into view, below the sticky search header
+function scrollToRuleElement(ruleIndex) {
+    // Scroll to the element with the rule index
+    const element = document.getElementById(ruleIndex);
+    if (!element) return;
+
+    // Get the sticky header height
+    const header = document.querySelector('.rules-search-container');
+    const headerHeight = header ? header.offsetHeight : 80;
+
+    // Calculate the element's position relative to the document
+    const elementTop = element.getBoundingClientRect().top + window.pageYOffset;
+
+    // Calculate the target scroll position
+    // We want the element to appear just below the sticky header
+    // The sticky header is at 61px from top (accounting for fixed NavTop)
+    // and is headerHeight tall, so the element must clear 61 + headerHeight
+    const targetScroll = elementTop - 61 - headerHeight;
+
+    // Scroll to the target position
+    window.scrollTo({
+        top: Math.max(0, targetScroll),
+        behavior: 'smooth'
+    });
+}
+
 function RulesSearch({ rules, ruleVersion }) {
     const navigate = useNavigate();
     const [searchText, setSearchText] = useState('');
     const [searchState, dispatch] = useReducer(searchReducer, { matches: [], highlightIndex: -1 });
     const { matches, highlightIndex } = searchState;
     const containerRef = useRef(null);
+
+    // Derive the linked rule from URL params (normalize spaces to hyphens to match rule indices)
+    const [searchParams] = useSearchParams();
+    const shownRule = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
 
     // Get flattened rules - memoized to prevent infinite loop
     const flatRules = useMemo(() => flattenRules(rules || [], ruleVersion), [rules, ruleVersion]);
@@ -76,33 +106,20 @@ function RulesSearch({ rules, ruleVersion }) {
     // Scroll to match
     const scrollToMatch = useCallback((index) => {
         if (index < 0 || index >= matches.length) return;
-        
+
         const match = matches[index];
         if (!match) return;
-        
-        // Scroll to the element with the rule index
-        const element = document.getElementById(match.ruleIndex);
-        if (element) {
-            // Get the sticky header height
-            const header = document.querySelector('.rules-search-container');
-            const headerHeight = header ? header.offsetHeight : 80;
-            
-            // Calculate the element's position relative to the document
-            const elementTop = element.getBoundingClientRect().top + window.pageYOffset;
-            
-            // Calculate the target scroll position
-            // We want the element to appear just below the sticky header
-            // The sticky header is at 61px from top (accounting for fixed NavTop)
-            // So we need: elementTop - headerHeight
-            const targetScroll = elementTop - headerHeight;
-            
-            // Scroll to the target position
-            window.scrollTo({
-                top: Math.max(0, targetScroll),
-                behavior: 'smooth'
-            });
-        }
+
+        scrollToRuleElement(match.ruleIndex);
     }, [matches]);
+
+    // Deep link / click-to-anchor: scroll to the rule named by ?index=
+    // Runs on cold load and whenever handleRuleClick changes the param
+    useEffect(() => {
+        if (shownRule) {
+            requestAnimationFrame(() => scrollToRuleElement(shownRule));
+        }
+    }, [shownRule]);
 
     // Removed auto-scroll on every keystroke - only scroll when user explicitly navigates
 

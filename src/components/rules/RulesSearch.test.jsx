@@ -1,0 +1,143 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import RulesSearch from './RulesSearch';
+
+const mockRules = [
+    {
+        index: 'movement',
+        name: 'Movement',
+        description: 'Your speed determines how far you can move.',
+        subsections: [
+            {
+                index: 'special-types-of-movement',
+                name: 'Special Types of Movement',
+                description: 'Burrowing, climbing, and swimming speeds.'
+            },
+            {
+                index: 'visible-forces',
+                name: 'Visible and Invisible Forces',
+                description: 'You can see nothing in total darkness.'
+            }
+        ]
+    }
+];
+
+// Captured instead of run synchronously so tests can stub element geometry
+// (jsdom reports zeros) before the scroll callback reads it
+let rafCallback;
+
+// Sticky-header-aware scroll math: elementTop + pageYOffset - 61 (navbar) - header.offsetHeight
+const stubGeometry = (elementId, { elementTop = 500, headerHeight = 128 } = {}) => {
+    const element = document.getElementById(elementId);
+    element.getBoundingClientRect = () => ({
+        top: elementTop,
+        bottom: elementTop + 100,
+        left: 0,
+        right: 900,
+        width: 900,
+        height: 100,
+        x: 0,
+        y: elementTop
+    });
+    const header = document.querySelector('.rules-search-container');
+    Object.defineProperty(header, 'offsetHeight', { value: headerHeight, configurable: true });
+};
+
+describe('RulesSearch', () => {
+    beforeEach(() => {
+        rafCallback = undefined;
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+            rafCallback = cb;
+            return 1;
+        });
+        vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    const renderRulesSearch = (initialEntries = ['/rules/general']) =>
+        render(
+            <MemoryRouter initialEntries={initialEntries}>
+                <Routes>
+                    <Route
+                        path="/rules/general"
+                        element={<RulesSearch rules={mockRules} ruleVersion="5e" />}
+                    />
+                </Routes>
+            </MemoryRouter>
+        );
+
+    describe('deep-link scroll (?index=)', () => {
+        it('scrolls to the linked rule on a cold-load deep link', () => {
+            renderRulesSearch(['/rules/general?index=special-types-of-movement']);
+
+            // The mount effect scheduled the scroll via requestAnimationFrame
+            expect(rafCallback).toBeDefined();
+            stubGeometry('special-types-of-movement');
+
+            act(() => {
+                rafCallback(0);
+            });
+
+            // 500 (element doc top) + 0 (pageYOffset) - 61 (navbar) - 128 (sticky header height)
+            expect(window.scrollTo).toHaveBeenCalledWith({ top: 311, behavior: 'smooth' });
+        });
+
+        it('does not scroll on load when there is no index param', () => {
+            renderRulesSearch();
+
+            act(() => {});
+
+            expect(window.scrollTo).not.toHaveBeenCalled();
+        });
+
+        it('does not scroll for an index that matches no rule', () => {
+            renderRulesSearch(['/rules/general?index=not-a-real-rule']);
+
+            act(() => {
+                if (rafCallback) rafCallback(0);
+            });
+
+            expect(window.scrollTo).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('click-to-anchor', () => {
+        it('scrolls to a rule when its item is clicked', () => {
+            renderRulesSearch();
+            stubGeometry('special-types-of-movement');
+
+            // Clicking the item navigates to /rules/general?index=<rule>,
+            // which must then scroll the item into view
+            fireEvent.click(document.getElementById('special-types-of-movement'));
+
+            expect(rafCallback).toBeDefined();
+            act(() => {
+                rafCallback(0);
+            });
+
+            expect(window.scrollTo).toHaveBeenCalledWith({ top: 311, behavior: 'smooth' });
+        });
+    });
+
+    describe('match navigation regression', () => {
+        it('still scrolls to the current match via the ▼ button', () => {
+            renderRulesSearch();
+
+            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
+                target: { value: 'burrowing' }
+            });
+
+            stubGeometry('special-types-of-movement');
+
+            // ▼ (next match): single match wraps to itself and scrolls to it
+            const buttons = document.querySelectorAll('.rules-navigation button');
+            fireEvent.click(buttons[1]);
+
+            expect(window.scrollTo).toHaveBeenCalledWith({ top: 311, behavior: 'smooth' });
+        });
+    });
+});
