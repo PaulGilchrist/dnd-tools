@@ -55,6 +55,7 @@ function RulesSearch({ rules, ruleVersion }) {
     const [searchState, dispatch] = useReducer(searchReducer, { matches: [], highlightIndex: -1 });
     const { matches, highlightIndex } = searchState;
     const containerRef = useRef(null);
+    const inputRef = useRef(null);
 
     // Derive the linked rule from URL params (normalize spaces to hyphens to match rule indices)
     const [searchParams] = useSearchParams();
@@ -102,27 +103,35 @@ function RulesSearch({ rules, ruleVersion }) {
         scrollToMatch(newIndex);
     }, [highlightIndex, matches.length, scrollToMatch, dispatch]);
 
-    // Handle keyboard navigation
+    // Handle keyboard navigation.
+    // The shortcuts work while the search input is focused (it is autoFocus-ed
+    // and single-line, so ArrowUp/Down have no native meaning worth preserving)
+    // and while no field is focused at all. Keystrokes aimed at OTHER fields
+    // (e.g. the command palette input) are left untouched. preventDefault also
+    // stops Alt+J/Alt+K from typing a stray character into the query — on macOS
+    // Option+J produces the dead-key '∆', so match on e.code as well as e.key.
     useEffect(() => {
         const handleKeyDown = (e) => {
-            // Only handle if search input is not focused
-            if (document.activeElement && (document.activeElement.tagName === 'INPUT' || 
-                document.activeElement.tagName === 'TEXTAREA' ||
-                document.activeElement.tagName === 'SELECT')) {
+            const target = e.target;
+            const isOtherField = target && (target.tagName === 'INPUT' ||
+                target.tagName === 'TEXTAREA' ||
+                target.tagName === 'SELECT');
+            if (isOtherField && target !== inputRef.current) {
                 return;
             }
-            
-            if (e.key === 'ArrowDown' || (e.altKey && e.key === 'j')) {
+
+            if (e.key === 'ArrowDown' || (e.altKey && (e.key === 'j' || e.code === 'KeyJ'))) {
                 e.preventDefault();
                 navigateToMatch(1);
-            } else if (e.key === 'ArrowUp' || (e.altKey && e.key === 'k')) {
+            } else if (e.key === 'ArrowUp' || (e.altKey && (e.key === 'k' || e.code === 'KeyK'))) {
                 e.preventDefault();
                 navigateToMatch(-1);
             } else if (e.key === 'Escape') {
                 // Clear search
                 setSearchText('');
-                const input = document.querySelector('.rules-search-input');
-                if (input) input.blur();
+                if (target === inputRef.current && inputRef.current) {
+                    inputRef.current.blur();
+                }
             }
         }; 
         
@@ -145,6 +154,7 @@ function RulesSearch({ rules, ruleVersion }) {
                 <div className="search-input-wrapper">
                     <input
                         type="text"
+                        ref={inputRef}
                         className="form-control rules-search-input"
                         placeholder="Search all rules..."
                         value={searchText}
@@ -164,7 +174,7 @@ function RulesSearch({ rules, ruleVersion }) {
                         <button
                             className="btn btn-secondary btn-sm"
                             onClick={() => navigateToMatch(-1)}
-                            title="Previous match (Alt+Up)"
+                            title="Previous match (ArrowUp / Alt+K)"
                         >
                             ▲
                         </button>
@@ -174,7 +184,7 @@ function RulesSearch({ rules, ruleVersion }) {
                         <button
                             className="btn btn-secondary btn-sm"
                             onClick={() => navigateToMatch(1)}
-                            title="Next match (Alt+Down)"
+                            title="Next match (ArrowDown / Alt+J)"
                         >
                             ▼
                         </button>
