@@ -34,6 +34,10 @@ vi.mock('../../data/dataServiceHooks', () => ({
     useMonsters: vi.fn(() => useMonstersState),
 }));
 
+vi.mock('../../data/utils', () => ({
+    scrollIntoView: vi.fn(),
+}));
+
 vi.mock('../../hooks/useMonsterFilter', () => ({
     useMonsterFilter: vi.fn(() => ({
         filter: { name: '', type: 'All', size: 'All' },
@@ -73,6 +77,7 @@ vi.mock('./Loading', () => ({
 
 import MonsterSearch from './MonsterSearch';
 import Monster2024List from '../2024/monsters/Monster2024List';
+import { scrollIntoView } from '../../data/utils';
 
 describe('MonsterSearch', () => {
     const mockMonsters = [
@@ -80,15 +85,12 @@ describe('MonsterSearch', () => {
           { index: 'orc', name: 'Orc' },
         ];
 
-    let mockElement = null;
-
     beforeEach(() => {
         useMonstersState.data = [];
         useMonstersState.loading = false;
         searchParamsState.params = new URLSearchParams();
         searchParamsState.setParamsFn.mockReset();
-        mockElement = { scrollIntoView: vi.fn() };
-        vi.spyOn(document, 'getElementById').mockReturnValue(mockElement);
+        scrollIntoView.mockClear();
        });
 
     afterEach(() => {
@@ -164,8 +166,7 @@ describe('MonsterSearch', () => {
             renderWithRouter(<MonsterSearch />);
             expect(screen.getByTestId('monster-list')).toHaveTextContent('shownCard: goblin');
             await waitFor(() => {
-                expect(document.getElementById).toHaveBeenCalledWith('goblin');
-                expect(mockElement.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+                expect(scrollIntoView).toHaveBeenCalledWith('goblin');
             });
            });
 
@@ -176,6 +177,38 @@ describe('MonsterSearch', () => {
             renderWithRouter(<MonsterSearch />);
             expect(screen.getByTestId('monster-list')).toHaveTextContent('shownCard: none');
             });
+        });
+
+    describe('deep-link scroll on cold load', () => {
+        it('does not scroll while the monster list is still loading', () => {
+            searchParamsState.params = new URLSearchParams({ index: 'goblin' });
+            useMonstersState.data = null;
+            useMonstersState.loading = true;
+            renderWithRouter(<MonsterSearch />);
+            expect(screen.getByTestId('loading')).toBeInTheDocument();
+            expect(scrollIntoView).not.toHaveBeenCalled();
+           });
+
+        it('scrolls to the URL index once the monster list finishes loading', async () => {
+            // Regression: cold deep link (?index=) rendered <Loading /> on mount,
+            // so the target element did not exist and the scroll never happened.
+            searchParamsState.params = new URLSearchParams({ index: 'goblin' });
+            useMonstersState.data = null;
+            useMonstersState.loading = true;
+            const { rerender } = renderWithRouter(<MonsterSearch />);
+            expect(scrollIntoView).not.toHaveBeenCalled();
+            // data arrives — the list renders only after loading ends
+            useMonstersState.data = mockMonsters;
+            useMonstersState.loading = false;
+            rerender(
+                <RuleVersionProvider>
+                    <MemoryRouter><MonsterSearch /></MemoryRouter>
+                </RuleVersionProvider>
+            );
+            await waitFor(() => {
+                expect(scrollIntoView).toHaveBeenCalledWith('goblin');
+            });
+         });
         });
 
     describe('expandCard', () => {
@@ -209,8 +242,7 @@ describe('MonsterSearch', () => {
                 </RuleVersionProvider>
             );
             await waitFor(() => {
-                expect(document.getElementById).toHaveBeenCalledWith('orc');
-                expect(mockElement.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+                expect(scrollIntoView).toHaveBeenCalledWith('orc');
             });
          });
         });
