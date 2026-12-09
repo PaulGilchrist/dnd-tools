@@ -21,9 +21,10 @@ vi.mock('../../../utils/localStorage', async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,
-    LOCAL_STORAGE_KEYS: {
-      FEAT_FILTER_2024: 'featFilter2024',
-    },
+    // Do NOT mock LOCAL_STORAGE_KEYS: the component derives its key from the
+    // real BASE key (LOCAL_STORAGE_KEYS.FEAT_FILTER) via the real
+    // getVersionedStorageKey(..., '2024'), so the assertions below lock the
+    // ACTUAL storage key strings ('featFilter2024') instead of fiction.
     getLocalStorageItem: (...args) => mockGetLocalStorageItem(...args),
     setLocalStorageItem: (...args) => mockSetLocalStorageItem(...args),
   };
@@ -93,5 +94,27 @@ describe('Feats2024', () => {
     
     // The component should save filter to localStorage on mount
     expect(mockSetLocalStorageItem).toHaveBeenCalledWith('featFilter2024', expect.any(Object));
+  });
+
+  // Regression: the component used to reference LOCAL_STORAGE_KEYS.FEAT_FILTER_2024,
+  // which does not exist, so every read/write resolved to the literal localStorage
+  // key "undefined" and collided with the other 2024-only pages (Races2024,
+  // Spells2024) sharing that one key.
+  it('uses the versioned 2024 key and never the literal "undefined" key', () => {
+    mockUse2024Feats.mockReturnValue({ data: [], loading: false });
+
+    render(<Feats2024 />);
+
+    expect(mockGetLocalStorageItem).toHaveBeenCalledWith('featFilter2024');
+    expect(mockSetLocalStorageItem).toHaveBeenCalledWith('featFilter2024', expect.any(Object));
+
+    for (const [key] of mockGetLocalStorageItem.mock.calls) {
+      expect(typeof key).toBe('string');
+      expect(key).not.toBe('undefined');
+    }
+    for (const [key] of mockSetLocalStorageItem.mock.calls) {
+      expect(typeof key).toBe('string');
+      expect(key).not.toBe('undefined');
+    }
   });
 });

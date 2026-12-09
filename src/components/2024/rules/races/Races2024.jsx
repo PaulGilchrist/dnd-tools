@@ -2,9 +2,16 @@ import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { use2024Races } from '../../../../data/dataService';
 import { scrollIntoView } from '../../../../data/utils';
-import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem } from '../../../../utils/localStorage';
+import { LOCAL_STORAGE_KEYS, getVersionedStorageKey, getLocalStorageItem, setLocalStorageItem } from '../../../../utils/localStorage';
 import { slugifyRaceName } from '../../../../utils/raceUtils';
 import RaceItem2024 from './RaceItem2024';
+
+// 2024-only page: derive the versioned filter key from the BASE key using the
+// same convention as the unified lanes (e.g. components/rules/Races.jsx).
+// LOCAL_STORAGE_KEYS.RACES_FILTER_2024 does not exist, so the old code read and
+// wrote the literal localStorage key "undefined" — colliding with the other
+// 2024-only pages on that one key.
+const RACES_FILTER_KEY = getVersionedStorageKey(LOCAL_STORAGE_KEYS.RACES_FILTER, '2024');
 
 function Races2024() {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -22,9 +29,9 @@ function Races2024() {
 
     // Initialize localStorage filter on mount
     useEffect(() => {
-        const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.RACES_FILTER_2024);
+        const savedFilter = getLocalStorageItem(RACES_FILTER_KEY);
         if (!savedFilter) {
-            setLocalStorageItem(LOCAL_STORAGE_KEYS.RACES_FILTER_2024, { category: 'All' });
+            setLocalStorageItem(RACES_FILTER_KEY, { category: 'All' });
         }
     }, []);
 

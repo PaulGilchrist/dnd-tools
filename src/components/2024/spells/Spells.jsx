@@ -5,12 +5,19 @@ import Spell from './Spell';
 import SpellFilter from './SpellFilter';
 import { filterSpells } from '../../../hooks/useSpellFilter';
 import { useSpellPersistence } from '../../../hooks/useSpellPersistence';
-import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../../utils/localStorage';
+import { LOCAL_STORAGE_KEYS, getVersionedStorageKey, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../../utils/localStorage';
 import { scrollIntoView } from '../../../data/utils';
+
+// 2024-only page: derive the versioned filter key from the BASE key using the
+// same convention as the unified spells lane (components/spells/Spells.jsx).
+// LOCAL_STORAGE_KEYS.SPELL_FILTER_2024 does not exist, so the old code read and
+// wrote the literal localStorage key "undefined" — colliding with the other
+// 2024-only pages on that one key.
+const SPELL_FILTER_KEY = getVersionedStorageKey(LOCAL_STORAGE_KEYS.SPELL_FILTER, '2024');
 
 function Spells2024() {
     const [filter, setFilter] = useState(() => {
-        const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.SPELL_FILTER_2024);
+        const savedFilter = getLocalStorageItem(SPELL_FILTER_KEY);
         if (savedFilter) {
             const spellsDefaultFilter = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All' };
             return sanitizeFilter(spellsDefaultFilter, savedFilter);
@@ -38,9 +45,9 @@ function Spells2024() {
 
     // Seed localStorage filter (guarded: only writes when nothing is saved yet)
     useEffect(() => {
-        const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.SPELL_FILTER_2024);
+        const savedFilter = getLocalStorageItem(SPELL_FILTER_KEY);
         if (!savedFilter) {
-            setLocalStorageItem(LOCAL_STORAGE_KEYS.SPELL_FILTER_2024, filter);
+            setLocalStorageItem(SPELL_FILTER_KEY, filter);
         }
     }, [filter]);
 
@@ -59,7 +66,7 @@ function Spells2024() {
     };
 
     const filterChanged = (newFilter) => {
-        setLocalStorageItem(LOCAL_STORAGE_KEYS.SPELL_FILTER_2024, newFilter);
+        setLocalStorageItem(SPELL_FILTER_KEY, newFilter);
     };
 
     const handleKnownChange = (index, isKnown) => {

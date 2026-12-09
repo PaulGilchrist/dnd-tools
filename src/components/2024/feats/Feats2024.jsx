@@ -3,12 +3,19 @@ import { useSearchParams } from 'react-router-dom';
 import { use2024Feats } from '../../../data/dataService';
 import Feat2024 from './Feat2024';
 import Feat2024Filter from './Feat2024Filter';
-import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../../utils/localStorage';
+import { LOCAL_STORAGE_KEYS, getVersionedStorageKey, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../../utils/localStorage';
 import { scrollIntoView } from '../../../data/utils';
+
+// 2024-only page: derive the versioned filter key from the BASE key using the
+// same convention as the unified lanes (e.g. components/spells/Spells.jsx).
+// LOCAL_STORAGE_KEYS.FEAT_FILTER_2024 does not exist, so the old code read and
+// wrote the literal localStorage key "undefined" — colliding with the other
+// 2024-only pages on that one key.
+const FEAT_FILTER_KEY = getVersionedStorageKey(LOCAL_STORAGE_KEYS.FEAT_FILTER, '2024');
 
 function Feats2024() {
     const [filter, setFilter] = useState(() => {
-        const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.FEAT_FILTER_2024);
+        const savedFilter = getLocalStorageItem(FEAT_FILTER_KEY);
         if (savedFilter) {
             const featDefaultFilter = { name: '', type: 'All', repeatable: 'All', minLevel: 0, abilityScore: 'All' };
             return sanitizeFilter(featDefaultFilter, savedFilter);
@@ -35,9 +42,9 @@ function Feats2024() {
 
     // Seed localStorage filter (guarded: only writes when nothing is saved yet)
     useEffect(() => {
-        const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.FEAT_FILTER_2024);
+        const savedFilter = getLocalStorageItem(FEAT_FILTER_KEY);
         if (!savedFilter) {
-            setLocalStorageItem(LOCAL_STORAGE_KEYS.FEAT_FILTER_2024, filter);
+            setLocalStorageItem(FEAT_FILTER_KEY, filter);
         }
     }, [filter]);
 
@@ -53,7 +60,7 @@ function Feats2024() {
     };
 
     const filterChanged = (newFilter) => {
-        setLocalStorageItem(LOCAL_STORAGE_KEYS.FEAT_FILTER_2024, newFilter);
+        setLocalStorageItem(FEAT_FILTER_KEY, newFilter);
     };
 
     const filterFeats = (feat) => {
