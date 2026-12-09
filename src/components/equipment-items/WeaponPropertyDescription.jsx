@@ -1,16 +1,12 @@
-import { useState } from 'react';
-
 function WeaponPropertyDescription({ category, property, getWeaponPropertyDescription }) {
-    const [description] = useState(() => {
-        if (category === 'Weapon' && property !== 'All') {
-            return getWeaponPropertyDescription(property);
-        }
-        return '';
-    });
-
     if (category !== 'Weapon' || property === 'All') {
         return null;
     }
+
+    // Compute during render so changing the filter updates the description
+    // immediately (a mount-only useState initializer froze it at the empty
+    // default until the next page load).
+    const description = getWeaponPropertyDescription(property);
 
     return (
         <div className="equipmentItems-weapon-property-description">
