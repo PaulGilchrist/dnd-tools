@@ -363,3 +363,91 @@ describe('Feats — version-gated deep-link notice', () => {
     expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
   });
 });
+
+// Regression: the 2024 branch rendered NO page heading at all — the .page-header
+// + <h1> was gated behind {!is2024 && ...}, so document.querySelectorAll('h1')
+// was EMPTY under 2024. One h1 per page is the established standard (every
+// other reference page; WeaponMastery2024 `c0eda68` + Backgrounds2024/
+// Maneuvers2024). The heading is now hoisted above the version branches: both
+// versions render the identical .page-header, exactly one h1, never two.
+describe('Feats — page heading (one h1 per page)', () => {
+  const mockFeats5e = [
+    { index: 'alert', name: 'Alert' },
+    { index: 'great-weapon-master', name: 'Great Weapon Master' },
+  ];
+  const mockFeats2024 = [
+    { name: 'Actor', type: 'General Feat' },
+    { name: 'Alert', type: 'General Feat' },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // vi.clearAllMocks keeps implementations; restore the default so a
+    // previous test's mockImplementation cannot leak into this one.
+    getLocalStorageItem.mockImplementation(() => null);
+    useVersionedDataState.data = [];
+    useVersionedDataState.loading = false;
+    useRuleVersionState.ruleVersion = '5e';
+  });
+
+  const renderWithRouter = (component) =>
+    render(<MemoryRouter>{component}</MemoryRouter>);
+
+  it('renders exactly one h1 inside .page-header under 2024, above the filter and the list', () => {
+    useRuleVersionState.ruleVersion = '2024';
+    useVersionedDataState.data = mockFeats2024;
+
+    renderWithRouter(<Feats />);
+
+    const headings = document.querySelectorAll('h1');
+    expect(headings).toHaveLength(1);
+    const heading = headings[0];
+    expect(heading).toHaveTextContent('Feats');
+    // Same heading pattern as the 5e branch and WeaponMastery2024:
+    // h1.card-title inside .page-header.
+    expect(heading).toHaveClass('card-title');
+    const pageHeader = heading.closest('.page-header');
+    expect(pageHeader).not.toBeNull();
+
+    // Document-order lock (jsdom has no geometry — WeaponMastery2024.test.jsx
+    // pattern): the header precedes the filter form and the feat cards.
+    const filter = screen.getByTestId('feat2024-filter');
+    expect(pageHeader.compareDocumentPosition(filter)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const firstCard = screen.getByTestId('feat2024-Actor');
+    expect(pageHeader.compareDocumentPosition(firstCard)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('renders exactly one h1 under 5e — the hoist must not duplicate the heading', () => {
+    useVersionedDataState.data = mockFeats5e;
+
+    renderWithRouter(<Feats />);
+
+    const headings = document.querySelectorAll('h1');
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent('Feats');
+    expect(headings[0].closest('.page-header')).not.toBeNull();
+  });
+
+  it('a version flip (unmount + fresh render) keeps exactly one h1 and the identical .page-header markup', () => {
+    useVersionedDataState.data = mockFeats5e;
+
+    const { unmount } = renderWithRouter(<Feats />);
+    expect(document.querySelectorAll('h1')).toHaveLength(1);
+    const headerMarkup5e = document.querySelector('.page-header').outerHTML;
+    unmount();
+
+    // The real app REMOUNTS the routed subtree on a rule-version change
+    // (App.jsx keys the ErrorBoundary catcher on ruleVersion), so flip the
+    // mock + unmount + render fresh — a same-tree rerender would carry the 5e
+    // filter state into 2024 (see the version-gated describe above).
+    useRuleVersionState.ruleVersion = '2024';
+    useVersionedDataState.data = mockFeats2024;
+    renderWithRouter(<Feats />);
+
+    expect(document.querySelectorAll('h1')).toHaveLength(1);
+    // The 2024 heading mirrors the 5e branch's markup exactly.
+    expect(document.querySelector('.page-header').outerHTML).toBe(headerMarkup5e);
+  });
+});

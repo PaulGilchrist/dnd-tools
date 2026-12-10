@@ -114,6 +114,15 @@ function Feats() {
 
     return (
         <div className="list">
+            {/* Shared page heading: previously rendered only in the 5e branch,
+                leaving the 2024 branch with no <h1> at all. Hoisted so both
+                versions render the identical heading — one h1 per page, matching
+                WeaponMastery2024 / Backgrounds2024 / Maneuvers2024 — above the
+                2024 filter and the list. */}
+            <div className="page-header">
+                <h1 className="card-title">Feats</h1>
+                <div className="page-description">Feats are special features not tied to a character class. A feat represents a talent or an area of expertise that gives a character special capabilities. It embodies training, experience, and abilities beyond what a class provides. The sections below explain the parts of a feat and list a variety of feat options separated into categories. Your background gives you a feat, and at certain levels, your class gives you the Ability Score lmprovement feat or the choice of another feat for which you qualify. By whatever means you acquire a feat, you can take it only once unless its description says otherwise.</div>
+            </div>
             {is2024 && (
                 <Feat2024Filter
                     filter={filter}
@@ -122,12 +131,6 @@ function Feats() {
                         setLocalStorageItem(filterKey, newFilter);
                     }}
                 />
-            )}
-            {!is2024 && (
-                <div className="page-header">
-                    <h1 className="card-title">Feats</h1>
-                    <div className="page-description">Feats are special features not tied to a character class. A feat represents a talent or an area of expertise that gives a character special capabilities. It embodies training, experience, and abilities beyond what a class provides. The sections below explain the parts of a feat and list a variety of feat options separated into categories. Your background gives you a feat, and at certain levels, your class gives you the Ability Score lmprovement feat or the choice of another feat for which you qualify. By whatever means you acquire a feat, you can take it only once unless its description says otherwise.</div>
-                </div>
             )}
             {/* Cross-version deep-link target: notice above the list, mirroring
                 Spells.jsx / EquipmentItems.jsx — the list still renders; only
