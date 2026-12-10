@@ -84,6 +84,28 @@ describe('SpellFilter', () => {
       expect(screen.getByText('Name should be less than 50 characters')).toBeInTheDocument();
    });
 
+   // Boundary alignment (2026-12-10 QA): the alert fires at length >= 50, so
+   // the input's maxLength is MAX_NAME_LENGTH (49) — typing can never
+   // produce the alert state, and the max typeable length renders clean.
+   it('renders the name input with maxLength aligned to the validation bound (49)', () => {
+      render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
+
+      expect(screen.getByLabelText('Name')).toHaveAttribute('maxlength', '49');
+   });
+
+   it('shows no error at the maximum typeable length (49 chars)', () => {
+      const maxName = 'A'.repeat(49);
+      const onFilterChange = vi.fn();
+      render(<SpellFilter filter={defaultFilter} onFilterChange={onFilterChange} />);
+
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: maxName } });
+
+      expect(onFilterChange).toHaveBeenCalledWith(
+         expect.objectContaining({ name: maxName })
+      );
+      expect(screen.queryByText('Name should be less than 50 characters')).not.toBeInTheDocument();
+   });
+
    it('handles missing onFilterChange callback', () => {
       render(<SpellFilter filter={defaultFilter} />);
 

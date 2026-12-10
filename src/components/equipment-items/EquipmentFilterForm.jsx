@@ -1,5 +1,6 @@
 import SelectFilter from '../monsters/SelectFilter';
 import { BOOKMARKED_FILTER_OPTIONS, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
+import { MAX_NAME_LENGTH } from '../../utils/filterName';
 
 function EquipmentFilterForm({ filter, setFilter, onFilterChange }) {
     const handleNameChange = (e) => {
@@ -40,10 +41,11 @@ function EquipmentFilterForm({ filter, setFilter, onFilterChange }) {
         <form className="filter-form" onSubmit={(e) => e.preventDefault()}>
             {/* Name */}
             <label htmlFor="name" className="col-form-label">Name</label>
-            <div className={`has-error ${filter.name && filter.name.length >= 50 ? 'invalid' : ''}`}>
+            <div className={`has-error ${filter.name && filter.name.length > MAX_NAME_LENGTH ? 'invalid' : ''}`}>
                 {/* Pattern mirrors the characters actually present in equipment names
                     (letters, digits, space, parens, apostrophe, comma, colon, hyphen);
-                    escaped for u/v regex modes. */}
+                    escaped for u/v regex modes. maxLength shares MAX_NAME_LENGTH with
+                    the validation bound below, so typing can never produce the alert. */}
                 <input 
                     type="text" 
                     className="form-control" 
@@ -52,9 +54,9 @@ function EquipmentFilterForm({ filter, setFilter, onFilterChange }) {
                     value={filter.name ?? ''}
                     onChange={handleNameChange}
                     pattern="[A-Za-z0-9 \(\)',:'\-]+" 
-                    maxLength="50"
+                    maxLength={MAX_NAME_LENGTH}
                 />
-                {filter.name && filter.name.length >= 50 && (
+                {filter.name && filter.name.length > MAX_NAME_LENGTH && (
                     <div className="alert alert-danger">
                         Name should be less than 50 characters
                     </div>

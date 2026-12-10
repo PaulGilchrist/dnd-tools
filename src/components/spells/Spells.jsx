@@ -17,6 +17,7 @@ import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import { useBookmarks } from '../../hooks/useBookmarks';
 import { useCopyLink } from '../../hooks/useCopyLink';
 import { paramsToFilter } from '../../utils/filterUrl';
+import { clampFilterName } from '../../utils/filterName';
 import './Spells.css';
 
 const DEFAULT_SPELL_FILTER = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All' };
@@ -26,13 +27,16 @@ const DEFAULT_SPELL_FILTER = { castingTime: 'All', class: 'All', levelMin: 0, le
 function loadSpellFilter(filterKey, searchParams) {
     const fromUrl = paramsToFilter(searchParams, DEFAULT_SPELL_FILTER);
     if (fromUrl) {
-        return fromUrl;
+        return fromUrl; // paramsToFilter already clamps the name
     }
     const savedFilter = getLocalStorageItem(filterKey);
-    if (savedFilter) {
-        return sanitizeFilter(DEFAULT_SPELL_FILTER, savedFilter);
+    if (!savedFilter) {
+        return { ...DEFAULT_SPELL_FILTER };
     }
-    return { ...DEFAULT_SPELL_FILTER };
+    const sanitized = sanitizeFilter(DEFAULT_SPELL_FILTER, savedFilter);
+    // Persisted names bypass the input's maxLength (hand-edited storage or
+    // pre-clamp writes) — clamp so the length alert can't survive a reload.
+    return { ...sanitized, name: clampFilterName(sanitized.name) };
 }
 
 function Spells() {

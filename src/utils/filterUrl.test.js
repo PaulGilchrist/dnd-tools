@@ -69,6 +69,23 @@ describe('paramsToFilter', () => {
     const filter = paramsToFilter(search('name=fire&class=Wizard'), DEFAULTS);
     expect(filter).toEqual({ ...DEFAULTS, name: 'fire', class: 'Wizard' });
   });
+
+  // URL-vs-UI name-length parity (2026-12-10 QA): ?name= bypassed the
+  // input's maxLength, rendered the "Name should be less than 50
+  // characters" alert, AND persisted the over-length value — the next bare
+  // visit re-showed the alert. The URL path now clamps to MAX_NAME_LENGTH,
+  // exactly what typing into the maxLength-bound input can produce.
+  it('clamps an over-length ?name= param to MAX_NAME_LENGTH', () => {
+    const long = 'x'.repeat(60);
+    const filter = paramsToFilter(search(`name=${long}`), DEFAULTS);
+    expect(filter.name).toHaveLength(49);
+    expect(filter.name).toBe(long.slice(0, 49));
+  });
+
+  it('passes a name exactly at MAX_NAME_LENGTH through untouched', () => {
+    const atBound = 'y'.repeat(49);
+    expect(paramsToFilter(search(`name=${atBound}`), DEFAULTS).name).toBe(atBound);
+  });
 });
 
 describe('filterToParams', () => {
@@ -84,5 +101,12 @@ describe('filterToParams', () => {
     const clamped = paramsToFilter(search('levelMin=9&levelMax=0'), DEFAULTS);
     const reparsed = paramsToFilter(search(filterToParams(clamped)), DEFAULTS);
     expect(reparsed).toEqual(clamped);
+  });
+
+  it('round-trips a clamped over-length name identically', () => {
+    const clamped = paramsToFilter(search(`name=${'z'.repeat(60)}`), DEFAULTS);
+    const reparsed = paramsToFilter(search(filterToParams(clamped)), DEFAULTS);
+    expect(reparsed).toEqual(clamped);
+    expect(reparsed.name).toHaveLength(49);
   });
 });

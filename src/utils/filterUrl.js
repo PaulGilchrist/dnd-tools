@@ -1,4 +1,5 @@
 import { sanitizeFilter } from './localStorage';
+import { clampFilterName } from './filterName';
 
 // Filter fields that can round-trip through the URL (Plan 03, item 6).
 const FILTER_PARAM_KEYS = ['name', 'class', 'levelMin', 'levelMax', 'castingTime', 'status'];
@@ -45,6 +46,16 @@ export function paramsToFilter(searchParams, defaults) {
     // pass through — the UI allows those too (no general min/max clamp).
     if (values.levelMax === 0) {
         values.levelMax = defaults.levelMax;
+    }
+    // URL-vs-UI name-length parity (2026-12-10 QA): the name input's
+    // maxLength is MAX_NAME_LENGTH, so typing can never produce a name the
+    // length validation rejects — but ?name= bypassed maxLength, rendered the
+    // "Name should be less than 50 characters" alert, AND persisted the
+    // over-length value, re-showing the alert on the next bare visit. Clamp
+    // at the URL boundary so the param yields exactly the filter state the
+    // maxLength-bound input can produce.
+    if (values.name !== undefined) {
+        values.name = clampFilterName(values.name);
     }
     return sanitizeFilter(defaults, values);
 }

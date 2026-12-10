@@ -679,3 +679,67 @@ describe('Spells — URL level-range clamp parity', () => {
     expect(setLocalStorageItem.mock.calls.every(([key]) => key !== 'spellFilter')).toBe(true);
   });
 });
+
+// Regression (2026-12-10 QA — ?name= URL-param bypass): a 60-char ?name=
+// param bypassed the input's maxLength, rendered the "Name should be less
+// than 50 characters" alert, AND persisted to the version's filter key — the
+// next bare visit re-showed the alert. paramsToFilter now clamps the URL
+// name to MAX_NAME_LENGTH, and loadSpellFilter clamps persisted names the
+// same way, so neither path can produce the alert state.
+describe('Spells — name-length clamp parity', () => {
+  const longName = 'x'.repeat(60);
+  const clampedName = longName.slice(0, 49);
+
+  const urlElement = (query) => (
+    <MemoryRouter initialEntries={[`/spells?${query}`]}><Spells /></MemoryRouter>
+  );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getLocalStorageItem.mockImplementation(() => null);
+    useVersionedDataState.data = mockSpells;
+    useVersionedDataState.loading = false;
+    mockRuleVersionState.ruleVersion = '5e';
+  });
+
+  it('clamps an over-length ?name= param: no alert, 49-char input, clamped persistence', () => {
+    render(urlElement(`name=${longName}`));
+
+    expect(screen.queryByText('Name should be less than 50 characters')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue(clampedName);
+    expect(screen.getByLabelText('Name')).toHaveAttribute('maxlength', '49');
+
+    // The mount-time save persists the CLAMPED name — the next bare visit
+    // loads a clean filter, never the alert state.
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter',
+      expect.objectContaining({ name: clampedName })
+    );
+  });
+
+  it('passes a name at the bound through and still filters the list', () => {
+    render(urlElement('name=fire'));
+
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+    expect(screen.queryByTestId('spell-acid-splash')).not.toBeInTheDocument();
+    expect(screen.queryByText('Name should be less than 50 characters')).not.toBeInTheDocument();
+  });
+
+  it('clamps a corrupt persisted name on a bare visit and rewrites the key', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') {
+        return { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: longName, status: 'All' };
+      }
+      return null;
+    });
+
+    render(spellsElement());
+
+    expect(screen.queryByText('Name should be less than 50 characters')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue(clampedName);
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter',
+      expect.objectContaining({ name: clampedName })
+    );
+  });
+});

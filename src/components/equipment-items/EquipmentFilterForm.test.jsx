@@ -113,6 +113,20 @@ describe('EquipmentFilterForm', () => {
             expect(screen.getByText(/Name should be less than 50 characters/)).toBeInTheDocument();
          });
 
+        // Boundary alignment (2026-12-10 QA): the alert fires at length >= 50,
+        // so the input's maxLength is MAX_NAME_LENGTH (49) — typing can never
+        // produce the alert state.
+        it('renders the name input with maxLength aligned to the validation bound (49)', () => {
+            render(<EquipmentFilterForm {...createProps()} />);
+            expect(screen.getByLabelText('Name')).toHaveAttribute('maxlength', '49');
+        });
+
+        it('shows no validation error at the maximum typeable length (49 chars)', () => {
+            render(<EquipmentFilterForm {...createProps({ name: 'a'.repeat(49) })} />);
+            expect(screen.getByLabelText('Name')).toHaveValue('a'.repeat(49));
+            expect(screen.queryByText(/Name should be less than 50 characters/)).not.toBeInTheDocument();
+         });
+
         it('does not show validation error when name is under 50 characters', () => {
             render(<EquipmentFilterForm {...createProps({ name: 'short name' })} />);
             expect(screen.queryByText(/Name should be less than 50 characters/)).not.toBeInTheDocument();
