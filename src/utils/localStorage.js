@@ -56,21 +56,59 @@ export const getVersionedStorageKeys = (baseKeys, ruleVersion) => {
 };
 
 /**
- * Sanitize a saved filter object by filling null/undefined values with defaults.
- * This prevents React warnings about null `value` props on `<input>` elements
- * when localStorage contains incomplete or corrupted filter data.
+ * Sanitize a saved filter object by filling missing/null values with defaults
+ * AND repairing wrong-typed values. This prevents React warnings about null
+ * `value` props on `<input>` elements when localStorage contains incomplete
+ * or corrupted filter data, and prevents lane predicates from receiving a
+ * value whose type breaks their string/number methods (e.g. a hand-edited or
+ * foreign-app `name: 123` crashing `filter.name.toLowerCase()` into the
+ * ErrorBoundary). Object-shaped counterpart to getLocalStorageList.
+ *
+ * Type contract per default key:
+ * - string default: a saved string is kept; anything else -> default
+ * - number default: a finite saved number is kept; the empty string '' is
+ *   kept too (the monster CR/XP inputs persist '' when the field is cleared
+ *   — the 2026-12-09 parseInt fix — and consumers map '' to their default);
+ *   NaN/Infinity and any other type -> default
+ *
+ * Repaired keys are console.warn'd once so hand-edits stay discoverable
+ * (same philosophy as getLocalStorageList's wrong-type warning).
  *
  * @param {Object} defaults - The default filter values (all keys must be present)
  * @param {Object|null} saved - The saved filter loaded from localStorage
- * @returns {Object} A cleaned filter object with no null/undefined values
+ * @returns {Object} A cleaned filter object: default keys only, no null/undefined
+ *   or wrong-typed values
  */
 export function sanitizeFilter(defaults, saved) {
   if (!saved) return { ...defaults };
   const result = { ...defaults };
+  const repairedKeys = [];
   for (const key of Object.keys(defaults)) {
-    if (Object.prototype.hasOwnProperty.call(saved, key) && saved[key] != null) {
-      result[key] = saved[key];
+    if (!Object.prototype.hasOwnProperty.call(saved, key)) continue;
+    const value = saved[key];
+    if (value == null) continue;
+    const defaultType = typeof defaults[key];
+    if (typeof value !== defaultType) {
+      if (defaultType === 'number' && value === '') {
+        // Cleared-numeric-input sentinel — type-correct for a number default.
+        result[key] = value;
+      } else {
+        repairedKeys.push(key);
+      }
+      continue;
     }
+    if (defaultType === 'number' && !Number.isFinite(value)) {
+      // NaN is reachable without JSON (paramsToFilter's Number('abc'));
+      // JSON itself stores NaN/Infinity as null, caught above.
+      repairedKeys.push(key);
+      continue;
+    }
+    result[key] = value;
+  }
+  if (repairedKeys.length > 0) {
+    console.warn(
+      `sanitizeFilter: ignoring wrong-typed saved value(s) [${repairedKeys.join(', ')}] — using defaults.`
+    );
   }
   return result;
 }

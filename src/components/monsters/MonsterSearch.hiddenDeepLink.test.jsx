@@ -18,35 +18,25 @@ vi.mock('../../data/utils', () => ({
     scrollIntoView: vi.fn(),
 }));
 
-// In-memory localStorage stand-in — mirrors the real module's shape; only the
-// functions the real hook chain imports are exercised.
-vi.mock('../../utils/localStorage', () => {
+// In-memory localStorage stand-in — importOriginal + selective overrides: the
+// REAL sanitizeFilter/keys flow through so hand-mirrored copies can't go
+// stale; only the storage functions are replaced, routing to the mock store.
+vi.mock('../../utils/localStorage', async (importOriginal) => {
+    const actual = await importOriginal();
     const store = {};
     function resetStore() { Object.keys(store).forEach((k) => delete store[k]); }
     const getLocalStorageItem = vi.fn((key) => store[key] ?? null);
     return {
-        LOCAL_STORAGE_KEYS: {
-            MONSTER_FILTER: 'monsterFilter',
-            MONSTERS_BOOKMARKED: 'monstersBookmarked',
-        },
+        ...actual,
         getLocalStorageItem,
+        // Delegates to the SAME mocked getLocalStorageItem so store seeding
+        // (and mockReturnValueOnce overrides) flow through — playbook recipe.
         // Mirrors the real implementation: array passthrough, wrong-type -> []
         getLocalStorageList: (key) => {
             const value = getLocalStorageItem(key);
             return Array.isArray(value) ? value : [];
         },
         setLocalStorageItem: vi.fn((key, value) => { store[key] = value; }),
-        // Mirrors the real implementation: defaults win for missing/null fields
-        sanitizeFilter: (defaults, saved) => {
-            if (!saved) return { ...defaults };
-            const result = { ...defaults };
-            for (const key of Object.keys(defaults)) {
-                if (Object.prototype.hasOwnProperty.call(saved, key) && saved[key] != null) {
-                    result[key] = saved[key];
-                }
-            }
-            return result;
-        },
         __resetStore: resetStore,
         __getMockStore: () => store,
     };

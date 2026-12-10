@@ -42,39 +42,23 @@ vi.mock('./Spell', () => ({
   )),
 }));
 
-vi.mock('../../utils/localStorage', () => {
+vi.mock('../../utils/localStorage', async (importOriginal) => {
+  // importOriginal + selective overrides: the REAL sanitizeFilter/keys flow
+  // through so hand-mirrored copies can't go stale; only the storage
+  // functions are replaced with vi.fn instances the tests drive.
+  const actual = await importOriginal();
   const mockGetLocalStorageItem = vi.fn(() => null);
   return {
-    LOCAL_STORAGE_KEYS: {
-      SPELL_FILTER: 'spellFilter',
-      SPELLS_KNOWN: 'spellsKnown',
-      SPELLS_PREPARED: 'spellsPrepared',
-      SPELLS_BOOKMARKED: 'spellsBookmarked',
-    },
-    getVersionedStorageKey: vi.fn((baseKey, ruleVersion) => {
-      if (ruleVersion === '2024') {
-        return `${baseKey}2024`;
-      }
-      return baseKey;
-    }),
+    ...actual,
     getLocalStorageItem: mockGetLocalStorageItem,
+    // Delegates to the SAME mocked getLocalStorageItem so the tests'
+    // mockImplementation overrides flow through — playbook recipe.
     // Mirrors the real implementation: array passthrough, wrong-type -> []
     getLocalStorageList: vi.fn((key) => {
       const value = mockGetLocalStorageItem(key);
       return Array.isArray(value) ? value : [];
     }),
     setLocalStorageItem: vi.fn(),
-    // Mirrors the real implementation: defaults win for missing/null fields
-    sanitizeFilter: (defaults, saved) => {
-      if (!saved) return { ...defaults };
-      const result = { ...defaults };
-      for (const key of Object.keys(defaults)) {
-        if (Object.prototype.hasOwnProperty.call(saved, key) && saved[key] != null) {
-          result[key] = saved[key];
-        }
-      }
-      return result;
-    },
   };
 });
 
@@ -527,5 +511,54 @@ describe('Spells — DOM id uniqueness', () => {
     const { container } = render(spellsElement());
     expect(container.querySelectorAll('#fire-bolt')).toHaveLength(1);
     expect(container.querySelectorAll('#acid-splash')).toHaveLength(1);
+  });
+});
+
+// Regression (2026-12-10): a wrong-typed persisted filter (hand-edited or
+// foreign-app write on the shared origin, e.g. `name: 123`) passed through
+// sanitizeFilter unchecked — `filter.name.toLowerCase()` in filterSpells threw
+// a TypeError into the ErrorBoundary, stickily ("Try again" reloaded the same
+// corrupt value). The real sanitizeFilter now repairs wrong-typed fields to
+// type-appropriate defaults at load, and the mount-time save rewrites the
+// cleaned filter so the corrupt value does not survive to the next load.
+describe('Spells — corrupt wrong-typed persisted filter', () => {
+  const corruptFilter2024 = { castingTime: 'All', class: 'All', levelMin: 'abc', levelMax: {}, name: 123, status: 'All' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useVersionedDataState.data = mockSpells;
+    useVersionedDataState.loading = false;
+    mockRuleVersionState.ruleVersion = '2024';
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter2024') return corruptFilter2024;
+      return null;
+    });
+  });
+
+  it('repairs the wrong-typed fields and renders the lane instead of crashing', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    render(spellsElement());
+
+    // The repaired filter (name '', levelMin 0, levelMax 9) matches everything:
+    // both spells render, and the Name input shows the default ''.
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+    expect(screen.getByTestId('spell-acid-splash')).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('');
+    // The repair is discoverable — one warn naming the repaired keys.
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('name'));
+    warn.mockRestore();
+  });
+
+  it('persists the repaired filter back to the version key on mount', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    render(spellsElement());
+
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter2024',
+      expect.objectContaining({ name: '', levelMin: 0, levelMax: 9 })
+    );
+    warn.mockRestore();
   });
 });

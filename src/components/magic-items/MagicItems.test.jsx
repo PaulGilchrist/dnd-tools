@@ -17,20 +17,25 @@ vi.mock('../../data/utils', () => ({
     scrollIntoView: (...args) => mockScrollIntoView(...args),
 }));
 
-vi.mock('../../utils/localStorage', () => ({
-    LOCAL_STORAGE_KEYS: {
-        MAGIC_ITEMS_FILTER: 'magicItemsFilter',
-        MAGIC_ITEMS_BOOKMARKED: 'magicItemsBookmarked',
-    },
-    getLocalStorageItem: (...args) => mockGetLocalStorageItem(...args),
-    // Mirrors the real implementation: array passthrough, wrong-type -> []
-    getLocalStorageList: (...args) => {
-        const value = mockGetLocalStorageItem(...args);
-        return Array.isArray(value) ? value : [];
-    },
-    setLocalStorageItem: (...args) => mockSetLocalStorageItem(...args),
-    sanitizeFilter: vi.fn((defaultFilter, savedFilter) => ({ ...defaultFilter, ...savedFilter })),
-}));
+vi.mock('../../utils/localStorage', async (importOriginal) => {
+    // importOriginal + selective overrides: the REAL sanitizeFilter/keys flow
+    // through so hand-mirrored copies can't go stale; only the storage
+    // functions are replaced, delegating to the module-scope vi.fn instances
+    // the tests drive.
+    const actual = await importOriginal();
+    return {
+        ...actual,
+        getLocalStorageItem: (...args) => mockGetLocalStorageItem(...args),
+        // Delegates to the SAME mocked getLocalStorageItem so the tests'
+        // mockReturnValue overrides flow through — playbook recipe.
+        // Mirrors the real implementation: array passthrough, wrong-type -> []
+        getLocalStorageList: (...args) => {
+            const value = mockGetLocalStorageItem(...args);
+            return Array.isArray(value) ? value : [];
+        },
+        setLocalStorageItem: (...args) => mockSetLocalStorageItem(...args),
+    };
+});
 
 vi.mock('../common/MagicItemCard', () => ({
     default: vi.fn(({ magicItem, expand, onExpand, onBookmarkChange }) => (

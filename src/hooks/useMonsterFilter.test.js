@@ -4,31 +4,18 @@ import { renderHook, act } from '@testing-library/react';
 const mockGetLocalStorageItem = vi.fn(() => null);
 const mockSetLocalStorageItem = vi.fn();
 
-vi.mock('../utils/localStorage', () => ({
-    LOCAL_STORAGE_KEYS: {
-        MONSTER_FILTER: 'monsterFilter',
-    },
-    getVersionedStorageKey: (baseKey, ruleVersion) => {
-        if (ruleVersion === '2024') {
-            return `${baseKey}2024`;
-        }
-        return baseKey;
-    },
-    getLocalStorageItem: (key) => mockGetLocalStorageItem(key),
-    setLocalStorageItem: (...args) => mockSetLocalStorageItem(...args),
-    // Mirrors the real implementation: only DEFAULT keys are copied from the
-    // saved object, so stale keys from removed filter UIs are dropped.
-    sanitizeFilter: (defaults, saved) => {
-        if (!saved) return { ...defaults };
-        const result = { ...defaults };
-        for (const key of Object.keys(defaults)) {
-            if (Object.prototype.hasOwnProperty.call(saved, key) && saved[key] != null) {
-                result[key] = saved[key];
-            }
-        }
-        return result;
-    },
-}));
+vi.mock('../utils/localStorage', async (importOriginal) => {
+    // importOriginal + selective overrides: the REAL sanitizeFilter (and key
+    // strings) flow through so hand-mirrored copies can't go stale; only the
+    // storage functions are replaced, delegating to the module-scope vi.fn
+    // instances the tests drive.
+    const actual = await importOriginal();
+    return {
+        ...actual,
+        getLocalStorageItem: (key) => mockGetLocalStorageItem(key),
+        setLocalStorageItem: (...args) => mockSetLocalStorageItem(...args),
+    };
+});
 
 import { useMonsterFilter } from './useMonsterFilter';
 
@@ -111,6 +98,38 @@ describe('useMonsterFilter', () => {
         mockGetLocalStorageItem.mockReturnValueOnce(null);
         renderHook(() => useMonsterFilter());
         expect(mockGetLocalStorageItem).toHaveBeenCalledWith('monsterFilter');
+    });
+
+    // Regression (2026-12-10): wrong-typed persisted fields (hand-edited or
+    // foreign-app writes, e.g. `name: 123`) used to reach showMonster —
+    // `filter.name.toLowerCase()` threw a TypeError into the ErrorBoundary,
+    // stickily (Try again reloaded the same corrupt value). The real
+    // sanitizeFilter (flowing through the importOriginal mock above) repairs
+    // wrong-typed fields to type-appropriate defaults at load.
+    it('repairs wrong-typed persisted fields so showMonster never receives them', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        mockGetLocalStorageItem.mockReturnValueOnce({
+            bookmarked: 'All',
+            challengeRatingMin: 'abc',
+            challengeRatingMax: {},
+            name: 123,
+            size: 'All',
+            type: 'All',
+            xpMin: 0,
+            xpMax: 150000,
+        });
+        const { result } = renderHook(() => useMonsterFilter());
+
+        // Wrong-typed fields repaired to their defaults…
+        expect(result.current.filter.name).toBe('');
+        expect(result.current.filter.challengeRatingMin).toBe(0);
+        expect(result.current.filter.challengeRatingMax).toBe(30);
+
+        // …and the previously crashing predicate runs cleanly.
+        const goblin = { index: 'goblin', name: 'Goblin', challenge_rating: 1, size: 'Small', type: 'Humanoid', xp: 50, bookmarked: false };
+        expect(() => result.current.showMonster(goblin)).not.toThrow();
+        expect(result.current.showMonster(goblin)).toBe(true);
+        warn.mockRestore();
     });
 
     describe('showMonster with 5e monster shape', () => {

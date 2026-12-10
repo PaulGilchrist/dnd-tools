@@ -16,21 +16,22 @@ vi.mock('../../data/utils', () => ({
     scrollIntoView: vi.fn(),
 }));
 
-vi.mock('../../utils/localStorage', () => {
+vi.mock('../../utils/localStorage', async (importOriginal) => {
+    // importOriginal + selective overrides: the REAL sanitizeFilter/keys flow
+    // through (RULE_VERSION included — RuleVersionProvider, used via wrap(),
+    // reads and writes it through the mocked string helpers below; never mock
+    // constant modules with invented/missing values); only the storage
+    // functions are replaced, routing to the mock store.
+    const actual = await importOriginal();
     const store = {};
     function resetStore() { Object.keys(store).forEach(k => delete store[k]); }
     const __getMockStore = () => store;
     const getLocalStorageItem = vi.fn((key) => store[key] ?? null);
     return {
-        LOCAL_STORAGE_KEYS: {
-            EQUIPMENT_ITEMS_FILTER: 'equipmentItemsFilter',
-            EQUIPMENT_ITEMS_BOOKMARKED: 'equipmentItemsBookmarked',
-            // Real key string — RuleVersionProvider (used via wrap()) reads and
-            // writes this through the mocked string helpers; never mock constant
-            // modules with invented/missing values.
-            RULE_VERSION: 'ruleVersion',
-           },
+        ...actual,
         getLocalStorageItem,
+        // Delegates to the SAME mocked getLocalStorageItem so store seeding
+        // (and mockReturnValueOnce overrides) flow through — playbook recipe.
         // Mirrors the real implementation: array passthrough, wrong-type -> []
         getLocalStorageList: vi.fn((key) => {
             const value = getLocalStorageItem(key);
@@ -40,7 +41,6 @@ vi.mock('../../utils/localStorage', () => {
         removeLocalStorageItem: vi.fn((key) => { delete store[key]; }),
         getLocalStorageString: vi.fn((key) => store[key]?.toString() ?? null),
         setLocalStorageString: vi.fn((key, value) => { store[key] = value; }),
-        sanitizeFilter: vi.fn((defaults, saved) => ({ ...defaults, ...saved })),
          __resetStore: resetStore,
         __getMockStore: __getMockStore,
        };

@@ -9,20 +9,18 @@ import { renderHook, act } from '@testing-library/react';
 const mockGetLocalStorageItem = vi.fn(() => null);
 const mockSetLocalStorageItem = vi.fn();
 
-vi.mock('../utils/localStorage', () => ({
-    LOCAL_STORAGE_KEYS: {
-        MONSTER_FILTER: 'monsterFilter',
-    },
-    getVersionedStorageKey: (baseKey, ruleVersion) => {
-        if (ruleVersion === '2024') {
-            return `${baseKey}2024`;
-        }
-        return baseKey;
-    },
-    getLocalStorageItem: (key) => mockGetLocalStorageItem(key),
-    setLocalStorageItem: () => mockSetLocalStorageItem(),
-    sanitizeFilter: vi.fn((defaultFilter, savedFilter) => ({ ...defaultFilter, ...savedFilter })),
-}));
+vi.mock('../utils/localStorage', async (importOriginal) => {
+    // importOriginal + selective overrides: the REAL sanitizeFilter (and key
+    // strings) flow through so hand-mirrored copies can't go stale; only the
+    // storage functions are replaced, delegating to the module-scope vi.fn
+    // instances the tests drive.
+    const actual = await importOriginal();
+    return {
+        ...actual,
+        getLocalStorageItem: (key) => mockGetLocalStorageItem(key),
+        setLocalStorageItem: () => mockSetLocalStorageItem(),
+    };
+});
 
 import { useMonsterFilter } from './useMonsterFilter';
 
