@@ -4,7 +4,7 @@ import { useEquipment, useWeaponProperties } from '../../data/dataService';
 import { scrollIntoView } from '../../data/utils';
 import { useRuleVersion } from '../../context/RuleVersionContext';
 import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
-import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
+import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter, savedFilterNeedsRewrite } from '../../utils/localStorage';
 import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
@@ -125,11 +125,12 @@ function EquipmentItems() {
                 }
             } else {
                 const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER);
-                // Persist the filter on mount when nothing is stored, or when
-                // load-time normalization changed the saved value (legacy
-                // bookmarked 'Bookmarked' -> 'true'), so storage and the
-                // <select> agree after the next reload.
-                if (!savedFilter || savedFilter.bookmarked !== filter.bookmarked) {
+                // Persist when nothing is stored, or when the saved value
+                // differs from the cleaned in-memory filter (sanitizeFilter
+                // repairs, bookmarked normalization, dropped stale keys), so
+                // storage converges with the UI on mount like the
+                // effect-persist lanes. Compare-before-write: idempotent.
+                if (savedFilterNeedsRewrite(savedFilter, filter)) {
                     setLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER, filter);
                 }
             }

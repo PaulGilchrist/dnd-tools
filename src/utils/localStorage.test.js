@@ -4,6 +4,7 @@ import {
    getLocalStorageItem,
    getLocalStorageList,
    sanitizeFilter,
+   savedFilterNeedsRewrite,
    setLocalStorageItem,
    removeLocalStorageItem,
    setLocalStorageString,
@@ -195,6 +196,52 @@ describe('localStorage utilities', () => {
          console.warn.mockClear();
          sanitizeFilter(DEFAULTS, { ...DEFAULTS, name: 'fire' });
          expect(console.warn).not.toHaveBeenCalled();
+      });
+   });
+
+   // Regression (2026-12-10): bug-corrupt-filter-no-mount-rewrite-write-through-lanes —
+   // the write-through lanes (equipment, 2024 feats) repair corrupt saved filters
+   // in memory but never rewrote them back to localStorage on mount, so the corrupt
+   // value persisted across reloads. savedFilterNeedsRewrite is the comparison the
+   // mount-time write gates on: it must flag every load-time normalization
+   // (sanitizeFilter repair, null-fill, missing/stale keys) and stay false for an
+   // already-clean value (compare-before-write keeps the rewrite idempotent).
+   describe('savedFilterNeedsRewrite', () => {
+      const DEFAULTS = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All' };
+
+      it('returns true when nothing is saved yet', () => {
+         expect(savedFilterNeedsRewrite(null, DEFAULTS)).toBe(true);
+         expect(savedFilterNeedsRewrite(undefined, DEFAULTS)).toBe(true);
+      });
+
+      it('returns true for a wrong-typed saved value (the sanitizeFilter repair case)', () => {
+         const saved = { castingTime: 'All', class: 'All', levelMin: 'abc', levelMax: {}, name: 123, status: 'All' };
+         expect(savedFilterNeedsRewrite(saved, sanitizeFilter(DEFAULTS, saved))).toBe(true);
+      });
+
+      it('returns true for null-filled or missing saved fields', () => {
+         expect(savedFilterNeedsRewrite({ ...DEFAULTS, class: null }, DEFAULTS)).toBe(true);
+         const { levelMax: _levelMax, ...withoutLevelMax } = DEFAULTS;
+         expect(savedFilterNeedsRewrite(withoutLevelMax, DEFAULTS)).toBe(true);
+      });
+
+      it('returns true when the saved value carries stale keys sanitizeFilter dropped', () => {
+         expect(savedFilterNeedsRewrite({ ...DEFAULTS, environment: 'Underground' }, DEFAULTS)).toBe(true);
+      });
+
+      it('returns true for non-object saved values (hand-edited JSON)', () => {
+         expect(savedFilterNeedsRewrite(5, DEFAULTS)).toBe(true);
+         expect(savedFilterNeedsRewrite('abc', DEFAULTS)).toBe(true);
+         expect(savedFilterNeedsRewrite([], DEFAULTS)).toBe(true);
+      });
+
+      it('returns false for an already-clean saved value — the rewrite stays idempotent', () => {
+         expect(savedFilterNeedsRewrite({ ...DEFAULTS }, DEFAULTS)).toBe(false);
+         // Key order must not matter (JSON.parse preserves insertion order)
+         const reordered = { status: 'All', name: '', levelMax: 9, levelMin: 0, class: 'All', castingTime: 'All' };
+         expect(savedFilterNeedsRewrite(reordered, DEFAULTS)).toBe(false);
+         // A legitimate non-default filter is converged, not "repaired"
+         expect(savedFilterNeedsRewrite({ ...DEFAULTS, name: 'fire' }, { ...DEFAULTS, name: 'fire' })).toBe(false);
       });
    });
 

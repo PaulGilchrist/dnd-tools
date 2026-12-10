@@ -10,8 +10,9 @@ import { RuleVersionProvider } from '../../context/RuleVersionContext';
 // explicit write-through persistence) and Feats.test.jsx (useVersionedData /
 // dataServiceCore / card mocks). The in-memory store routes through the mocked
 // storage functions, so the Reset button's write-through is asserted against
-// the PERSISTED value — setFilter alone would NOT suffice here (the mount-time
-// seed effect only writes when nothing is saved yet).
+// the PERSISTED value — the write-through handler is this lane's persistence
+// path (the mount-time effect is a convergence safety net, not the reset
+// path).
 const useVersionedDataState = { data: [], loading: false };
 
 // importOriginal + spread: useVersionGatedDeepLinkTarget also imports
@@ -140,9 +141,8 @@ describe('Feats — genuine-zero-match empty state (2024)', () => {
         expect(screen.getByTestId('feat2024-Alert')).toBeInTheDocument();
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
         // This lane persists through the filter form's write-through handler
-        // (the mount-time seed effect only writes when nothing is saved) —
-        // the reset must land in the store, or a reload resurrects the
-        // zero-match filter. A setFilter-only reset fails HERE.
+        // — the reset must land in the store, or a reload resurrects the
+        // zero-match filter.
         expect(localStorageModule.__getMockStore().featFilter2024).toEqual(DEFAULT_FEAT_FILTER);
     });
 

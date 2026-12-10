@@ -4,7 +4,7 @@ import { useVersionedData } from '../../hooks/useVersionedData';
 import { useVersionGatedDeepLinkTarget } from '../../hooks/useVersionGatedDeepLinkTarget';
 import { useRuleVersion } from '../../context/RuleVersionContext';
 import { scrollIntoView } from '../../data/utils';
-import { LOCAL_STORAGE_KEYS, getVersionedStorageKey, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
+import { LOCAL_STORAGE_KEYS, getVersionedStorageKey, getLocalStorageItem, setLocalStorageItem, sanitizeFilter, savedFilterNeedsRewrite } from '../../utils/localStorage';
 import { slugify, normaliseIndexParam } from '../../utils/slug';
 import Feat from './Feat';
 import Feat2024 from '../2024/feats/Feat2024';
@@ -45,11 +45,16 @@ function Feats() {
         }
     }, [shownCard]);
 
-    // Seed localStorage filter for 2024 (guarded: only writes when nothing is saved yet)
+    // Seed/repair the 2024 filter: write when nothing is saved yet, or when
+    // the saved value differs from the cleaned in-memory filter (sanitizeFilter
+    // type repairs — the same mount-convergence contract EquipmentItems.jsx
+    // applies; the effect-persist lanes get it from their unconditional write).
+    // Compare-before-write keeps it idempotent. 2024-only by design — leave
+    // that scoping alone.
     useEffect(() => {
         if (ruleVersion === '2024') {
             const savedFilter = getLocalStorageItem(filterKey);
-            if (!savedFilter) {
+            if (savedFilterNeedsRewrite(savedFilter, filter)) {
                 setLocalStorageItem(filterKey, filter);
             }
         }
@@ -79,9 +84,10 @@ function Feats() {
     };
 
     // Shared filter write-through: this lane persists via the filter form's
-    // handler (the mount-time effect only seeds when nothing is saved), so
-    // every mutation — including the empty-state Reset — must write through
-    // explicitly, mirroring EquipmentItems.resetFilters.
+    // handler (the mount-time effect only rewrites when the saved value
+    // differs from the cleaned filter), so every mutation — including the
+    // empty-state Reset — must write through explicitly, mirroring
+    // EquipmentItems.resetFilters.
     const filterChanged = (newFilter) => {
         setFilter(newFilter);
         setLocalStorageItem(filterKey, newFilter);

@@ -113,6 +113,31 @@ export function sanitizeFilter(defaults, saved) {
   return result;
 }
 
+/**
+ * True when a saved filter value must be rewritten from the cleaned in-memory
+ * filter: nothing saved yet, or the saved object differs from it — wrong-typed
+ * values repaired by sanitizeFilter, null-filled fields, the legacy bookmarked
+ * normalization, missing keys, or stale keys sanitizeFilter dropped. Filter
+ * values are flat primitives, so a shallow scan is exact; the key-count check
+ * catches extra stale keys the value scan cannot see. Non-object saved values
+ * (hand-edited JSON like `5` or `"abc"`) yield mismatched keys -> true.
+ *
+ * The write-through lanes (equipment, 2024 feats) use this to converge storage
+ * with the UI on mount — the same convergence the effect-persist lanes
+ * (spells/monsters/magic-items) get from their unconditional mount write.
+ * Compare-before-write keeps the rewrite idempotent (no write loops).
+ *
+ * @param {Object|null} savedFilter - The filter object loaded from localStorage
+ * @param {Object} filter - The cleaned in-memory filter (sanitizeFilter output)
+ * @returns {boolean} true when the saved value should be rewritten
+ */
+export function savedFilterNeedsRewrite(savedFilter, filter) {
+  if (!savedFilter) return true;
+  const filterKeys = Object.keys(filter);
+  if (Object.keys(savedFilter).length !== filterKeys.length) return true;
+  return filterKeys.some((key) => filter[key] !== savedFilter[key]);
+}
+
 // Helper functions for localStorage operations
 export const getLocalStorageItem = (key) => {
   try {
