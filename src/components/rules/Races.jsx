@@ -4,13 +4,19 @@ import { useVersionedData } from '../../hooks/useVersionedData';
 import { useRuleVersion } from '../../context/RuleVersionContext';
 import { scrollIntoView } from '../../data/utils';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, getVersionedStorageKey } from '../../utils/localStorage';
+import { slugify, normaliseIndexParam } from '../../utils/slug';
+import { slugifyRaceName } from '../../utils/raceUtils';
 import RaceItem from './RaceItem';
 import RaceItem2024 from '../2024/rules/races/RaceItem2024';
 
 function Races() {
-    // Derive shownCard from URL params to avoid setState-in-effect (normalize spaces to hyphens)
+    // Derive shownCard from URL params to avoid setState-in-effect. Both sides go through the
+    // same slugify (mirrors Feats.jsx): 2024 races have no `index` field and key on the
+    // slugified name, 5e races on their (already-lowercase) index — so raw string equality
+    // made deep links case-sensitive and app-generated URLs fail to round-trip across a
+    // rule-version toggle.
     const [searchParams, setSearchParams] = useSearchParams();
-    const shownCard = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
+    const shownCard = normaliseIndexParam(searchParams.get('index') || '');
     const { ruleVersion } = useRuleVersion();
 
     // Fetch versioned data
@@ -19,9 +25,9 @@ function Races() {
     // Scroll to card when URL index param is present and data is loaded
     useEffect(() => {
         if (racesData && racesData.length > 0 && shownCard) {
-            // 2024 uses name as identifier, 5e uses index
+            // Compare slugs: the 2024 card id is slugifyRaceName(name), the 5e card id the index
             const race = racesData.find(r =>
-                ruleVersion === '2024' ? r.name === shownCard : r.index === shownCard
+                ruleVersion === '2024' ? slugifyRaceName(r.name) === shownCard : slugify(r.index) === shownCard
             );
             if (race) {
                 scrollIntoView(shownCard);
@@ -65,19 +71,23 @@ function Races() {
             </div>
             {racesData?.map((race) => {
                 const key = getRaceKey(race);
+                // The slug carried by the DOM card id and written to ?index= on expand — the same
+                // value shownCard normalises to, so the URL round-trips across reloads and
+                // version toggles (Feats.jsx pattern).
+                const raceId = ruleVersion === '2024' ? slugifyRaceName(race.name) : slugify(race.index);
                 return (
                     <div key={key} id={key}>
                         {ruleVersion === '2024' ? (
                             <RaceItem2024
                                 race={race}
-                                expand={shownCard === key}
-                                onExpand={(expanded) => expandCard(key, expanded)}
+                                expand={shownCard === raceId}
+                                onExpand={(expanded) => expandCard(raceId, expanded)}
                             />
                         ) : (
                             <RaceItem
                                 race={race}
-                                expand={shownCard === key}
-                                onExpand={(expanded) => expandCard(key, expanded)}
+                                expand={shownCard === raceId}
+                                onExpand={(expanded) => expandCard(raceId, expanded)}
                             />
                         )}
                     </div>
