@@ -1,5 +1,5 @@
 import React, { Suspense, useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
 
 import { RuleVersionProvider } from './context/RuleVersionContext'
 import { getBaseUrl } from './data/dataService.js'
@@ -8,6 +8,7 @@ import ErrorBoundary from './components/common/ErrorBoundary'
 import BackToTop from './components/common/BackToTop'
 import CommandPalette from './components/common/CommandPalette'
 import NotFound from './components/common/NotFound'
+import LegacyRedirect from './components/common/LegacyRedirect'
 import './App.css'
 
 // Lazy-loaded route components
@@ -57,7 +58,7 @@ function App() {
                     <ErrorBoundary>
                     <Suspense fallback={<div className="text-center p-4">Loading...</div>}>
                         <Routes>
-                        <Route path="/" element={<Navigate to="/spells" replace />} />
+                        <Route path="/" element={<LegacyRedirect to="/spells" />} />
                         <Route path="/equipment-items" element={<EquipmentItems />} />
                         <Route path="/locations" element={<Locations />} />
                         <Route path="/magic-items" element={<MagicItems />} />
@@ -74,23 +75,23 @@ function App() {
                         <Route path="/spells" element={<Spells />} />
                         {/* 2024-only features (no 5e equivalent) */}
                         <Route path="/2024/rules/backgrounds" element={<Backgrounds2024 />} />
-                        <Route path="/2024/backgrounds" element={<Navigate to="/2024/rules/backgrounds" replace />} />
+                        <Route path="/2024/backgrounds" element={<LegacyRedirect to="/2024/rules/backgrounds" />} />
                         <Route path="/2024/rules/weapon-mastery" element={<WeaponMastery2024 />} />
-                        <Route path="/2024/weapon-mastery" element={<Navigate to="/2024/rules/weapon-mastery" replace />} />
+                        <Route path="/2024/weapon-mastery" element={<LegacyRedirect to="/2024/rules/weapon-mastery" />} />
                         <Route path="/2024/rules/maneuvers" element={<Maneuvers2024 />} />
-                        <Route path="/2024/maneuvers" element={<Navigate to="/2024/rules/maneuvers" replace />} />
+                        <Route path="/2024/maneuvers" element={<LegacyRedirect to="/2024/rules/maneuvers" />} />
 
                         {/* Redirects from old /2024/ paths to unified routes */}
-                        <Route path="/2024/spells" element={<Navigate to="/spells" replace />} />
-                        <Route path="/2024/monsters/search" element={<Navigate to="/monsters/search" replace />} />
-                        <Route path="/2024/monsters/lore" element={<Navigate to="/monsters/lore" replace />} />
-                        <Route path="/2024/magic-items" element={<Navigate to="/magic-items" replace />} />
-                        <Route path="/2024/rules/classes" element={<Navigate to="/rules/classes" replace />} />
-                        <Route path="/2024/classes" element={<Navigate to="/rules/classes" replace />} />
-                        <Route path="/2024/rules/races" element={<Navigate to="/rules/races" replace />} />
-                        <Route path="/2024/races" element={<Navigate to="/rules/races" replace />} />
-                        <Route path="/2024/rules/feats" element={<Navigate to="/rules/feats" replace />} />
-                        <Route path="/2024/feats" element={<Navigate to="/rules/feats" replace />} />
+                        <Route path="/2024/spells" element={<LegacyRedirect to="/spells" />} />
+                        <Route path="/2024/monsters/search" element={<LegacyRedirect to="/monsters/search" />} />
+                        <Route path="/2024/monsters/lore" element={<LegacyRedirect to="/monsters/lore" />} />
+                        <Route path="/2024/magic-items" element={<LegacyRedirect to="/magic-items" />} />
+                        <Route path="/2024/rules/classes" element={<LegacyRedirect to="/rules/classes" />} />
+                        <Route path="/2024/classes" element={<LegacyRedirect to="/rules/classes" />} />
+                        <Route path="/2024/rules/races" element={<LegacyRedirect to="/rules/races" />} />
+                        <Route path="/2024/races" element={<LegacyRedirect to="/rules/races" />} />
+                        <Route path="/2024/rules/feats" element={<LegacyRedirect to="/rules/feats" />} />
+                        <Route path="/2024/feats" element={<LegacyRedirect to="/rules/feats" />} />
 
                         {/* Catch-all: unknown routes get a "Page not found" state */}
                         <Route path="*" element={<NotFound />} />
