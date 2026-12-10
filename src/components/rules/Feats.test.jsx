@@ -63,7 +63,11 @@ vi.mock('../2024/feats/Feat2024Filter', () => ({
 
 vi.mock('./Feat', () => ({
   default: vi.fn(({ feat, expand, onExpand }) => (
-    <div data-testid={`feat-${feat?.index}`}>
+    // id + active class mirror the real Feat card contract: the card element
+    // carries id={feat.index} and toggles .active with expand — the list
+    // wrapper must not duplicate the id (id-uniqueness regression lock,
+    // docs/test-setup-playbook.md).
+    <div id={feat?.index} className={expand ? 'card active' : 'card'} data-testid={`feat-${feat?.index}`}>
       <span>{feat?.name}</span>
       <button onClick={() => onExpand(!expand)}>Toggle</button>
     </div>
@@ -114,10 +118,16 @@ describe('Feats', () => {
     expect(screen.getByText('Great Weapon Master')).toBeInTheDocument();
   });
 
-  it('uses feat index as id in 5e mode', () => {
-    useVersionedDataState.data = [{ index: 'alert', name: 'Alert' }];
+  it('renders each feat index exactly once as a DOM id (card carries it; wrapper must not duplicate)', () => {
+    useVersionedDataState.data = mockFeats5e;
     renderWithRouter(<Feats />);
-    expect(document.getElementById('alert')).toBeInTheDocument();
+    // Regression lock: the 5e list wrapper and the inner card used to share
+    // id=<index> (duplicate nested DOM ids — invalid HTML; the same class
+    // d83b305 cleaned in spells/monsters/equipment). Only the card carries
+    // the id now, so each index must appear exactly once — re-adding a wrapper
+    // id flips the count to 2 and fails.
+    expect(document.querySelectorAll('#alert')).toHaveLength(1);
+    expect(document.querySelectorAll('#great-weapon-master')).toHaveLength(1);
   });
 
   it('passes correct props to 5e Feat component', () => {
@@ -132,7 +142,12 @@ describe('Feats', () => {
     renderWithRouter(<Feats />);
     const toggleButtons = screen.getAllByText('Toggle');
     fireEvent.click(toggleButtons[0]);
-    expect(screen.getByTestId('feat-alert')).toBeInTheDocument();
+    // Cross-lane-safe expansion read (docs/test-setup-playbook.md): find the
+    // expanded card via .card.active and read the id OFF it — never
+    // getElementById(index) + classList, which the wrapper id used to shadow.
+    const activeCard = document.querySelector('.card.active');
+    expect(activeCard).not.toBeNull();
+    expect(activeCard.id).toBe('alert');
   });
 
   it('renders 2024 feats when ruleVersion is 2024', () => {

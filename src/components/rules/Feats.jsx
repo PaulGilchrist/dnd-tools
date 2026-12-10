@@ -160,7 +160,10 @@ function Feats() {
                 })
             ) : (
                 filteredFeats.map((feat) => (
-                    <div key={feat.index} id={feat.index}>
+                    // No id on the wrapper: Feat already puts id={feat.index} on the card, and
+                    // two identical ids in one document is invalid HTML — mirrors the 2024
+                    // branch above and the d83b305 cleanup in spells/monsters/equipment.
+                    <div key={feat.index}>
                         <Feat
                             feat={feat}
                             expand={shownCard === feat.index}

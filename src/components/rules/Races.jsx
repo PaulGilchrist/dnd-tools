@@ -76,7 +76,12 @@ function Races() {
                 // version toggles (Feats.jsx pattern).
                 const raceId = ruleVersion === '2024' ? slugifyRaceName(race.name) : slugify(race.index);
                 return (
-                    <div key={key} id={key}>
+                    // Wrapper id: dropped under 5e — it was identical to RaceItem's card id
+                    // (race.index), and two identical ids in one document is invalid HTML
+                    // (d83b305 pattern; the card keeps the unique id). Kept under 2024, where
+                    // the wrapper carries the RAW display name while the card carries the
+                    // slugified name — different ids, no duplication, branch left untouched.
+                    <div key={key} id={ruleVersion === '2024' ? key : undefined}>
                         {ruleVersion === '2024' ? (
                             <RaceItem2024
                                 race={race}
