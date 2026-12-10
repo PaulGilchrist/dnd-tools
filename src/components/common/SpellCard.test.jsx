@@ -69,6 +69,19 @@ describe('SpellCard', () => {
         expect(screen.getByText(/evocation/)).toBeInTheDocument();
     });
 
+    it('carries the spell index as its DOM id — exactly once (the list wrapper must not duplicate it)', () => {
+        const { container } = render(
+            <SpellCard
+                spell={createSpell()}
+                expand={false}
+                onExpand={mockOnExpand}
+                onKnownChange={mockOnKnownChange}
+                onPreparedChange={mockOnPreparedChange}
+            />
+        );
+        expect(container.querySelectorAll('#fireball')).toHaveLength(1);
+    });
+
     it('displays ritual indicator when spell is ritual', () => {
         const spell = createSpell({ ritual: true });
         render(

@@ -20,7 +20,9 @@ vi.mock('../../data/utils', () => ({
 
 vi.mock('./Spell', () => ({
   default: vi.fn(({ spell }) => (
-    <div data-testid={`spell-${spell?.index}`}>
+    // id mirrors the real SpellCard card contract: the card element carries
+    // id={index} (the list wrapper must not duplicate it)
+    <div id={spell?.index} data-testid={`spell-${spell?.index}`}>
       <span>{spell?.name}</span>
       <span>Known: {String(spell?.known)}</span>
       <span>Prepared: {String(spell?.prepared)}</span>
@@ -273,5 +275,24 @@ describe('Spells — deep-link hidden by filters notice', () => {
     // The user-initiated reset is what gets persisted — filters were NOT
     // silently rewritten on load
     expect(setLocalStorageItem).toHaveBeenCalledWith('spellFilter', expect.objectContaining({ name: '' }));
+  });
+});
+
+// Regression: the list wrapper and the inner card used to share id=<index>
+// (duplicate nested DOM ids — invalid HTML). Only the card carries the id
+// now, so each rendered index must appear exactly once in the DOM.
+describe('Spells — DOM id uniqueness', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getLocalStorageItem.mockImplementation(() => null);
+    useVersionedDataState.data = mockSpells;
+    useVersionedDataState.loading = false;
+    mockRuleVersionState.ruleVersion = '5e';
+  });
+
+  it('renders each spell index exactly once as a DOM id (card carries it; wrapper must not duplicate)', () => {
+    const { container } = render(spellsElement());
+    expect(container.querySelectorAll('#fire-bolt')).toHaveLength(1);
+    expect(container.querySelectorAll('#acid-splash')).toHaveLength(1);
   });
 });

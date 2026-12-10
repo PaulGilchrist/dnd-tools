@@ -8,7 +8,9 @@ vi.mock('../../utils/htmlUtils', () => ({
 
 vi.mock('./EquipmentItem', () => ({
     default: vi.fn(({ equipmentItem, expand, onExpand, onBookmarkChange }) => (
-          <div data-testid={`equipment-item-${equipmentItem?.index}`}>
+          // id mirrors the real EquipmentItem card contract: the card element
+          // carries id={index} (the list wrapper must not duplicate it)
+          <div id={equipmentItem?.index} data-testid={`equipment-item-${equipmentItem?.index}`}>
               {equipmentItem?.name}
               {expand ? <span data-testid="expanded">expanded</span> : null}
               <button data-testid={`expand-btn-${equipmentItem?.index}`} onClick={() => onExpand(true)}>expand</button>
@@ -67,7 +69,7 @@ describe('EquipmentItemList', () => {
             expect(screen.getByTestId('equipment-item-chain-mail')).toBeInTheDocument();
           });
 
-        it('wraps each item in a div with id matching the item index', () => {
+        it('renders each item index exactly once as a DOM id (card carries it; wrapper must not duplicate)', () => {
             render(
                   <EquipmentItemList
                      filteredItems={mockItems}
@@ -78,9 +80,12 @@ describe('EquipmentItemList', () => {
                      ruleVersion="5e"
                   />,
               );
-            expect(document.getElementById('backpack')).toBeInTheDocument();
-            expect(document.getElementById('longsword')).toBeInTheDocument();
-            expect(document.getElementById('chain-mail')).toBeInTheDocument();
+            // Regression lock: the wrapper and the inner card used to share
+            // id=<index> (duplicate nested DOM ids — invalid HTML). Only the
+            // card carries the id now, so each index must appear exactly once.
+            expect(document.querySelectorAll('#backpack')).toHaveLength(1);
+            expect(document.querySelectorAll('#longsword')).toHaveLength(1);
+            expect(document.querySelectorAll('#chain-mail')).toHaveLength(1);
           });
       });
 

@@ -179,7 +179,9 @@ function Spells() {
                     </StateMessage>
                 )}
                 {filteredSpells.map((spell) => (
-                    <div key={spell.index} id={spell.index}>
+                    /* No id here: the inner SpellCard carries id={spell.index};
+                       duplicating it on the wrapper is invalid HTML. */
+                    <div key={spell.index}>
                         <Spell
                             spell={spell}
                             expand={shownCard === spell.index}

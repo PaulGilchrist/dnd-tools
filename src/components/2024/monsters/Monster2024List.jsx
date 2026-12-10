@@ -14,7 +14,9 @@ function Monster2024List({ monsters, shownCard, expandCard, handleBookmarkChange
                   {monsters.map((monster) => {
                     const normalizedMonster = normalizeMonster2024(monster);
                     return (
-                          <div key={monster.index} id={monster.index}>
+                          /* No id here: the inner MonsterCard carries id={monster.index};
+                             duplicating it on the wrapper is invalid HTML. */
+                          <div key={monster.index}>
                               <MonsterCard
                                 monster={normalizedMonster}
                                 expand={shownCard === monster.index}

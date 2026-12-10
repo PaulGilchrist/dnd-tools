@@ -83,7 +83,6 @@ Depth legend: **deep** = happy path + edge/hostile probes with element-level ver
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **(2026-12-09) Duplicate nested DOM ids** — list wrappers and inner cards share `id=<index>` (spells, monsters, equipment; verified count=2 for `fire-bolt`/`adult-black-dragon`). Invalid HTML; breaks any future `querySelectorAll('#id')`-based tooling. Drop the id from one level.
 - **(2026-12-09) Version toggle lacks ARIA state** — active version is class-only (`.navTop-version-btn.active`); no `aria-pressed`/`role`. Add `aria-pressed` or a radiogroup. `src/components/NavTop.jsx`.
 - **(2026-12-09) WeaponMastery2024 has no page heading** — Backgrounds/Maneuvers render titles; Weapon Mastery starts straight at "Cleave". Add an `<h1/h2>`. `src/components/2024/WeaponMastery2024.jsx`.
 - **(2026-12-09) Name-filter `pattern="[A-Za-z ]+"` contradicts actual matching** — filtering happily matches apostrophes ("Bigby's" → 1 card) but the input goes `validity.valid=false`; Enter triggers a blocked implicit submission (bubble unverified). Present in SpellFilter/NameInput/EquipmentFilterForm. Either widen the pattern or add `onSubmit={e => e.preventDefault()}` + `noValidate`.
