@@ -10,7 +10,11 @@ import Feat from './Feat';
 import Feat2024 from '../2024/feats/Feat2024';
 import Feat2024Filter from '../2024/feats/Feat2024Filter';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
+import EmptyFilterState from '../common/EmptyFilterState';
 
+// Canonical 2024 filter defaults — mirrors EquipmentItems.jsx's
+// DEFAULT_EQUIPMENT_FILTER; the empty-state Reset restores exactly these.
+const DEFAULT_FEAT_FILTER = { name: '', type: 'All', repeatable: 'All', minLevel: 0, abilityScore: 'All' };
 
 function Feats() {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -29,10 +33,9 @@ function Feats() {
         if (ruleVersion !== '2024') return { name: '' };
         const savedFilter = getLocalStorageItem(filterKey);
         if (savedFilter) {
-            const defaultFilter = { name: '', type: 'All', repeatable: 'All', minLevel: 0, abilityScore: 'All' };
-            return sanitizeFilter(defaultFilter, savedFilter);
+            return sanitizeFilter(DEFAULT_FEAT_FILTER, savedFilter);
         }
-        return { name: '', type: 'All', repeatable: 'All', minLevel: 0, abilityScore: 'All' };
+        return { ...DEFAULT_FEAT_FILTER };
     });
 
     // Scroll to shown card when it changes
@@ -73,6 +76,19 @@ function Feats() {
         } else {
             setSearchParams({});
         }
+    };
+
+    // Shared filter write-through: this lane persists via the filter form's
+    // handler (the mount-time effect only seeds when nothing is saved), so
+    // every mutation — including the empty-state Reset — must write through
+    // explicitly, mirroring EquipmentItems.resetFilters.
+    const filterChanged = (newFilter) => {
+        setFilter(newFilter);
+        setLocalStorageItem(filterKey, newFilter);
+    };
+
+    const resetFilters = () => {
+        filterChanged({ ...DEFAULT_FEAT_FILTER });
     };
 
     const filterFeats = (feat) => {
@@ -126,10 +142,7 @@ function Feats() {
             {is2024 && (
                 <Feat2024Filter
                     filter={filter}
-                    onFilterChange={(newFilter) => {
-                        setFilter(newFilter);
-                        setLocalStorageItem(filterKey, newFilter);
-                    }}
+                    onFilterChange={filterChanged}
                 />
             )}
             {/* Cross-version deep-link target: notice above the list, mirroring
@@ -142,6 +155,16 @@ function Feats() {
                     currentVersion={ruleVersion}
                     onSwitchVersion={switchToContentVersion}
                 />
+            )}
+            {/* Genuine zero-match under 2024: the feats lane rendered a SILENT
+                empty list here (bug-feats-lane-silent-empty-state) — the same
+                UX as spells/monsters/magic-items/equipment since the
+                empty-state-parity work. Gated on featsData being loaded so a
+                failed fetch (data null) keeps this lane's pre-existing silent
+                UI instead of blaming the filters; 5e has no filter UI, so the
+                empty state is 2024-only. */}
+            {is2024 && featsData && filteredFeats.length === 0 && (
+                <EmptyFilterState subject="feats" onReset={resetFilters} />
             )}
             {is2024 ? (
                 filteredFeats.map((feat) => {
