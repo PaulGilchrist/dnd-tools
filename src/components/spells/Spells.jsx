@@ -153,7 +153,7 @@ function Spells() {
         return (
             <div className="list">
                 <StateMessage type="error" title="Could not load spells" message="Check your connection and try again.">
-                    <button type="button" className="btn btn-sm btn-outline-primary" onClick={retrySpellsData}>
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retrySpellsData}>
                         Try again
                     </button>
                 </StateMessage>

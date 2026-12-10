@@ -52,4 +52,22 @@ describe('VersionGatedContentNotice', () => {
         fireEvent.click(screen.getByTestId('version-gated-switch'));
         expect(onSwitchVersion).toHaveBeenCalledTimes(1);
     });
+
+    // Regression: bug-print-state-notice-buttons-leak — the button renders
+    // inside the .alert notice OUTSIDE any .card, so print.css's .card-
+    // scoped hide rules never reached it and the interactive button printed.
+    // The no-print utility class (print.css: body .no-print { display: none })
+    // is the lock; the notice text still prints (informational).
+    it('marks the switch button no-print so it stays out of print output', () => {
+        render(
+            <VersionGatedContentNotice
+                targetName="Arcane Vigor"
+                contentVersion="2024"
+                currentVersion="5e"
+                onSwitchVersion={vi.fn()}
+            />
+        );
+
+        expect(screen.getByTestId('version-gated-switch')).toHaveClass('no-print');
+    });
 });

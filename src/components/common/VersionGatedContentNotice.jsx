@@ -25,7 +25,7 @@ function VersionGatedContentNotice({ targetName, contentVersion, currentVersion,
             </span>
             <button
                 type="button"
-                className="btn btn-sm btn-outline-primary version-gated-switch-button"
+                className="btn btn-sm btn-outline-primary version-gated-switch-button no-print"
                 onClick={onSwitchVersion}
                 data-testid="version-gated-switch"
             >

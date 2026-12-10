@@ -18,7 +18,7 @@ function DeepLinkHiddenNotice({ targetName, onReveal }) {
             </span>
             <button
                 type="button"
-                className="btn btn-sm btn-outline-primary deep-link-hidden-notice-button"
+                className="btn btn-sm btn-outline-primary deep-link-hidden-notice-button no-print"
                 onClick={onReveal}
                 data-testid="deep-link-reveal"
             >

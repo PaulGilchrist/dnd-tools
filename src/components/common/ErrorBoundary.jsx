@@ -61,7 +61,7 @@ class ErrorBoundaryCatcher extends Component {
             >
                 <button
                     type="button"
-                    className="btn btn-sm btn-outline-primary"
+                    className="btn btn-sm btn-outline-primary no-print"
                     onClick={() => this.handleRetry()}
                 >
                     Try again

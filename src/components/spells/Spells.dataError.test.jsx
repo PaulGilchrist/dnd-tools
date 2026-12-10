@@ -105,4 +105,17 @@ describe('Spells — data fetch failure', () => {
     fireEvent.click(screen.getByRole('button', { name: /try again/i }));
     expect(useVersionedDataState.retry).toHaveBeenCalledTimes(1);
   });
+
+  // Regression: bug-print-state-notice-buttons-leak — the error-state button
+  // renders inside .state-message OUTSIDE any .card, so print.css's
+  // .card-scoped hide rules never reached it and the interactive button
+  // printed. The no-print utility class (print.css: body .no-print
+  // { display: none }) is the lock; the message text still prints.
+  it('marks the "Try again" button no-print so it stays out of print output', () => {
+    useVersionedDataState.error = fetchFailure;
+
+    render(<MemoryRouter><Spells /></MemoryRouter>);
+
+    expect(screen.getByRole('button', { name: /try again/i })).toHaveClass('no-print');
+  });
 });

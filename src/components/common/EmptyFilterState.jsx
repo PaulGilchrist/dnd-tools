@@ -19,7 +19,7 @@ function EmptyFilterState({ subject, onReset }) {
             title={`No ${subject} match your filters`}
             message="Try broadening your search or resetting the filters."
         >
-            <button type="button" className="btn btn-sm btn-outline-primary" onClick={onReset}>
+            <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={onReset}>
                 <i className="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset filters
             </button>
         </StateMessage>

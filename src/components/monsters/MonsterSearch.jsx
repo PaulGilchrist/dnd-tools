@@ -83,7 +83,7 @@ function MonsterSearch() {
         return (
             <div className="list">
                 <StateMessage type="error" title="Could not load monsters" message="Check your connection and try again.">
-                    <button type="button" className="btn btn-sm btn-outline-primary" onClick={retryMonstersData}>
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retryMonstersData}>
                         Try again
                     </button>
                 </StateMessage>
