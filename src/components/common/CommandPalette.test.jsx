@@ -161,3 +161,25 @@ describe('CommandPalette existing behavior', () => {
         expect(mockNavigate).not.toHaveBeenCalled();
     });
 });
+
+describe('CommandPalette type badges', () => {
+    beforeEach(() => {
+        mockNavigate.mockClear();
+        mockIndexState.entries = [];
+    });
+
+    it('renders the entry type as a visible badge next to the name', () => {
+        // Rules-lane entries (e.g. a Background) must be distinguishable by
+        // their badge — the palette markup renders entry.type verbatim.
+        mockIndexState.entries = [
+            { type: 'Monster', name: 'Acolyte', path: '/monsters/search?index=acolyte' },
+            { type: 'Background', name: 'Acolyte', path: '/2024/rules/backgrounds?index=acolyte' },
+        ];
+        const { input } = renderPalette();
+
+        typeQuery(input, 'acolyte');
+
+        const badges = Array.from(document.querySelectorAll('.command-palette-type')).map((el) => el.textContent);
+        expect(badges).toEqual(['Monster', 'Background']);
+    });
+});

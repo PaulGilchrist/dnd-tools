@@ -1,6 +1,18 @@
 import { useMemo } from 'react';
 import { useVersionedData } from './useVersionedData';
-import { useMonsters, useMagicItems, useEquipment } from '../data/dataServiceHooks';
+import {
+    useMonsters,
+    useMagicItems,
+    useEquipment,
+    useConditions,
+    useFightingStyles,
+    use2024Backgrounds,
+    useWeaponMastery2024,
+    use2024Maneuvers,
+} from '../data/dataServiceHooks';
+import { useRuleVersion } from '../context/RuleVersionContext';
+import { slugify } from '../utils/slug';
+import { slugifyRaceName } from '../utils/raceUtils';
 
 export const MAX_RESULTS = 50;
 
@@ -47,8 +59,24 @@ export function rankMatches(entries, query) {
 /**
  * Flat, searchable index for the global command palette (Plan 03, item 3).
  * Built lazily — the palette component only mounts while open, so these data
- * hooks run on demand rather than at app start. Spells are version-aware;
- * monsters / magic items / equipment are shared across rule versions.
+ * hooks run on demand rather than at app start.
+ *
+ * Filter-lane datasets (spells/monsters/magic-items/equipment) keep their
+ * original data order. Rules-lane datasets are appended after them, so the
+ * within-tier tie-break order of the existing datasets is preserved.
+ *
+ * Version scoping mirrors the spell dataset: spells/feats/races/classes come
+ * from `useVersionedData` and contribute ONLY the ACTIVE rule version's
+ * entries. The 2024-only lanes (backgrounds/maneuvers/weapon mastery) have no
+ * sibling dataset — their routes render under either rule version (with the
+ * Only2024ContentNotice banner) — so they are indexed unconditionally.
+ * Conditions and fighting styles are shared and appear under both versions.
+ *
+ * Deep-link ids derive the same way the lanes derive them: the feats lane keys
+ * 2024 cards on slugify(name) and 5e cards on index (Feats.jsx), the races
+ * lane on slugifyRaceName(name) under 2024 / slugify(index) under 5e
+ * (Races.jsx), and the maneuvers lane on slugify(name) (Maneuvers2024.jsx).
+ *
  * Filters entries by `query` via `rankMatches` (case-insensitive substring of
  * the name, relevance-ranked: exact > prefix > substring, stable within tier)
  * and returns the display slice alongside the TRUE total match count, so
@@ -60,10 +88,19 @@ export function rankMatches(entries, query) {
  * @returns {{ results: Array<{type: string, name: string, path: string}>, totalMatches: number }}
  */
 export function useSearchIndex(query = '', maxResults = MAX_RESULTS) {
+    const { ruleVersion } = useRuleVersion();
     const { data: spells } = useVersionedData('spells');
+    const { data: feats } = useVersionedData('feats');
+    const { data: races } = useVersionedData('races');
+    const { data: classes } = useVersionedData('classes');
     const { data: monsters } = useMonsters();
     const { data: magicItems } = useMagicItems();
     const { data: equipment } = useEquipment();
+    const { data: backgrounds } = use2024Backgrounds();
+    const { data: weaponMasteries } = useWeaponMastery2024();
+    const { data: maneuvers } = use2024Maneuvers();
+    const { data: conditions } = useConditions();
+    const { data: fightingStyles } = useFightingStyles();
 
     const entries = useMemo(() => {
         const list = [];
@@ -79,8 +116,57 @@ export function useSearchIndex(query = '', maxResults = MAX_RESULTS) {
         (equipment || []).forEach((item) => {
             list.push({ type: 'Equipment', name: item.name, path: `/equipment-items?index=${item.index}` });
         });
+        // Version-scoped rules datasets — keys mirror the lanes' own derivation
+        // (Feats.jsx / Races.jsx): 2024 cards key on the slugified name, 5e on
+        // the index. The versioned hook feeds only the ACTIVE version's data.
+        (feats || []).forEach((feat) => {
+            const key = ruleVersion === '2024' ? slugify(feat.name) : slugify(feat.index);
+            list.push({ type: 'Feat', name: feat.name, path: `/rules/feats?index=${key}` });
+        });
+        (races || []).forEach((race) => {
+            const key = ruleVersion === '2024' ? slugifyRaceName(race.name) : slugify(race.index);
+            list.push({ type: 'Race', name: race.name, path: `/rules/races?index=${key}` });
+        });
+        (classes || []).forEach((playerClass) => {
+            list.push({ type: 'Class', name: playerClass.name, path: `/rules/classes?index=${playerClass.index}` });
+        });
+        // 2024-only lanes — indexed unconditionally (see the hook docblock).
+        (backgrounds || []).forEach((background) => {
+            list.push({ type: 'Background', name: background.name, path: `/2024/rules/backgrounds?index=${background.index}` });
+        });
+        (maneuvers || []).forEach((maneuver) => {
+            // No `index` field in the data — the lane keys cards on slugify(name).
+            list.push({ type: 'Maneuver', name: maneuver.name, path: `/2024/rules/maneuvers?index=${slugify(maneuver.name)}` });
+        });
+        (weaponMasteries || []).forEach((mastery) => {
+            // Flat list with no ?index= consumption — the param carries the
+            // lane's DOM id (the raw display name); selecting lands on the lane
+            // where the item is visible. No scroll behaviour is invented here.
+            list.push({ type: 'Weapon mastery', name: mastery.name, path: `/2024/rules/weapon-mastery?index=${mastery.name}` });
+        });
+        // Shared rules datasets. Conditions carries TWO entries sharing index
+        // "exhaustion" (5e/2024 variants) — dedupe by index so the palette
+        // shows one result; the lane resolves the ACTIVE version's entry for
+        // ?index=exhaustion. (Duplicate type+name+path would also collide as
+        // React keys in the palette list.)
+        const seenConditionIndexes = new Set();
+        (conditions || []).forEach((condition) => {
+            if (seenConditionIndexes.has(condition.index)) return;
+            seenConditionIndexes.add(condition.index);
+            list.push({ type: 'Condition', name: condition.name, path: `/rules/conditions?index=${condition.index}` });
+        });
+        (fightingStyles || []).forEach((style) => {
+            // Flat list, no ?index= consumption — same inert-param bar as
+            // weapon mastery: the param carries the lane's DOM id (display name).
+            list.push({ type: 'Fighting style', name: style.name, path: `/rules/fighting-styles?index=${style.name}` });
+        });
         return list;
-    }, [spells, monsters, magicItems, equipment]);
+    }, [
+        spells, monsters, magicItems, equipment,
+        feats, races, classes,
+        backgrounds, weaponMasteries, maneuvers,
+        conditions, fightingStyles, ruleVersion,
+    ]);
 
     return useMemo(() => {
         const ranked = rankMatches(entries, query);

@@ -3,28 +3,63 @@ import { renderHook } from '@testing-library/react';
 
 // Mutable state objects so tests can change hook return values
 const mockSpellsState = { data: [], loading: false };
+const mockFeatsState = { data: [], loading: false };
+const mockRacesState = { data: [], loading: false };
+const mockClassesState = { data: [], loading: false };
 const mockMonstersState = { data: [], loading: false };
 const mockMagicItemsState = { data: [], loading: false };
 const mockEquipmentState = { data: [], loading: false };
+const mockBackgroundsState = { data: [], loading: false };
+const mockWeaponMasteryState = { data: [], loading: false };
+const mockManeuversState = { data: [], loading: false };
+const mockConditionsState = { data: [], loading: false };
+const mockFightingStylesState = { data: [], loading: false };
+const mockRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
 
+// The hook asks useVersionedData for FOUR entities (spells/feats/races/classes)
+// — dispatch the fixture by entity so version-scoped datasets can be seeded
+// per entity (the ACTIVE version's roster under the mocked rule version).
 vi.mock('./useVersionedData', () => ({
-    useVersionedData: vi.fn(() => mockSpellsState),
+    useVersionedData: vi.fn((entity) => ({
+        spells: mockSpellsState,
+        feats: mockFeatsState,
+        races: mockRacesState,
+        classes: mockClassesState,
+    }[entity])),
 }));
 
 vi.mock('../data/dataServiceHooks', () => ({
     useMonsters: vi.fn(() => mockMonstersState),
     useMagicItems: vi.fn(() => mockMagicItemsState),
     useEquipment: vi.fn(() => mockEquipmentState),
+    useConditions: vi.fn(() => mockConditionsState),
+    useFightingStyles: vi.fn(() => mockFightingStylesState),
+    use2024Backgrounds: vi.fn(() => mockBackgroundsState),
+    useWeaponMastery2024: vi.fn(() => mockWeaponMasteryState),
+    use2024Maneuvers: vi.fn(() => mockManeuversState),
+}));
+
+vi.mock('../context/RuleVersionContext', () => ({
+    useRuleVersion: vi.fn(() => mockRuleVersionState),
 }));
 
 import { useSearchIndex, rankMatches } from './useSearchIndex';
 
 describe('useSearchIndex', () => {
     beforeEach(() => {
+        mockRuleVersionState.ruleVersion = '5e';
         mockSpellsState.data = [];
+        mockFeatsState.data = [];
+        mockRacesState.data = [];
+        mockClassesState.data = [];
         mockMonstersState.data = [];
         mockMagicItemsState.data = [];
         mockEquipmentState.data = [];
+        mockBackgroundsState.data = [];
+        mockWeaponMasteryState.data = [];
+        mockManeuversState.data = [];
+        mockConditionsState.data = [];
+        mockFightingStylesState.data = [];
     });
 
     describe('deep-link paths', () => {
@@ -81,22 +116,302 @@ describe('useSearchIndex', () => {
             mockMonstersState.data = [{ index: 'adult-black-dragon', name: 'Adult Black Dragon' }];
             mockMagicItemsState.data = [{ index: 'rope_of_climbing', name: 'Rope of Climbing' }];
             mockEquipmentState.data = [{ index: 'longsword', name: 'Longsword' }];
+            mockFeatsState.data = [{ index: 'actor', name: 'Actor' }];
+            mockRacesState.data = [{ index: 'dragonborn', name: 'Dragonborn' }];
+            mockClassesState.data = [{ index: 'cleric', name: 'Cleric' }];
+            mockBackgroundsState.data = [{ index: 'acolyte', name: 'Acolyte' }];
+            mockManeuversState.data = [{ name: 'Ambush' }];
+            mockWeaponMasteryState.data = [{ name: 'Cleave' }];
+            mockConditionsState.data = [{ index: 'blinded', name: 'Blinded' }];
+            mockFightingStylesState.data = [{ name: 'Archery' }];
 
             const { result } = renderHook(() => useSearchIndex());
 
-            expect(result.current.results).toHaveLength(4);
+            expect(result.current.results).toHaveLength(12);
             result.current.results.forEach((entry) => {
                 expect(entry.path).toMatch(/\?index=.+/);
             });
         });
     });
 
+    describe('rules-lane deep-link paths', () => {
+        it('indexes backgrounds with the 2024 lane path and index-based id', () => {
+            mockBackgroundsState.data = [{ index: 'acolyte', name: 'Acolyte' }];
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.results).toContainEqual({
+                type: 'Background',
+                name: 'Acolyte',
+                path: '/2024/rules/backgrounds?index=acolyte',
+            });
+        });
+
+        it('indexes 5e feats on the feat index under the 5e lane path', () => {
+            mockFeatsState.data = [{ index: 'actor', name: 'Actor' }];
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.results).toContainEqual({
+                type: 'Feat',
+                name: 'Actor',
+                path: '/rules/feats?index=actor',
+            });
+        });
+
+        it('indexes races on slugify(index) under 5e', () => {
+            mockRacesState.data = [{ index: 'half-elf', name: 'Half-Elf' }];
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.results).toContainEqual({
+                type: 'Race',
+                name: 'Half-Elf',
+                path: '/rules/races?index=half-elf',
+            });
+        });
+
+        it('indexes classes on the class index under the unified lane path', () => {
+            mockClassesState.data = [{ index: 'cleric', name: 'Cleric' }];
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.results).toContainEqual({
+                type: 'Class',
+                name: 'Cleric',
+                path: '/rules/classes?index=cleric',
+            });
+        });
+
+        it('indexes maneuvers on slugify(name) — the data carries no index field', () => {
+            mockManeuversState.data = [{ name: 'Disarming Attack' }];
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.results).toContainEqual({
+                type: 'Maneuver',
+                name: 'Disarming Attack',
+                path: '/2024/rules/maneuvers?index=disarming-attack',
+            });
+        });
+
+        it('indexes weapon masteries with the raw display name as the inert ?index= param', () => {
+            mockWeaponMasteryState.data = [{ name: 'Cleave' }];
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.results).toContainEqual({
+                type: 'Weapon mastery',
+                name: 'Cleave',
+                path: '/2024/rules/weapon-mastery?index=Cleave',
+            });
+        });
+
+        it('indexes conditions on the condition index under the rules lane path', () => {
+            mockConditionsState.data = [{ index: 'blinded', name: 'Blinded' }];
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.results).toContainEqual({
+                type: 'Condition',
+                name: 'Blinded',
+                path: '/rules/conditions?index=blinded',
+            });
+        });
+
+        it('indexes fighting styles with the raw display name as the inert ?index= param', () => {
+            mockFightingStylesState.data = [{ name: 'Blind Fighting' }];
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.results).toContainEqual({
+                type: 'Fighting style',
+                name: 'Blind Fighting',
+                path: '/rules/fighting-styles?index=Blind Fighting',
+            });
+        });
+    });
+
+    describe('slug-derived ids mirror the lane keying', () => {
+        it('keys 2024 races on slugifyRaceName(name) — the data carries no index field', () => {
+            mockRuleVersionState.ruleVersion = '2024';
+            mockRacesState.data = [{ name: 'Goliath' }, { name: 'Half Elf' }];
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.results).toContainEqual({
+                type: 'Race',
+                name: 'Goliath',
+                path: '/rules/races?index=goliath',
+            });
+            expect(result.current.results).toContainEqual({
+                type: 'Race',
+                name: 'Half Elf',
+                path: '/rules/races?index=half-elf',
+            });
+        });
+
+        it('keys 2024 feats on slugify(name) — the lane renders cards on the slug (Feat2024.jsx)', () => {
+            mockRuleVersionState.ruleVersion = '2024';
+            mockFeatsState.data = [{ name: 'Ability Score Improvement' }];
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.results).toContainEqual({
+                type: 'Feat',
+                name: 'Ability Score Improvement',
+                path: '/rules/feats?index=ability-score-improvement',
+            });
+        });
+
+        it('keys 5e races on slugify(index) even when the index is not slug-stable', () => {
+            mockRuleVersionState.ruleVersion = '5e';
+            mockRacesState.data = [{ index: 'half-orc', name: 'Half-Orc' }];
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.results).toContainEqual({
+                type: 'Race',
+                name: 'Half-Orc',
+                path: '/rules/races?index=half-orc',
+            });
+        });
+    });
+
+    describe('version scoping', () => {
+        it('indexes only the ACTIVE version dataset: a 2024-only race is unsearchable under 5e', () => {
+            // 5e roster (no Goliath — version-exclusive per the races data quirk)
+            mockRuleVersionState.ruleVersion = '5e';
+            mockRacesState.data = [
+                { index: 'dragonborn', name: 'Dragonborn' },
+                { index: 'half-elf', name: 'Half-Elf' },
+            ];
+
+            const { result } = renderHook(() => useSearchIndex('goliath'));
+
+            expect(result.current.results).toHaveLength(0);
+        });
+
+        it('indexes a 2024-only race under 2024 with the slugified-name id', () => {
+            mockRuleVersionState.ruleVersion = '2024';
+            mockRacesState.data = [
+                { name: 'Aasimar' },
+                { name: 'Goliath' },
+            ];
+
+            const { result } = renderHook(() => useSearchIndex('goliath'));
+
+            expect(result.current.results).toEqual([
+                { type: 'Race', name: 'Goliath', path: '/rules/races?index=goliath' },
+            ]);
+        });
+
+        it('a 2024-only feat is unsearchable under 5e and searchable under 2024', () => {
+            mockRuleVersionState.ruleVersion = '5e';
+            mockFeatsState.data = [{ index: 'actor', name: 'Actor' }];
+
+            const under5e = renderHook(() => useSearchIndex('boon of fate'));
+            expect(under5e.result.current.results).toHaveLength(0);
+
+            mockRuleVersionState.ruleVersion = '2024';
+            mockFeatsState.data = [{ index: 'boon-of-fate', name: 'Boon of Fate' }];
+
+            const under2024 = renderHook(() => useSearchIndex('boon of fate'));
+            expect(under2024.result.current.results).toContainEqual({
+                type: 'Feat',
+                name: 'Boon of Fate',
+                path: '/rules/feats?index=boon-of-fate',
+            });
+        });
+
+        it('switching the mocked rule version re-derives race/feat keys (live version swap)', () => {
+            // Same component instance, version flipped between renders: the
+            // 2024 roster's Goliath appears only under 2024.
+            mockRuleVersionState.ruleVersion = '2024';
+            mockRacesState.data = [{ name: 'Goliath' }];
+            const { result } = renderHook(() => useSearchIndex('goliath'));
+            expect(result.current.results).toHaveLength(1);
+
+            mockRuleVersionState.ruleVersion = '5e';
+            mockRacesState.data = [{ index: 'human', name: 'Human' }];
+
+            const { result: second } = renderHook(() => useSearchIndex('goliath'));
+            expect(second.current.results).toHaveLength(0);
+        });
+    });
+
+    describe('shared datasets', () => {
+        it('dedupes the duplicate-index Exhaustion conditions to a single result', () => {
+            // conditions.json carries TWO entries sharing index "exhaustion"
+            // (5e/2024 variants). Showing both would collide as React keys
+            // (same type+name+path) — the lane resolves the active variant.
+            mockConditionsState.data = [
+                { index: 'exhaustion', name: 'Exhaustion', rules: '5e' },
+                { index: 'exhaustion', name: 'Exhaustion', rules: '2024' },
+                { index: 'blinded', name: 'Blinded' },
+            ];
+
+            const { result } = renderHook(() => useSearchIndex('exhaustion'));
+
+            expect(result.current.results).toEqual([
+                { type: 'Condition', name: 'Exhaustion', path: '/rules/conditions?index=exhaustion' },
+            ]);
+            expect(result.current.totalMatches).toBe(1);
+        });
+
+        it('indexes shared datasets (conditions/fighting styles) under both versions', () => {
+            mockConditionsState.data = [{ index: 'blinded', name: 'Blinded' }];
+            mockFightingStylesState.data = [{ name: 'Archery' }];
+
+            mockRuleVersionState.ruleVersion = '5e';
+            const under5e = renderHook(() => useSearchIndex(''));
+            expect(under5e.result.current.results).toHaveLength(2);
+
+            mockRuleVersionState.ruleVersion = '2024';
+            const under2024 = renderHook(() => useSearchIndex(''));
+            expect(under2024.result.current.results).toHaveLength(2);
+        });
+    });
+
+    describe('tie-break order with rules datasets', () => {
+        it('appends rules datasets AFTER the filter lanes so existing tie-breaks hold', () => {
+            // "acolyte" matches an exact monster AND an exact background (same
+            // tier 0). The filter-lane dataset order must win the tie-break:
+            // Monster Acolyte (monsters, earlier) before Background Acolyte.
+            mockMonstersState.data = [{ index: 'acolyte', name: 'Acolyte' }];
+            mockBackgroundsState.data = [{ index: 'acolyte', name: 'Acolyte' }];
+
+            const { result } = renderHook(() => useSearchIndex('acolyte'));
+
+            expect(result.current.results.map((e) => e.type)).toEqual(['Monster', 'Background']);
+        });
+
+        it('the rules-lane exact match still outranks a filter-lane substring match', () => {
+            // Tier logic is dataset-agnostic: an exact Background match ranks
+            // above a substring-tier monster match regardless of data order.
+            mockMonstersState.data = [{ index: 'priest-acolyte', name: 'Priest Acolyte' }];
+            mockBackgroundsState.data = [{ index: 'acolyte', name: 'Acolyte' }];
+
+            const { result } = renderHook(() => useSearchIndex('acolyte'));
+
+            expect(result.current.results.map((e) => e.type)).toEqual(['Background', 'Monster']);
+        });
+    });
+
     describe('empty and missing data', () => {
         it('returns an empty result set when all datasets are null', () => {
             mockSpellsState.data = null;
+            mockFeatsState.data = null;
+            mockRacesState.data = null;
+            mockClassesState.data = null;
             mockMonstersState.data = null;
             mockMagicItemsState.data = null;
             mockEquipmentState.data = null;
+            mockBackgroundsState.data = null;
+            mockWeaponMasteryState.data = null;
+            mockManeuversState.data = null;
+            mockConditionsState.data = null;
+            mockFightingStylesState.data = null;
 
             const { result } = renderHook(() => useSearchIndex());
 
