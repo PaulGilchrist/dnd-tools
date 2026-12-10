@@ -96,7 +96,12 @@ function EquipmentFilterForm({ filter, setFilter, onFilterChange }) {
                 </>
             )}
 
-            {/* Properties (only for weapons) */}
+            {/* Properties (only for weapons) — options mirror the property
+                vocabulary in equipment.json (every unique `properties` value
+                on the dataset, alphabetical after the "All" sentinel, so
+                every item is reachable through this axis — including Special,
+                carried by lance and net). EquipmentFilterForm.test.jsx locks
+                this list to the data. */}
             {filter.category === 'Weapon' && (
                 <>
                     <label htmlFor="property" className="col-form-label">Property</label>
@@ -114,6 +119,7 @@ function EquipmentFilterForm({ filter, setFilter, onFilterChange }) {
                         <option>Loading</option>
                         <option>Monk</option>
                         <option>Reach</option>
+                        <option>Special</option>
                         <option>Thrown</option>
                         <option>Two-Handed</option>
                         <option>Versatile</option>

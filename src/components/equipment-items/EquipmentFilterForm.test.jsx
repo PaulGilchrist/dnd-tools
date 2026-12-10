@@ -1,10 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import EquipmentFilterForm from './EquipmentFilterForm';
 
 vi.mock('../../utils/htmlUtils', () => ({
     renderHtmlContent: vi.fn((html) => ({ __html: html })),
 }));
+
+// Same data-read pattern as MagicItemCard.smoke.test.jsx: the Property
+// dropdown's vocabulary must track the real data file, not a hand-maintained
+// list. Depth is 3×`..` from src/components/equipment-items/ (same as the
+// smoke test's src/components/common/); the non-empty assertion below makes a
+// wrong depth fail loudly instead of as "0 unique values".
+const DATA_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'public', 'data');
+const readEquipment = () => {
+    const items = JSON.parse(readFileSync(resolve(DATA_ROOT, 'equipment.json'), 'utf8'));
+    expect(items.length).toBeGreaterThan(200);
+    return items;
+};
 
 const defaultFilter = {
     category: 'All',
@@ -221,10 +236,30 @@ describe('EquipmentFilterForm', () => {
             const select = document.querySelector('select[name="property"]');
             const expectedProperties = [
                  'All', 'Ammunition', 'Finesse', 'Heavy', 'Light',
-                 'Loading', 'Monk', 'Reach', 'Thrown', 'Two-Handed', 'Versatile',
+                 'Loading', 'Monk', 'Reach', 'Special', 'Thrown',
+                 'Two-Handed', 'Versatile',
              ];
             expect(select.options.length).toBe(expectedProperties.length);
          });
+
+        // Data-locking regression (mirrors the magic-items Type-vocabulary fix
+        // 87ff04a): the hardcoded Property option list had drifted from
+        // equipment.json — the data's "Special" property (carried by lance and
+        // net) had no option, leaving those items unreachable through the
+        // Property axis. The dropdown's option values (after the "All"
+        // sentinel) must equal the unique `properties` values in the data
+        // file, in both directions.
+        it('property select options match the unique property values in equipment.json', () => {
+            const { container } = render(<EquipmentFilterForm {...createProps({ category: 'Weapon' })} />);
+            const select = container.querySelector('select[name="property"]');
+            const dataProperties = [...new Set(readEquipment().flatMap((item) => item.properties || []))];
+            const optionValues = Array.from(select.options).map((o) => o.value);
+            // First option is the "All" sentinel; the rest are exactly the data properties
+            expect(optionValues[0]).toBe('All');
+            expect(optionValues.slice(1).sort()).toEqual([...dataProperties].sort());
+            // The documented drift, locked explicitly: Special is reachable
+            expect(optionValues).toContain('Special');
+        });
 
         // The description panel is owned by WeaponPropertyDescription
         // (.equipmentItems-weapon-property-description, rendered below the form

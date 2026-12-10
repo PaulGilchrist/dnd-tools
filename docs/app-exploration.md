@@ -86,5 +86,3 @@ Depth legend: **deep** = happy path + edge/hostile probes with element-level ver
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **(2026-12-10, run 3) The equipment Property filter lacks the data's "Special" option.** `lance` and `net` carry a `Special` weapon property that has no dropdown option (`EquipmentFilterForm.jsx` property list is the standard 10). Minor — both items are reachable via their other property (Reach/Thrown) or All — but a data-derived option list (as suggested for magic items' Type filter) would close the whole class.
