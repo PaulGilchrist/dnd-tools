@@ -43,6 +43,16 @@
         display: none;
     }
 
+    /* Card-level interactive controls never belong in a handout: the
+     * Known/Prepared/Bookmarked checkbox groups (spell, monster, magic-item
+     * and equipment cards) and the locations Image button. Hiding the whole
+     * .form-check wrapper — not just the input — also removes the orphan
+     * labels. Body prefix outranks component rules without !important. */
+    body .card .form-check,
+    body .card button {
+        display: none;
+    }
+
     body .force-print {
         display: block;
     }
