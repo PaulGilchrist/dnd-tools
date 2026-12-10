@@ -6,6 +6,7 @@ import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
+import StateMessage from '../common/StateMessage';
 import MagicItemCard from '../common/MagicItemCard';
 import MagicItemSections from '../common/MagicItemSections';
 import { normalizeMagicItem } from '../adapters/magicItemAdapters';
@@ -74,7 +75,7 @@ function MagicItems() {
     const [searchParams, setSearchParams] = useSearchParams();
 
     // Fetch the consolidated magic items list
-    const { data: magicItemsData, loading: magicItemsLoading } = useMagicItems();
+    const { data: magicItemsData, loading: magicItemsLoading, error: magicItemsError, retry: retryMagicItemsData } = useMagicItems();
 
     // Storage keys
     const filterKey = LOCAL_STORAGE_KEYS.MAGIC_ITEMS_FILTER;
@@ -201,6 +202,20 @@ function MagicItems() {
     // Loading state
     if (magicItemsLoading) {
         return <div className="list"><div>Loading magic items...</div></div>;
+    }
+
+    // A failed data fetch is NOT a silent empty list — distinct error state
+    // + retry action (bug-data-fetch-failure-silent-empty-state).
+    if (magicItemsError) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load magic items" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary" onClick={retryMagicItemsData}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
     }
 
     // Normalize using the consolidated (2024-style) data shape

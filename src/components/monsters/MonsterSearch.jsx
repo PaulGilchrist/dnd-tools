@@ -7,6 +7,7 @@ import { parseChallengeRating } from '../../utils/monsterUtils';
 import { useMonsters } from '../../data/dataServiceHooks';
 import { scrollIntoView } from '../../data/utils';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
+import StateMessage from '../common/StateMessage';
 import Monster2024List from '../2024/monsters/Monster2024List';
 import Monster2024FilterForm from '../2024/monsters/Monster2024FilterForm';
 import Monster2024FilterControls from '../2024/monsters/Monster2024FilterControls';
@@ -16,7 +17,7 @@ function MonsterSearch() {
     const [searchParams, setSearchParams] = useSearchParams();
 
     // Fetch the consolidated monster list
-    const { data: monstersData, loading: monstersLoading } = useMonsters();
+    const { data: monstersData, loading: monstersLoading, error: monstersError, retry: retryMonstersData } = useMonsters();
 
     // Derive shownCard from URL params (normalize spaces to hyphens to match card indices)
     const shownCard = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
@@ -68,6 +69,20 @@ function MonsterSearch() {
 
     if (monstersLoading) {
         return <Loading />;
+    }
+
+    // A failed data fetch is NOT a silent empty list — distinct error state
+    // + retry action (bug-data-fetch-failure-silent-empty-state).
+    if (monstersError) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load monsters" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary" onClick={retryMonstersData}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
     }
 
     const filteredMonsters = monstersWithBookmarks.filter(showMonster);

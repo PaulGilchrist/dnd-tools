@@ -42,7 +42,7 @@ function Spells() {
     const filterKey = getVersionedStorageKey(LOCAL_STORAGE_KEYS.SPELL_FILTER, ruleVersion);
 
     // Version-aware data fetching
-    const { data: spellsData, loading: spellsLoading } = useVersionedData('spells');
+    const { data: spellsData, loading: spellsLoading, error: spellsError, retry: retrySpellsData } = useVersionedData('spells');
 
     // Filter state with default value and localStorage initialization
     const [filter, setFilter] = useState(() => loadSpellFilter(filterKey, searchParams));
@@ -144,6 +144,20 @@ function Spells() {
 
     if (spellsLoading) {
         return <div className="list"><StateMessage type="loading" title="Loading spells..." /></div>;
+    }
+
+    // A failed data fetch is NOT a filter-empty result — distinct error state
+    // + retry action (bug-data-fetch-failure-silent-empty-state).
+    if (spellsError) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load spells" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary" onClick={retrySpellsData}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
     }
 
     const filteredSpells = spells.filter((spell) => filterSpells(filter, spell));
