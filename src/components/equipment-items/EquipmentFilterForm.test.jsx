@@ -226,18 +226,23 @@ describe('EquipmentFilterForm', () => {
             expect(select.options.length).toBe(expectedProperties.length);
          });
 
-        it('weapon property description is shown when category is Weapon and property is not All', () => {
+        // The description panel is owned by WeaponPropertyDescription
+        // (.equipmentItems-weapon-property-description, rendered below the form
+        // in EquipmentItems). The form must NOT render its own header-only
+        // .weapon-property-description block — a refactor 65e878a leftover that
+        // duplicated the panel's bold header.
+        it('does not render a bare weapon-property description header when a property is selected', () => {
             render(<EquipmentFilterForm {...createProps({ category: 'Weapon', property: 'Finesse' })} />);
-            expect(screen.getByText(/Weapon Property - Finesse/)).toBeInTheDocument();
-            expect(document.querySelector('.weapon-property-description')).toBeInTheDocument();
+            expect(document.querySelector('.weapon-property-description')).not.toBeInTheDocument();
+            expect(screen.queryByText(/Weapon Property/)).not.toBeInTheDocument();
          });
 
-        it('weapon property description is hidden when category is Weapon and property is All', () => {
+        it('renders no weapon-property description content when category is Weapon and property is All', () => {
             render(<EquipmentFilterForm {...createProps({ category: 'Weapon', property: 'All' })} />);
             expect(screen.queryByText(/Weapon Property/)).not.toBeInTheDocument();
          });
 
-        it('weapon property description is hidden when category is not Weapon', () => {
+        it('renders no weapon-property description content when category is not Weapon', () => {
             render(<EquipmentFilterForm {...createProps({ category: 'Armor', property: 'Finesse' })} />);
             expect(screen.queryByText(/Weapon Property/)).not.toBeInTheDocument();
          });

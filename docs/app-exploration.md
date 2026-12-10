@@ -82,5 +82,3 @@ Depth legend: **deep** = happy path + edge/hostile probes with element-level ver
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **(2026-12-09) Duplicate weapon-property header on /equipment-items** — `EquipmentFilterForm.jsx` renders a bare header-only `.weapon-property-description` div (a leftover from refactor `65e878a`; the description logic moved to `WeaponPropertyDescription.jsx`, whose bordered `.equipmentItems-weapon-property-description` panel renders below), so selecting a property shows the bold header twice. Removal is locked by an `EquipmentFilterForm.test.jsx` test asserting the block — decide whether the bare header is intentional before deleting. (Found while fixing `.opencode/plans/resolved/bug-weapon-property-description-stale.md`.)
