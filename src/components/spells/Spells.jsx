@@ -14,7 +14,8 @@ import StateMessage from '../common/StateMessage';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import { useBookmarks } from '../../hooks/useBookmarks';
-import { filterToParams, paramsToFilter } from '../../utils/filterUrl';
+import { useCopyLink } from '../../hooks/useCopyLink';
+import { paramsToFilter } from '../../utils/filterUrl';
 import './Spells.css';
 
 const DEFAULT_SPELL_FILTER = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All' };
@@ -100,24 +101,10 @@ function Spells() {
         requestAnimationFrame(() => scrollIntoView(shownCard));
     };
 
-    const [copied, setCopied] = useState(false);
-    // Non-null while a copy attempt failed (clipboard denied/unavailable):
-    // holds the URL so the share row can offer it as selectable text instead
-    // of failing silently.
-    const [copyFailedUrl, setCopyFailedUrl] = useState(null);
-
-    const copyLink = async () => {
-        const url = `${window.location.origin}${window.location.pathname}?${filterToParams(filter)}`;
-        setCopyFailedUrl(null);
-        try {
-            await navigator.clipboard.writeText(url);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
-        } catch (err) {
-            console.warn('Copy link: clipboard write failed, showing manual-copy fallback', err);
-            setCopyFailedUrl(url);
-        }
-    };
+    // Share-row copy state extracted to useCopyLink (component sits at the
+    // max-lines-per-function cap): "Link copied" status (2s) plus the
+    // manual-copy fallback URL when a clipboard write is denied.
+    const { copied, copyFailedUrl, copyLink } = useCopyLink(filter);
 
     const expandCard = (index, expanded) => {
         if (expanded) {

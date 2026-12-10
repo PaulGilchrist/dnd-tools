@@ -481,6 +481,34 @@ describe('Spells — copy link feedback', () => {
     expect(screen.queryByText(/Couldn't copy the link/)).not.toBeInTheDocument();
     warn.mockRestore();
   });
+
+  // Regression: 2026-12-09 (run 2) — "Link copied" could linger over the
+  // manual-copy fallback: copyLink reset copyFailedUrl but never reset
+  // `copied`, so a denied retry within the 2s success window rendered BOTH
+  // statuses. Each copy attempt must clear the copied status at its start.
+  it('clears the copied status at the start of a denied retry after a success', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    writeText.mockResolvedValue(undefined);
+
+    render(spellsElement());
+    const button = screen.getByRole('button', { name: /copy link/i });
+
+    // Success first: "Link copied" is on screen
+    fireEvent.click(button);
+    expect(await screen.findByText('Link copied')).toBeInTheDocument();
+
+    // Denied retry INSIDE the 2s window: the copied status is cleared at the
+    // attempt's start (synchronously with the click), before the rejection.
+    writeText.mockRejectedValueOnce(new DOMException('Denied', 'NotAllowedError'));
+    fireEvent.click(button);
+    expect(screen.queryByText('Link copied')).not.toBeInTheDocument();
+
+    // The fallback then renders alone — the two statuses never coexist.
+    expect(await screen.findByText(/Couldn't copy the link/)).toBeInTheDocument();
+    expect(screen.queryByText('Link copied')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Link to copy manually')).toBeInTheDocument();
+    warn.mockRestore();
+  });
 });
 
 // Regression: the list wrapper and the inner card used to share id=<index>

@@ -82,5 +82,3 @@ Depth legend: **deep** = happy path + edge/hostile probes with element-level ver
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **2026-12-09 (run 2) — Copy link: "Link copied" can linger over the manual-copy fallback.** `copyLink` in `src/components/spells/Spells.jsx` resets `copyFailedUrl` at the start but never `setCopied(false)`, so a denied retry within 2s of a successful copy shows "Link copied" alongside "Couldn't copy the link — copy it manually:". Suggested fix: `setCopied(false)` at the top of `copyLink`.
