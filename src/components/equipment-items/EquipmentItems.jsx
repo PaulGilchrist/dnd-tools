@@ -5,6 +5,7 @@ import { scrollIntoView } from '../../data/utils';
 import { useRuleVersion } from '../../context/RuleVersionContext';
 import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
+import { matchesBookmarkedFilter } from '../../utils/bookmarkedFilter';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import EquipmentItem from './EquipmentItem';
 import EquipmentFilterForm from './EquipmentFilterForm';
@@ -17,8 +18,10 @@ const DEFAULT_EQUIPMENT_FILTER = { category: 'All', bookmarked: 'All', name: '',
 // Extracted: Equipment item filtering logic
 function showEquipmentItem(equipmentItem, filter) {
     if (!filter) return true;
-    // Bookmarked filter
-    if ((filter.bookmarked || 'All') !== 'All' && !equipmentItem.bookmarked) {
+    // Bookmarked filter — shared All / Bookmarked Only / Not Bookmarked
+    // semantics (mirrors useMonsterFilter.showMonster; the legacy persisted
+    // 'Bookmarked' value keeps its Bookmarked Only meaning)
+    if (!matchesBookmarkedFilter(equipmentItem.bookmarked, filter.bookmarked || 'All')) {
         return false;
     }
     // Category filter

@@ -346,6 +346,83 @@ describe('MagicItems', () => {
         });
     });
 
+    // Bookmark-filter option parity (2026-12-09): the lane adopted the
+    // monster lane's All / Bookmarked Only / Not Bookmarked vocabulary.
+    // These tests drive the predicate through a persisted filter (the
+    // filter form is mocked here; the option set itself is locked in
+    // MagicItems2024FilterForm.test.jsx and bookmarkedFilter.test.js).
+    describe('bookmarked filter option parity', () => {
+        const itemFilter = (bookmarked) => ({
+            bookmarked,
+            attunement: 'All',
+            name: '',
+            rarity: 'All',
+            type: 'All',
+        });
+
+        beforeEach(() => {
+            mockMagicItemsState.data = mockMagicItems;
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsBookmarked') return ['item2'];
+                return null;
+            });
+        });
+
+        it("'false' (Not Bookmarked) hides the bookmarked item and shows the rest", () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return itemFilter('false');
+                if (key === 'magicItemsBookmarked') return ['item2'];
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />);
+
+            expect(screen.getByTestId('magic-item-card-item1')).toBeInTheDocument();
+            expect(screen.queryByTestId('magic-item-card-item2')).not.toBeInTheDocument();
+        });
+
+        it("'true' (Bookmarked Only) shows the bookmarked item only", () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return itemFilter('true');
+                if (key === 'magicItemsBookmarked') return ['item2'];
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />);
+
+            expect(screen.queryByTestId('magic-item-card-item1')).not.toBeInTheDocument();
+            expect(screen.getByTestId('magic-item-card-item2')).toBeInTheDocument();
+        });
+
+        it("legacy 'Bookmarked' value keeps its Bookmarked Only meaning (carve-out)", () => {
+            // Persisted by the pre-parity UI (<option>Bookmarked</option>);
+            // must not regress to a no-op or invert.
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return itemFilter('Bookmarked');
+                if (key === 'magicItemsBookmarked') return ['item2'];
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />);
+
+            expect(screen.queryByTestId('magic-item-card-item1')).not.toBeInTheDocument();
+            expect(screen.getByTestId('magic-item-card-item2')).toBeInTheDocument();
+        });
+
+        it("'All' shows both bookmarked and unbookmarked items", () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return itemFilter('All');
+                if (key === 'magicItemsBookmarked') return ['item2'];
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />);
+
+            expect(screen.getByTestId('magic-item-card-item1')).toBeInTheDocument();
+            expect(screen.getByTestId('magic-item-card-item2')).toBeInTheDocument();
+        });
+    });
+
     describe('expand/collapse', () => {
         beforeEach(() => {
             mockMagicItemsState.data = mockMagicItems;

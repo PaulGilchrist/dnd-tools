@@ -248,21 +248,38 @@ describe('EquipmentFilterForm', () => {
             const props = createProps();
             render(<EquipmentFilterForm {...props} />);
             const bookmarkedSelect = document.querySelector('select[name="bookmarked"]');
-            fireEvent.change(bookmarkedSelect, { target: { value: 'Bookmarked' } });
-            expect(props.setFilter).toHaveBeenCalledWith(expect.objectContaining({ bookmarked: 'Bookmarked' }));
-            expect(props.onFilterChange).toHaveBeenCalledWith(expect.objectContaining({ bookmarked: 'Bookmarked' }));
+            fireEvent.change(bookmarkedSelect, { target: { value: 'false' } });
+            expect(props.setFilter).toHaveBeenCalledWith(expect.objectContaining({ bookmarked: 'false' }));
+            expect(props.onFilterChange).toHaveBeenCalledWith(expect.objectContaining({ bookmarked: 'false' }));
          });
 
-        it('bookmarked select contains All and Bookmarked options', () => {
+        it('bookmarked select offers the monster lane\'s three options', () => {
             render(<EquipmentFilterForm {...createProps()} />);
             const select = document.querySelector('select[name="bookmarked"]');
-            expect(select.options.length).toBe(2);
+            expect(select.options.length).toBe(3);
+            expect(Array.from(select.options).map((o) => o.value)).toEqual(['All', 'true', 'false']);
+            expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['All', 'Bookmarked Only', 'Not Bookmarked']);
          });
 
-        it('reflects selected bookmarked filter in the select', () => {
+        it('reflects the new bookmarked values in the select', () => {
+            const trueRender = render(<EquipmentFilterForm {...createProps({ bookmarked: 'true' })} />);
+            expect(trueRender.container.querySelector('select[name="bookmarked"]')).toHaveValue('true');
+
+            const falseRender = render(<EquipmentFilterForm {...createProps({ bookmarked: 'false' })} />);
+            expect(falseRender.container.querySelector('select[name="bookmarked"]')).toHaveValue('false');
+         });
+
+        it("legacy 'Bookmarked' value has no matching option (carve-out parity)", () => {
+            // The pre-parity UI persisted the literal 'Bookmarked'. The new
+            // option set does not offer it, so the select cannot display it
+            // (jsdom falls back to the first option; the monster lane's
+            // SelectFilter behaves identically for the same legacy value).
+            // The value's SEMANTICS are preserved by the predicate carve-out
+            // — locked in bookmarkedFilter.test.js and the lane tests.
             render(<EquipmentFilterForm {...createProps({ bookmarked: 'Bookmarked' })} />);
             const select = document.querySelector('select[name="bookmarked"]');
-            expect(select).toHaveValue('Bookmarked');
+            expect(Array.from(select.options).map((o) => o.value)).not.toContain('Bookmarked');
+            expect(select.value).not.toBe('Bookmarked');
          });
       });
 

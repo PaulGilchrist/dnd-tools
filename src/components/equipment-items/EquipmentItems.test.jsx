@@ -453,6 +453,63 @@ describe('EquipmentItems', () => {
         await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('5'));
       });
 
+    // Bookmark-filter option parity (2026-12-09): the lane adopted the
+    // monster lane's All / Bookmarked Only / Not Bookmarked vocabulary.
+    // These tests drive the predicate through a persisted filter (the
+    // filter form is mocked here; the option set itself is locked in
+    // EquipmentFilterForm.test.jsx and bookmarkedFilter.test.js).
+    describe('bookmarked filter option parity', () => {
+        const seedFilterAndBookmarks = (bookmarked) => {
+            getLocalStorageItem.mockImplementation((key) => {
+                if (key === LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER) {
+                    return { category: 'All', bookmarked, name: '', property: 'All', range: 'All' };
+                }
+                if (key === LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED) return ['backpack'];
+                return null;
+            });
+            useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
+            useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
+        };
+
+        it("'false' (Not Bookmarked) hides the bookmarked item and shows the rest", async () => {
+            seedFilterAndBookmarks('false');
+
+            render(wrap(<EquipmentItems />));
+            await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('4'));
+            expect(screen.queryByTestId('item-backpack')).not.toBeInTheDocument();
+            expect(screen.getByTestId('item-longsword')).toBeInTheDocument();
+          });
+
+        it("'true' (Bookmarked Only) shows the bookmarked item only", async () => {
+            seedFilterAndBookmarks('true');
+
+            render(wrap(<EquipmentItems />));
+            await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('1'));
+            expect(screen.getByTestId('item-backpack')).toBeInTheDocument();
+            expect(screen.queryByTestId('item-longsword')).not.toBeInTheDocument();
+          });
+
+        it("legacy 'Bookmarked' value keeps its Bookmarked Only meaning (carve-out)", async () => {
+            // Persisted by the pre-parity UI (<option>Bookmarked</option>);
+            // must not regress to a no-op or invert.
+            seedFilterAndBookmarks('Bookmarked');
+
+            render(wrap(<EquipmentItems />));
+            await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('1'));
+            expect(screen.getByTestId('item-backpack')).toBeInTheDocument();
+            expect(screen.queryByTestId('item-longsword')).not.toBeInTheDocument();
+          });
+
+        it("'All' shows both bookmarked and unbookmarked items", async () => {
+            seedFilterAndBookmarks('All');
+
+            render(wrap(<EquipmentItems />));
+            await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('5'));
+            expect(screen.getByTestId('item-backpack')).toBeInTheDocument();
+            expect(screen.getByTestId('item-longsword')).toBeInTheDocument();
+          });
+      });
+
     it('expands a card via expandCard callback and updates URL params', async () => {
         const mockSetSearchParams = vi.fn();
         const mockParams = new URLSearchParams();

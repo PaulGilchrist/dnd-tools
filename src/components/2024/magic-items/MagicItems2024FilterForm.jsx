@@ -1,3 +1,6 @@
+import SelectFilter from '../../monsters/SelectFilter';
+import { BOOKMARKED_FILTER_OPTIONS } from '../../../utils/bookmarkedFilter';
+
 function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
     const handleNameChange = (e) => {
         const newFilter = { ...filter, name: e.target.value };
@@ -23,8 +26,9 @@ function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
         onFilterChange?.(newFilter);
     };
 
-    const handleBookmarkedChange = (e) => {
-        const newFilter = { ...filter, bookmarked: e.target.value };
+    // SelectFilter passes the option value directly (not the event)
+    const handleBookmarkedChange = (value) => {
+        const newFilter = { ...filter, bookmarked: value };
         setFilter(newFilter);
         onFilterChange?.(newFilter);
     };
@@ -105,17 +109,17 @@ function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
                 <option>Not Required</option>
             </select>
 
-            {/* Bookmarked */}
-            <label htmlFor="bookmarked" className="col-form-label">Bookmarked</label>
-            <select 
-                name="bookmarked" 
-                className="form-control"
+            {/* Bookmarked — shares the monster lane's option set (All /
+                Bookmarked Only / Not Bookmarked) via the same SelectFilter
+                control; legacy persisted 'Bookmarked' values keep their
+                Bookmarked Only meaning in showMagicItem's predicate. */}
+            <SelectFilter
+                label="Bookmarked"
+                name="bookmarked"
                 value={filter.bookmarked ?? 'All'}
+                options={BOOKMARKED_FILTER_OPTIONS}
                 onChange={handleBookmarkedChange}
-            >
-                <option>All</option>
-                <option>Bookmarked</option>
-            </select>
+            />
         </form>
     );
 }

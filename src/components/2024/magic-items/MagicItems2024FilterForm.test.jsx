@@ -149,7 +149,7 @@ describe('MagicItems2024FilterForm', () => {
         expect(mockOnFilterChange).toHaveBeenCalled();
     });
 
-    it('renders bookmarked select with correct options', () => {
+    it('renders bookmarked select with the monster lane\'s three options', () => {
         render(
             <MagicItems2024FilterForm
                 filter={createFilter()}
@@ -158,7 +158,10 @@ describe('MagicItems2024FilterForm', () => {
             />
         );
         expect(screen.getByText('Bookmarked', { selector: 'label' })).toBeInTheDocument();
-        expect(screen.getByText('Bookmarked', { selector: 'option' })).toBeInTheDocument();
+        const bookmarkedSelect = screen.getByText('Bookmarked', { selector: 'label' }).closest('label').nextElementSibling;
+        expect(bookmarkedSelect).toHaveValue('All');
+        expect(Array.from(bookmarkedSelect.options).map((o) => o.value)).toEqual(['All', 'true', 'false']);
+        expect(Array.from(bookmarkedSelect.options).map((o) => o.textContent)).toEqual(['All', 'Bookmarked Only', 'Not Bookmarked']);
     });
 
     it('calls setFilter and onFilterChange when bookmarked changes', () => {
@@ -170,9 +173,9 @@ describe('MagicItems2024FilterForm', () => {
             />
         );
         const bookmarkedSelect = screen.getByText('Bookmarked', { selector: 'label' }).closest('label').nextElementSibling;
-        fireEvent.change(bookmarkedSelect, { target: { value: 'Bookmarked' } });
-        expect(mockSetFilter).toHaveBeenCalled();
-        expect(mockOnFilterChange).toHaveBeenCalled();
+        fireEvent.change(bookmarkedSelect, { target: { value: 'false' } });
+        expect(mockSetFilter).toHaveBeenCalledWith(expect.objectContaining({ bookmarked: 'false' }));
+        expect(mockOnFilterChange).toHaveBeenCalledWith(expect.objectContaining({ bookmarked: 'false' }));
     });
 
     it('keeps the name pattern in sync with characters that appear in magic item names', () => {

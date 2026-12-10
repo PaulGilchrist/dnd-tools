@@ -4,6 +4,7 @@ import { useMagicItems } from '../../data/dataServiceHooks';
 import { scrollIntoView } from '../../data/utils';
 import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
+import { matchesBookmarkedFilter } from '../../utils/bookmarkedFilter';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import MagicItemCard from '../common/MagicItemCard';
 import MagicItemSections from '../common/MagicItemSections';
@@ -30,8 +31,10 @@ function showMagicItem(magicItem, filter) {
         return false;
     }
 
-    // Bookmarked filter
-    if (filter.bookmarked !== 'All' && !magicItem.bookmarked) {
+    // Bookmarked filter — shared All / Bookmarked Only / Not Bookmarked
+    // semantics (mirrors useMonsterFilter.showMonster; the legacy persisted
+    // 'Bookmarked' value keeps its Bookmarked Only meaning)
+    if (!matchesBookmarkedFilter(magicItem.bookmarked, filter.bookmarked)) {
         return false;
     }
 
