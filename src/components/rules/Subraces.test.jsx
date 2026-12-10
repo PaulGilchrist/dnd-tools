@@ -67,4 +67,36 @@ describe('Subraces', () => {
     expect(screen.getByText(/Language Options:/)).toBeInTheDocument();
     expect(screen.getByText(/Common/)).toBeInTheDocument();
   });
+
+  // Deep-link ids (subrace deep-link improvement): the .subrace-card carries the
+  // subrace's own key so ?index=hill-dwarf can address it directly — the same
+  // getSubraceKey scheme Races.jsx resolves and useVersionGatedDeepLinkTarget
+  // matches on, so the DOM id and the URL param can never disagree.
+  describe('deep-link ids', () => {
+    it('ids each subrace card from its index', () => {
+      const { container } = render(<Subraces subraces={mockSubraces} />);
+      expect(container.querySelector('.subrace-card').id).toBe('hill-dwarf');
+    });
+
+    it('falls back to the slugified name for index-less subraces (the Dragonborn roster)', () => {
+      const { container } = render(
+        <Subraces subraces={[{ name: 'Black Dragonborn', description: 'Born of dragons.' }]} />
+      );
+      expect(container.querySelector('.subrace-card').id).toBe('black-dragonborn');
+    });
+
+    it('renders each subrace id exactly once (id-uniqueness regression lock)', () => {
+      render(
+        <Subraces subraces={[
+          mockSubraces[0],
+          { index: 'mountain-dwarf', name: 'Mountain Dwarf' },
+        ]} />
+      );
+      // Count includes every element carrying the id — a duplicate (e.g. the
+      // heading or description also id'd) flips the count and fails.
+      expect(document.querySelectorAll('#hill-dwarf')).toHaveLength(1);
+      expect(document.querySelectorAll('#mountain-dwarf')).toHaveLength(1);
+      expect(document.querySelector('#hill-dwarf')).toHaveClass('subrace-card');
+    });
+  });
 });

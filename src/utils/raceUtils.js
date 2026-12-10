@@ -17,6 +17,22 @@ import { slugify } from './slug';
 export const slugifyRaceName = (name) => slugify(name);
 
 /**
+ * Deep-link key for a SUBRACE — the same index-or-slugified-name scheme `keyRace` applies at the
+ * race level (useVersionGatedDeepLinkTarget.js). Most 5e subraces carry an `index` (`hill-dwarf`),
+ * but Dragonborn's 10 do not, and no 2024 subrace has one — so the slugified name is the fallback,
+ * which makes `?index=hill-dwarf` resolve under BOTH versions. Used by the subrace elements
+ * (`Subraces.jsx` / `RaceComponents2024.jsx`), the Races deep-link resolution, and the version-gated
+ * matcher hook, so the DOM id and the `?index=` param can never disagree.
+ *
+ * @param {object} subrace
+ * @returns {string} '' when the subrace has neither an index nor a name
+ */
+export const getSubraceKey = (subrace) => {
+    if (!subrace) return '';
+    return subrace.index ? slugify(subrace.index) : slugifyRaceName(subrace.name);
+};
+
+/**
  * Format an ability-score-increase amount.
  *
  * The data uses the literal string `'variable'` on Ability Score Improvement, whose own description

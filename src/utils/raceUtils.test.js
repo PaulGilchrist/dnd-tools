@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { slugifyRaceName, formatAbilityIncreaseAmount, formatAbilityPairs } from './raceUtils';
+import { readFileSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { slugifyRaceName, getSubraceKey, formatAbilityIncreaseAmount, formatAbilityPairs } from './raceUtils';
+import { slugify } from './slug';
 
 describe('slugifyRaceName', () => {
     it('slugifies a simple name', () => {
@@ -33,6 +37,53 @@ describe('slugifyRaceName', () => {
             'Human', 'Orc', 'Tiefling', 'Wood Elf'];
         const slugs = names.map(slugifyRaceName);
         expect(new Set(slugs).size).toBe(slugs.length);
+    });
+});
+
+describe('getSubraceKey', () => {
+    it('prefers the index field (most 5e subraces carry one)', () => {
+        expect(getSubraceKey({ index: 'hill-dwarf', name: 'Hill Dwarf' })).toBe('hill-dwarf');
+        // An index that is not already a slug still normalises to one.
+        expect(getSubraceKey({ index: 'Lightfoot Halfling', name: 'x' })).toBe('lightfoot-halfling');
+    });
+
+    it('falls back to the slugified name when there is no index', () => {
+        // Dragonborn's 10 subraces (5e) carry no index, and NO 2024 subrace does.
+        expect(getSubraceKey({ name: 'Black Dragonborn' })).toBe('black-dragonborn');
+        expect(getSubraceKey({ name: 'Cloud Giant' })).toBe('cloud-giant');
+    });
+
+    it('returns an empty string for nothing', () => {
+        expect(getSubraceKey({})).toBe('');
+        expect(getSubraceKey(null)).toBe('');
+        expect(getSubraceKey(undefined)).toBe('');
+    });
+
+    // Id-uniqueness lock at the DATA level: the rendered races document carries race
+    // card ids AND subrace element ids (docs/test-setup-playbook.md id-uniqueness
+    // pattern) — a subrace key colliding with any race key would make getElementById
+    // ambiguous. Checked against the real rosters so a future data addition that
+    // collides fails here, not silently in the browser.
+    it('produces keys unique across every race AND subrace in both real rosters', () => {
+        const DATA_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'public', 'data');
+        const readRaces = (file) => JSON.parse(readFileSync(resolve(DATA_ROOT, file), 'utf8'));
+        const races5e = readRaces('races.json');
+        const races2024 = readRaces('2024/races.json');
+        expect(races5e.length).toBeGreaterThan(0);
+        expect(races2024.length).toBeGreaterThan(0);
+
+        for (const races of [races5e, races2024]) {
+            const keys = [];
+            for (const race of races) {
+                // Mirror the app's keyRace: slugify(index) when present, else name slug.
+                keys.push(race.index ? slugify(race.index) : slugifyRaceName(race.name));
+                for (const subrace of race.subraces || []) {
+                    keys.push(getSubraceKey(subrace));
+                }
+            }
+            expect(keys.every((key) => key !== '')).toBe(true);
+            expect(new Set(keys).size).toBe(keys.length);
+        }
     });
 });
 

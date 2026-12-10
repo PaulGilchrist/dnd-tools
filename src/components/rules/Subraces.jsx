@@ -1,4 +1,5 @@
 import { ChoiceInfo } from '../common/FieldInfoVariants';
+import { getSubraceKey } from '../../utils/raceUtils';
 import '../common/index.css';
 
 /**
@@ -45,7 +46,10 @@ function Subraces({ subraces }) {
             <hr />
             <h5>Subraces</h5>
             {subraces.map((subrace) => (
-                <div key={subrace.name} className="subrace-card">
+                // Deep-link id: the subrace's own key (index, else slugified name — Dragonborn's
+                // 10 carry no index), so `?index=hill-dwarf` can address this element directly.
+                // `|| undefined` drops the attribute entirely for a nameless+index-less subrace.
+                <div key={subrace.name} className="subrace-card" id={getSubraceKey(subrace) || undefined}>
                     <h5>{subrace.name}</h5>
 
                     {subrace.description && (

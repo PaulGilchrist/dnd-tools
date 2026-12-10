@@ -3,7 +3,7 @@ import { fetchAndCache } from '../data/dataServiceCore.js';
 import { getBaseUrl } from '../data/dataServiceUtils.js';
 import { getVersionedDataConfig } from './useVersionedData.js';
 import { slugify } from '../utils/slug.js';
-import { slugifyRaceName } from '../utils/raceUtils.js';
+import { slugifyRaceName, getSubraceKey } from '../utils/raceUtils.js';
 
 const siblingVersionOf = { '5e': '2024', '2024': '5e' };
 
@@ -20,7 +20,26 @@ const keyByIndex = (item) => item.index;
 // function works for the active AND the lazily-fetched sibling dataset.
 const keyRace = (item) => (item.index ? slugify(item.index) : slugifyRaceName(item.name));
 
-const keyOfFor = (entity) => (entity === 'races' ? keyRace : keyByIndex);
+// Races deep links address TWO tiers: the race itself AND its subraces (the
+// subrace elements carry the same key scheme — getSubraceKey). Two passes keep
+// the tiers strict: a race-level match always wins over a subrace-level one,
+// mirroring the lore lane's type-group-before-subtype ordering (MonsterLore.jsx).
+// The match returns the matched ENTITY — the subrace itself when a subrace key
+// hit, so the gated notice names the subrace, not its parent race.
+const findRaceOrSubrace = (items, targetIndex) => {
+    for (const race of items) {
+        if (keyRace(race) === targetIndex) return race;
+    }
+    for (const race of items) {
+        const subrace = (race.subraces || []).find((entry) => getSubraceKey(entry) === targetIndex);
+        if (subrace) return subrace;
+    }
+    return null;
+};
+
+const findItemByKey = (items, targetIndex) => items.find((item) => keyByIndex(item) === targetIndex) || null;
+
+const finderFor = (entity) => (entity === 'races' ? findRaceOrSubrace : findItemByKey);
 
 /**
  * Detects a deep-link target (?index=) that exists in the lane's data for the
@@ -29,6 +48,11 @@ const keyOfFor = (entity) => (entity === 'races' ? keyRace : keyByIndex);
  * under 5e). Complements useHiddenDeepLinkTarget (user-filter hides): that
  * hook only sees targets present in the active version's `items`, so a
  * version-gated target needs the sibling version's dataset to be checked.
+ *
+ * The races entity matches BOTH tiers its deep links address: race-level keys
+ * and subrace-level keys (findRaceOrSubrace) — an in-version subrace key (e.g.
+ * hill-dwarf under 5e) counts as PRESENT and never fetches the sibling, while
+ * a cross-version subrace key resolves to the SUBRACE entity for the notice.
  *
  * The sibling dataset is fetched lazily through the shared data cache
  * (fetchAndCache) ONLY when a target index is present and missing from the
@@ -50,9 +74,9 @@ export function useVersionGatedDeepLinkTarget(targetIndex, items, ruleVersion, e
     const [siblingItems, setSiblingItems] = useState(null);
     const contentVersion = siblingVersionOf[ruleVersion] || null;
     const siblingConfig = contentVersion ? getVersionedDataConfig(entity, contentVersion) : null;
-    const keyOf = keyOfFor(entity);
+    const findTarget = finderFor(entity);
     const presentInActiveData = Boolean(
-        targetIndex && items && items.some((item) => keyOf(item) === targetIndex)
+        targetIndex && items && findTarget(items, targetIndex)
     );
 
     useEffect(() => {
@@ -71,13 +95,13 @@ export function useVersionGatedDeepLinkTarget(targetIndex, items, ruleVersion, e
                 // no-notice behavior (same precedent as useDataCache's catch).
             });
         return () => { cancelled = true; };
-    }, [targetIndex, items, presentInActiveData, siblingConfig, keyOf]);
+    }, [targetIndex, items, presentInActiveData, siblingConfig, findTarget]);
 
     return useMemo(() => {
         if (!targetIndex || !items || items.length === 0 || presentInActiveData || !siblingItems) {
             return null;
         }
-        const target = siblingItems.find((item) => keyOf(item) === targetIndex);
+        const target = findTarget(siblingItems, targetIndex);
         return target ? { target, contentVersion } : null;
-    }, [targetIndex, items, presentInActiveData, siblingItems, contentVersion, keyOf]);
+    }, [targetIndex, items, presentInActiveData, siblingItems, contentVersion, findTarget]);
 }

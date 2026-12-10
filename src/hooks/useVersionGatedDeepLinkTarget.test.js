@@ -201,3 +201,82 @@ describe('useVersionGatedDeepLinkTarget — races dual keying', () => {
         expect(result.current).toBeNull();
     });
 });
+
+// Regression: subrace deep-link improvement — the races lane's ?index= keys
+// address BOTH tiers (race AND subrace). An in-version SUBRACE key must read as
+// present (no sibling fetch, no notice for e.g. hill-dwarf under 5e), and a
+// cross-version subrace key must resolve to the SUBRACE entity so the notice
+// names the subrace ('Dark Elf'), not its parent race ('Dwarf').
+describe('useVersionGatedDeepLinkTarget — races subrace tier', () => {
+    const activeRaces5e = [
+        {
+            index: 'dwarf',
+            name: 'Dwarf',
+            subraces: [{ index: 'hill-dwarf', name: 'Hill Dwarf' }],
+        },
+    ];
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        fetchAndCache.mockResolvedValue([]);
+    });
+
+    it('treats an in-version index-keyed subrace as PRESENT — no fetch, no notice (hill-dwarf under 5e)', () => {
+        const { result } = renderHook(() =>
+            useVersionGatedDeepLinkTarget('hill-dwarf', activeRaces5e, '5e', 'races')
+        );
+
+        expect(result.current).toBeNull();
+        expect(fetchAndCache).not.toHaveBeenCalled();
+    });
+
+    it('treats an in-version name-keyed subrace as PRESENT under 2024 too (no index field)', () => {
+        const activeRaces2024 = [
+            { name: 'Dwarf', subraces: [{ name: 'Hill Dwarf' }] },
+        ];
+
+        const { result } = renderHook(() =>
+            useVersionGatedDeepLinkTarget('hill-dwarf', activeRaces2024, '2024', 'races')
+        );
+
+        expect(result.current).toBeNull();
+        expect(fetchAndCache).not.toHaveBeenCalled();
+    });
+
+    it('resolves a cross-version subrace key to the SUBRACE entity, not the parent race (cloud-giant under 5e)', async () => {
+        fetchAndCache.mockResolvedValue([
+            { name: 'Goliath', subraces: [{ name: 'Cloud Giant' }] },
+        ]);
+
+        const { result } = renderHook(() =>
+            useVersionGatedDeepLinkTarget('cloud-giant', activeRaces5e, '5e', 'races')
+        );
+
+        await waitFor(() => expect(result.current).toEqual({
+            target: { name: 'Cloud Giant' },
+            contentVersion: '2024',
+        }));
+        expect(fetchAndCache).toHaveBeenCalledWith(
+            'races2024',
+            expect.stringContaining('data/2024/races.json')
+        );
+    });
+
+    it('a race-level match always wins over a subrace-level match (strict tier order)', async () => {
+        // 'gamma' is BOTH a subrace name slug (of Alpha) and a race-level index —
+        // the race tier must win, mirroring the lore lane's tiered resolution.
+        fetchAndCache.mockResolvedValue([
+            { name: 'Alpha', subraces: [{ name: 'Gamma' }] },
+            { index: 'gamma', name: 'Gamma' },
+        ]);
+
+        const { result } = renderHook(() =>
+            useVersionGatedDeepLinkTarget('gamma', activeRaces5e, '5e', 'races')
+        );
+
+        await waitFor(() => expect(result.current).toEqual({
+            target: { index: 'gamma', name: 'Gamma' },
+            contentVersion: '2024',
+        }));
+    });
+});
