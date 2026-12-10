@@ -195,6 +195,15 @@ function RulesSearch({ rules, ruleVersion }) {
                         </button>
                     </div>
                 )}
+
+                {/* Zero-match feedback in the sticky bar — the command palette's
+                    "No matches" empty-state copy, so a non-empty query that
+                    matches nothing is visibly distinguished from "search not
+                    working". Gated on the TRIMMED query: empty and whitespace-
+                    only queries stay silent (findRuleMatches trims too). */}
+                {searchText.trim() !== '' && matches.length === 0 && (
+                    <div className="rules-search-no-matches" role="status">No matches</div>
+                )}
             </div>
             
             {/* Rules List - Flat Flow */}

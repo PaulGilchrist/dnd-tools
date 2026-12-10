@@ -57,6 +57,15 @@
     justify-content: center;
 }
 
+/* Zero-match feedback inside the sticky bar — mirrors the command palette's
+   "No matches" empty state (that component's class is NOT reused here; this
+   is the lane's own scoped copy). Same row geometry as .rules-navigation. */
+.rules-search-no-matches {
+    padding: 10px;
+    text-align: center;
+    color: var(--color-text-muted);
+}
+
 
 .rules-flow-container {
     max-width: 900px;

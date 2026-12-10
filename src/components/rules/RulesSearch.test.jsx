@@ -319,6 +319,91 @@ describe('RulesSearch', () => {
         });
     });
 
+    // Zero-match feedback (2026-12-10 run 9 backlog): a non-empty query that
+    // matches nothing rendered no feedback in the sticky bar — the 54 sections
+    // just sat unhighlighted, indistinguishable from "search not working".
+    // The bar now shows "No matches" (the command palette's empty-state copy)
+    // inside .rules-search-container, gated on the TRIMMED query so empty and
+    // whitespace-only queries stay silent. Mutually exclusive with the
+    // ▲▼ nav row (matches.length > 0), keeping one feedback element per state.
+    describe('zero-match feedback ("No matches" indicator)', () => {
+        const typeQuery = (value) => {
+            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
+                target: { value }
+            });
+        };
+
+        it('renders "No matches" inside the sticky search container for a zero-match query', () => {
+            renderRulesSearch();
+            typeQuery('zzqxnotarule');
+
+            const indicator = document.querySelector('.rules-search-no-matches');
+            expect(indicator).not.toBeNull();
+            expect(indicator.textContent).toBe('No matches');
+            // Inside the sticky bar itself — not buried below the 54-section flow
+            expect(indicator.closest('.rules-search-container')).not.toBeNull();
+        });
+
+        it('zero-match state renders no counter and no highlight marks', () => {
+            renderRulesSearch();
+            typeQuery('zzqxnotarule');
+
+            expect(document.querySelector('.match-count-display')).toBeNull();
+            expect(document.querySelectorAll('mark.search-highlight')).toHaveLength(0);
+        });
+
+        it('is absent when the query has matches — the single counter shows instead', () => {
+            renderRulesSearch();
+            typeQuery('movement');
+
+            expect(document.querySelector('.rules-search-no-matches')).toBeNull();
+            expect(document.querySelectorAll('.match-count-display')).toHaveLength(1);
+        });
+
+        it('is absent for an empty query', () => {
+            renderRulesSearch();
+
+            expect(document.querySelector('.rules-search-no-matches')).toBeNull();
+        });
+
+        it('is absent for a whitespace-only query', () => {
+            renderRulesSearch();
+            typeQuery('   ');
+
+            expect(document.querySelector('.rules-search-no-matches')).toBeNull();
+            // Whitespace trims to no matches — but expresses no query, so the
+            // bar stays silent and no counter/marks appear either
+            expect(document.querySelector('.match-count-display')).toBeNull();
+            expect(document.querySelectorAll('mark.search-highlight')).toHaveLength(0);
+        });
+
+        it('live transition: a matching query after a zero-match query swaps the indicator for the counter', () => {
+            renderRulesSearch();
+            const input = screen.getByPlaceholderText('Search all rules...');
+
+            typeQuery('zzqxnotarule');
+            expect(document.querySelector('.rules-search-no-matches')).not.toBeNull();
+
+            fireEvent.change(input, { target: { value: 'movement' } });
+
+            expect(document.querySelector('.rules-search-no-matches')).toBeNull();
+            expect(document.querySelector('.match-count-display')).not.toBeNull();
+        });
+
+        it('clearing the query via Escape removes the indicator', () => {
+            renderRulesSearch();
+            const input = screen.getByPlaceholderText('Search all rules...');
+
+            typeQuery('zzqxnotarule');
+            expect(document.querySelector('.rules-search-no-matches')).not.toBeNull();
+
+            fireEvent.keyDown(input, { key: 'Escape' });
+
+            expect(input.value).toBe('');
+            expect(document.querySelector('.rules-search-no-matches')).toBeNull();
+        });
+    });
+
     // Regression: the sticky search bar is a bare <div> (no <form>), so
     // print.css's form-based hide list never matched it and the input +
     // match counter + ▲▼ nav leaked into print output. The no-print utility
