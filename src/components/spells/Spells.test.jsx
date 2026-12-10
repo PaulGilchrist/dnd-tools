@@ -493,6 +493,16 @@ describe('Spells — copy link feedback', () => {
     expect(screen.getByLabelText('Link to copy manually')).toBeInTheDocument();
     warn.mockRestore();
   });
+
+  // Regression: the share row is interactive chrome (Copy-link button +
+  // manual-copy fallback) that used to leak into print output — same class
+  // as the navbar/rules-search leaks. The no-print utility class
+  // (print.css: body .no-print { display: none }) is the lock.
+  it('marks the share row no-print so interactive chrome stays out of print output', () => {
+    const { container } = render(spellsElement());
+
+    expect(container.querySelector('.spell-share')).toHaveClass('no-print');
+  });
 });
 
 // Regression: the list wrapper and the inner card used to share id=<index>

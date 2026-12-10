@@ -152,7 +152,7 @@ function Spells() {
         <>
             <SpellFilter filter={filter} onFilterChange={setFilter} />
 
-            <div className="spell-share">
+            <div className="spell-share no-print">
                 <button type="button" className="btn btn-sm btn-outline-primary" onClick={copyLink}>
                     <i className="fa-solid fa-link" aria-hidden="true"></i> Copy link
                 </button>

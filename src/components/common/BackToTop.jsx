@@ -22,7 +22,7 @@ function BackToTop() {
     return (
         <button
             type="button"
-            className="back-to-top"
+            className="back-to-top no-print"
             aria-label="Back to top"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         >

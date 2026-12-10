@@ -177,4 +177,16 @@ describe('RulesSearch', () => {
             expect(document.querySelector('.match-count-display').textContent.trim()).toBe('1 / 1');
         });
     });
+
+    // Regression: the sticky search bar is a bare <div> (no <form>), so
+    // print.css's form-based hide list never matched it and the input +
+    // match counter + ▲▼ nav leaked into print output. The no-print utility
+    // class (print.css: body .no-print { display: none }) is the lock.
+    describe('print chrome (no-print)', () => {
+        it('marks the sticky search container no-print', () => {
+            const { container } = renderRulesSearch();
+
+            expect(container.querySelector('.rules-search-container')).toHaveClass('no-print');
+        });
+    });
 });

@@ -150,7 +150,7 @@ function RulesSearch({ rules, ruleVersion }) {
 
     return (
         <div className="rules-search-wrapper">
-            <div className="rules-search-container">
+            <div className="rules-search-container no-print">
                 <div className="search-input-wrapper">
                     <input
                         type="text"
