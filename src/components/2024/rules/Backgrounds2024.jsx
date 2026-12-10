@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { use2024Backgrounds } from '../../../data/dataService';
+import Only2024ContentNotice from '../../common/Only2024ContentNotice';
 
 /**
  * One labelled line, omitted entirely when the value is absent.
@@ -46,6 +47,7 @@ function Backgrounds2024() {
 
     return (
         <div className="list">
+            <Only2024ContentNotice />
             <div className="page-header">
                 <h1 className="card-title">Backgrounds</h1>
                 <div className="page-description">A background represents the character&apos;s origins and life before becoming an adventurer. Each background provides ability score increases, a feat, skill proficiencies, tool proficiencies, and starting equipment options.</div>

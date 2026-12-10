@@ -6,11 +6,20 @@ vi.mock('../../data/dataService', () => ({
     useWeaponMastery2024: vi.fn(),
 }));
 
+// The page renders Only2024ContentNotice, which reads the rule version from context.
+// Mutable-state mock (ErrorBoundary.test.jsx pattern): flip the object, then render fresh.
+const mockRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
+
+vi.mock('../../context/RuleVersionContext', () => ({
+    useRuleVersion: vi.fn(() => mockRuleVersionState),
+}));
+
 import { useWeaponMastery2024 } from '../../data/dataService';
 
 describe('WeaponMastery2024', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        mockRuleVersionState.ruleVersion = '5e';
     });
 
     it('shows loading state when data is loading', () => {
@@ -91,6 +100,48 @@ describe('WeaponMastery2024', () => {
 
         const firstWeapon = document.querySelector('.weapon-mastery-item');
         expect(heading.compareDocumentPosition(firstWeapon)
+            & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('shows the 2024-only banner when the rule version is 5e', () => {
+        useWeaponMastery2024.mockReturnValue({
+            data: [{ name: 'Cleave', description: 'Description 1' }],
+            loading: false
+        });
+
+        render(<WeaponMastery2024 />);
+
+        const notice = screen.getByTestId('only-2024-content-notice');
+        expect(notice).toHaveTextContent('2024 rules');
+    });
+
+    it('hides the 2024-only banner when the rule version is 2024', () => {
+        mockRuleVersionState.ruleVersion = '2024';
+        useWeaponMastery2024.mockReturnValue({
+            data: [{ name: 'Cleave', description: 'Description 1' }],
+            loading: false
+        });
+
+        render(<WeaponMastery2024 />);
+
+        expect(screen.queryByTestId('only-2024-content-notice')).toBeNull();
+        // Page content still renders without the banner.
+        expect(screen.getByRole('heading', { level: 1, name: 'Weapon Mastery' })).toBeInTheDocument();
+        expect(screen.getByText('Cleave')).toBeInTheDocument();
+    });
+
+    it('renders the 2024-only banner above the page header', () => {
+        useWeaponMastery2024.mockReturnValue({
+            data: [{ name: 'Cleave', description: 'Description 1' }],
+            loading: false
+        });
+
+        render(<WeaponMastery2024 />);
+
+        // Document-order lock (jsdom has no geometry): the banner precedes the page-header.
+        const notice = screen.getByTestId('only-2024-content-notice');
+        const pageHeader = document.querySelector('.page-header');
+        expect(notice.compareDocumentPosition(pageHeader)
             & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 });

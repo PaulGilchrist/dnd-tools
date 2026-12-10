@@ -1,4 +1,5 @@
 import { useWeaponMastery2024 } from '../../data/dataService';
+import Only2024ContentNotice from '../common/Only2024ContentNotice';
 import './WeaponMastery2024.css';
 
 function WeaponMastery2024() {
@@ -10,6 +11,8 @@ function WeaponMastery2024() {
 
     return (
         <div className="list">
+            {/* Above the page-header, matching the sibling pages' top-of-page banner placement. */}
+            <Only2024ContentNotice />
             {/* Same page-header pattern as Backgrounds2024 / Maneuvers2024 — global classes, no new CSS. */}
             <div className="page-header">
                 <h1 className="card-title">Weapon Mastery</h1>

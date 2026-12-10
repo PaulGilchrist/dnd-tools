@@ -6,11 +6,19 @@ vi.mock('../../../data/dataService', () => ({
     use2024Backgrounds: vi.fn(),
 }));
 
+// The page renders Only2024ContentNotice, which reads the rule version from context.
+const mockRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
+
+vi.mock('../../../context/RuleVersionContext', () => ({
+    useRuleVersion: vi.fn(() => mockRuleVersionState),
+}));
+
 import { use2024Backgrounds } from '../../../data/dataService';
 
 describe('Backgrounds2024', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        mockRuleVersionState.ruleVersion = '5e';
     });
 
     it('shows loading state when data is loading', () => {

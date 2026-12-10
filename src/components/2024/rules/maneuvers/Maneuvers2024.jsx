@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { use2024Maneuvers } from '../../../../data/dataService';
+import Only2024ContentNotice from '../../../common/Only2024ContentNotice';
 import Maneuver2024 from './Maneuver2024';
 import './Maneuvers2024.css';
 
@@ -50,6 +51,7 @@ function Maneuvers2024() {
 
     return (
         <div className="list">
+            <Only2024ContentNotice />
             <div className="page-header">
                 <h1 className="card-title">Maneuvers</h1>
                 <div className="page-description">Battle Master fighters learn martial maneuvers — attacks and defensive options that expend a Superiority Die. You learn a number of maneuvers at certain levels, and learn more as you advance. Each die is expended to fuel a maneuver and regained when you finish a Short or Long Rest.</div>

@@ -1,0 +1,13 @@
+/* 2024-only content notice — built on Bootstrap's alert utilities,
+   scoped to this component to avoid global bleed (pattern: DeepLinkHiddenNotice.css) */
+.only-2024-content-notice {
+    align-items: center;
+    display: flex;
+    gap: 0.75rem;
+    margin: 0.75rem auto;
+    max-width: 1000px;
+}
+
+.only-2024-content-notice-text {
+    flex: 1;
+}

@@ -7,6 +7,13 @@ vi.mock('../../../../data/dataService', () => ({
     use2024Maneuvers: vi.fn(),
 }));
 
+// The page renders Only2024ContentNotice, which reads the rule version from context.
+const mockRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
+
+vi.mock('../../../../context/RuleVersionContext', () => ({
+    useRuleVersion: vi.fn(() => mockRuleVersionState),
+}));
+
 const MANEUVERS = [
     { name: 'Ambush', description: 'Stealth or Initiative.', actionType: 'skill_check' },
     { name: 'Parry', description: 'Reduce damage.', actionType: 'reaction' },
