@@ -67,5 +67,3 @@ Seeds for the next `e2e-explore` cycle:
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **(2026-12-10, run 10) Command palette: hyphenated queries match nothing** — the palette substring-matches DISPLAY names, so the URL-index form of a name (`arcane-hand`, `boon-of-fate`) returns "No matches" even when the entity exists under the active version ("Arcane Hand", "Boon Of Fate" resolve with spaces). Users who learn entity keys from deep links / URLs will type the hyphenated form and hit a dead end with no hint why. Suggested fix: normalize `-`↔space (and collapse whitespace) on BOTH the query and the indexed names in the palette's match function (likely `src/hooks/useSearchIndex.js` or the CommandPalette filter), or index the slug form alongside the display name. Keep the existing relevance tiers intact. Probe after: `arcane hand` and `arcane-hand` both resolve under 5e; `boon-of-fate`/`boon of fate` under 2024.

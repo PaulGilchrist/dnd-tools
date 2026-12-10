@@ -17,35 +17,54 @@ import { slugifyRaceName } from '../utils/raceUtils';
 export const MAX_RESULTS = 50;
 
 /**
+ * Match normalization for palette queries and entry names: hyphens and spaces
+ * are EQUIVALENT, so the URL-index form of a name ("arcane-hand") matches its
+ * display name ("Arcane Hand") and vice versa; repeated whitespace collapses,
+ * so "arcane  hand" matches too. Applied to BOTH sides, the equivalence is
+ * symmetric and the relevance-tier semantics are unchanged (names without
+ * hyphens/whitespace runs normalize to their lowercase form — identity).
+ * @param {string} text - raw query or entry name
+ * @returns {string} lowercase, hyphens→spaces, whitespace-collapsed, trimmed
+ */
+function normalizeForMatch(text) {
+    return text
+        .toLowerCase()
+        .replace(/-/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+/**
  * Relevance tiers for palette matches: 0 = exact name match, 1 = name starts
- * with the query, 2 = any other (substring) match. Case-insensitive; `q` is
- * expected trimmed/lowercased by the caller.
+ * with the query, 2 = any other (substring) match. Normalization-aware; `q` is
+ * expected normalized (see `normalizeForMatch`) by the caller.
  * @param {string} name - entry name
  * @param {string} q - normalized query
  * @returns {number} relevance tier (lower = more relevant)
  */
 function relevanceTier(name, q) {
-    const lowerName = name.toLowerCase();
-    if (lowerName === q) return 0;
-    if (lowerName.startsWith(q)) return 1;
+    const normalized = normalizeForMatch(name);
+    if (normalized === q) return 0;
+    if (normalized.startsWith(q)) return 1;
     return 2;
 }
 
 /**
- * Filters palette entries by `query` (case-insensitive substring of the name;
+ * Filters palette entries by `query` (case-insensitive substring of the name,
+ * hyphens and spaces equivalent on both sides — see `normalizeForMatch`;
  * an empty or whitespace-only query matches everything, unchanged) and sorts
  * the matches by relevance: exact name match first, then prefix matches, then
  * remaining substring matches. The tier comparison falls back to the ORIGINAL
  * data order, so ranking is deterministic and stable within a tier — it does
  * not rely on the engine's sort stability. Pure function; exported for tests.
  * @param {Array<{type: string, name: string, path: string}>} entries - data-ordered index
- * @param {string} query - raw query (trimmed + lowercased internally)
+ * @param {string} query - raw query (normalized internally)
  * @returns {Array<{type: string, name: string, path: string}>} ranked matches
  */
 export function rankMatches(entries, query) {
-    const q = query.trim().toLowerCase();
+    const q = normalizeForMatch(query);
     const matched = q
-        ? entries.filter((entry) => entry.name.toLowerCase().includes(q))
+        ? entries.filter((entry) => normalizeForMatch(entry.name).includes(q))
         : entries;
     if (!q) {
         return matched;
@@ -78,12 +97,14 @@ export function rankMatches(entries, query) {
  * (Races.jsx), and the maneuvers lane on slugify(name) (Maneuvers2024.jsx).
  *
  * Filters entries by `query` via `rankMatches` (case-insensitive substring of
- * the name, relevance-ranked: exact > prefix > substring, stable within tier)
+ * the name, hyphens and spaces equivalent on both sides; relevance-ranked:
+ * exact > prefix > substring, stable within tier)
  * and returns the display slice alongside the TRUE total match count, so
  * consumers can surface truncation ("Showing 50 of 55 matches") instead of
  * capping silently. The cap applies AFTER ranking, so it keeps the most
  * relevant entries.
  * @param {string} [query] - substring matched against entry names
+ *   (hyphens and spaces equivalent — "arcane-hand" matches "Arcane Hand")
  * @param {number} [maxResults] - display cap (defaults to MAX_RESULTS)
  * @returns {{ results: Array<{type: string, name: string, path: string}>, totalMatches: number }}
  */

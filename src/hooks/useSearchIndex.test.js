@@ -589,6 +589,84 @@ describe('useSearchIndex', () => {
         });
     });
 
+    describe('hyphen/space normalization', () => {
+        const entry = (name, type = 'Spell') => ({
+            type,
+            name,
+            path: `/spells?index=${name.toLowerCase().replace(/\s+/g, '-')}`,
+        });
+
+        it('matches a hyphenated query against a spaced display name', () => {
+            // The URL-index form ("arcane-hand") must resolve the display
+            // name ("Arcane Hand") — the deep-link/URL vocabulary users learn.
+            const entries = [entry('Arcane Hand'), entry('Shield')];
+
+            expect(rankMatches(entries, 'arcane-hand').map((e) => e.name)).toEqual(['Arcane Hand']);
+        });
+
+        it('matches a spaced query against a hyphenated name (same equivalence, other direction)', () => {
+            // Real data: monsters.json carries "Kuo-Toa" — the spaced form
+            // must resolve it exactly like the hyphenated one.
+            const entries = [entry('Kuo-Toa', 'Monster'), entry('Fireball')];
+
+            expect(rankMatches(entries, 'kuo toa').map((e) => e.name)).toEqual(['Kuo-Toa']);
+            expect(rankMatches(entries, 'kuo-toa').map((e) => e.name)).toEqual(['Kuo-Toa']);
+        });
+
+        it('collapses repeated whitespace in the query', () => {
+            const entries = [entry('Arcane Hand')];
+
+            expect(rankMatches(entries, 'arcane  hand').map((e) => e.name)).toEqual(['Arcane Hand']);
+            expect(rankMatches(entries, 'arcane -  hand').map((e) => e.name)).toEqual(['Arcane Hand']);
+        });
+
+        it('preserves tier semantics under normalization (exact > prefix > substring)', () => {
+            // The substring match is FIRST in data order — only the tier
+            // comparison can lift the normalized-exact match above it.
+            const entries = [
+                entry('Greater Arcane Hand'),
+                entry('Arcane Hand of the Void'),
+                entry('Arcane Hand'),
+            ];
+
+            expect(rankMatches(entries, 'arcane-hand').map((e) => e.name)).toEqual([
+                'Arcane Hand',
+                'Arcane Hand of the Void',
+                'Greater Arcane Hand',
+            ]);
+        });
+
+        it('treats a hyphen-only query as empty (hyphens normalize to spaces)', () => {
+            const entries = [entry('Fireball'), entry('Shield')];
+
+            expect(rankMatches(entries, ' - ')).toEqual(entries);
+        });
+
+        it('hook resolves the display-name entity from its hyphenated URL-index form', () => {
+            mockSpellsState.data = [
+                { index: 'arcane-hand', name: 'Arcane Hand' },
+                { index: 'fire-ball', name: 'Fire Ball' },
+            ];
+
+            const { result } = renderHook(() => useSearchIndex('arcane-hand'));
+
+            expect(result.current.results).toEqual([
+                { type: 'Spell', name: 'Arcane Hand', path: '/spells?index=arcane-hand' },
+            ]);
+        });
+
+        it('hook resolves a version-scoped feat from its hyphenated form under 2024', () => {
+            mockRuleVersionState.ruleVersion = '2024';
+            mockFeatsState.data = [{ index: 'boon-of-fate', name: 'Boon Of Fate' }];
+
+            const { result } = renderHook(() => useSearchIndex('boon-of-fate'));
+
+            expect(result.current.results).toEqual([
+                { type: 'Feat', name: 'Boon Of Fate', path: '/rules/feats?index=boon-of-fate' },
+            ]);
+        });
+    });
+
     describe('relevance-ranked hook results', () => {
         it('ranks the exact match first across datasets for "fireball"', () => {
             mockSpellsState.data = [
