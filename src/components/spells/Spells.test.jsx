@@ -6,8 +6,19 @@ import Spells from './Spells';
 const useVersionedDataState = { data: [], loading: false };
 const mockRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
 
-vi.mock('../../hooks/useVersionedData', () => ({
-  useVersionedData: vi.fn(() => useVersionedDataState),
+// importOriginal + spread: useVersionGatedDeepLinkTarget also imports
+// getVersionedDataConfig from this module — a full replacement would leave
+// that export undefined ("no export defined" crash).
+vi.mock('../../hooks/useVersionedData', async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, useVersionedData: vi.fn(() => useVersionedDataState) };
+});
+
+// The sibling-version lookup in useVersionGatedDeepLinkTarget goes through
+// the shared data cache; default resolves to [] (target found in neither
+// version) so tests that don't exercise cross-version deep links are inert.
+vi.mock('../../data/dataServiceCore', () => ({
+  fetchAndCache: vi.fn(() => Promise.resolve([])),
 }));
 
 vi.mock('../../context/RuleVersionContext', () => ({
@@ -69,6 +80,7 @@ vi.mock('../../utils/localStorage', () => {
 
 import { getLocalStorageItem, setLocalStorageItem } from '../../utils/localStorage';
 import { scrollIntoView } from '../../data/utils';
+import { fetchAndCache } from '../../data/dataServiceCore';
 
 const mockSpells = [
   { index: 'fire-bolt', name: 'Fire Bolt', level: 0, school: 'Evocation', classes: [], casting_time: '1 action', ritual: false },
@@ -275,6 +287,104 @@ describe('Spells — deep-link hidden by filters notice', () => {
     // The user-initiated reset is what gets persisted — filters were NOT
     // silently rewritten on load
     expect(setLocalStorageItem).toHaveBeenCalledWith('spellFilter', expect.objectContaining({ name: '' }));
+  });
+});
+
+// Regression: cross-version deep links were a silent no-op — a target that
+// exists only in the OTHER rule version's dataset (e.g. a 2024-only spell
+// under 5e) rendered no card AND no notice. The filter-reset DeepLinkHidden
+// Notice must NOT fire for these (its Reveal cannot uncover a version-gated
+// target); the lane renders a version-aware notice whose switch action goes
+// through the RuleVersionContext setter (never a raw localStorage write).
+describe('Spells — version-gated deep-link notice', () => {
+  const arcaneVigor = { index: 'arcane-vigor', name: 'Arcane Vigor', level: 3, school: 'Evocation', classes: [], casting_time: '1 action', ritual: false };
+  const acidArrow = { index: 'acid-arrow', name: 'Acid Arrow', level: 2, school: 'Evocation', classes: [], casting_time: '1 action', ritual: false };
+
+  const spellsWithTarget = (path) => (
+    <MemoryRouter initialEntries={[path]}><Spells /></MemoryRouter>
+  );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getLocalStorageItem.mockImplementation(() => null);
+    mockRuleVersionState.ruleVersion = '5e';
+    mockRuleVersionState.setRuleVersion = vi.fn();
+    useVersionedDataState.loading = false;
+    fetchAndCache.mockImplementation(() => Promise.resolve([]));
+  });
+
+  it('renders a version-aware notice (not the filter-reset notice) for a 2024-only spell under 5e', async () => {
+    useVersionedDataState.data = mockSpells; // 5e dataset — no arcane-vigor
+    fetchAndCache.mockImplementation((key) =>
+      Promise.resolve(key === 'spells2024' ? [arcaneVigor] : []));
+
+    render(spellsWithTarget('/spells?index=arcane-vigor'));
+
+    const notice = await screen.findByTestId('version-gated-content-notice');
+    expect(notice).toHaveTextContent('Arcane Vigor');
+    expect(notice).toHaveTextContent('2024 rules');
+    expect(notice).not.toHaveTextContent('hidden by your current filters');
+    expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('spell-arcane-vigor')).not.toBeInTheDocument();
+    expect(screen.getByTestId('version-gated-switch')).toHaveTextContent('Switch to 2024');
+  });
+
+  it('switch action goes through the context setter — never a raw localStorage write', async () => {
+    useVersionedDataState.data = mockSpells;
+    fetchAndCache.mockImplementation(() => Promise.resolve([arcaneVigor]));
+
+    render(spellsWithTarget('/spells?index=arcane-vigor'));
+    await screen.findByTestId('version-gated-content-notice');
+
+    fireEvent.click(screen.getByTestId('version-gated-switch'));
+
+    expect(mockRuleVersionState.setRuleVersion).toHaveBeenCalledWith('2024');
+    expect(setLocalStorageItem.mock.calls.every(([key]) => key !== 'ruleVersion')).toBe(true);
+  });
+
+  it('after the version swaps, the notice is gone and the target card renders', async () => {
+    useVersionedDataState.data = mockSpells;
+    fetchAndCache.mockImplementation(() => Promise.resolve([arcaneVigor]));
+
+    const { rerender } = render(spellsWithTarget('/spells?index=arcane-vigor'));
+    await screen.findByTestId('version-gated-content-notice');
+
+    // Simulate the post-switch state: version + version-scoped data swapped.
+    // The mutable mock state is re-read on a FRESH element (rerender with the
+    // same element reference would bail out of the subtree re-render).
+    mockRuleVersionState.ruleVersion = '2024';
+    useVersionedDataState.data = [arcaneVigor];
+    rerender(spellsElement());
+
+    expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
+    expect(screen.getByTestId('spell-arcane-vigor')).toBeInTheDocument();
+  });
+
+  it('symmetrically: a 5e-only spell under 2024 gets 5e wording and a switch-to-5e action', async () => {
+    mockRuleVersionState.ruleVersion = '2024';
+    useVersionedDataState.data = [arcaneVigor]; // 2024 dataset — no acid-arrow
+    fetchAndCache.mockImplementation((key) =>
+      Promise.resolve(key === 'spells' ? [acidArrow] : []));
+
+    render(spellsWithTarget('/spells?index=acid-arrow'));
+
+    const notice = await screen.findByTestId('version-gated-content-notice');
+    expect(notice).toHaveTextContent('Acid Arrow');
+    expect(notice).toHaveTextContent('5e rules');
+    expect(screen.getByTestId('version-gated-switch')).toHaveTextContent('Switch to 5e');
+    expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+  });
+
+  it('renders no notice when the target is absent from BOTH versions', async () => {
+    useVersionedDataState.data = mockSpells;
+    fetchAndCache.mockImplementation(() => Promise.resolve([arcaneVigor]));
+
+    render(spellsWithTarget('/spells?index=nonexistent'));
+
+    // Let the sibling lookup settle before asserting silence.
+    await waitFor(() => expect(fetchAndCache).toHaveBeenCalled());
+    expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
   });
 });
 

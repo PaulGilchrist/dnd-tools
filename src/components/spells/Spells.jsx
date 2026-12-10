@@ -7,10 +7,12 @@ import SpellFilter from './SpellFilter';
 import { filterSpells } from '../../hooks/useSpellFilter';
 import { useSpellPersistence } from '../../hooks/useSpellPersistence';
 import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
+import { useVersionGatedDeepLinkTarget } from '../../hooks/useVersionGatedDeepLinkTarget';
 import { LOCAL_STORAGE_KEYS, getVersionedStorageKey, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import { scrollIntoView } from '../../data/utils';
 import StateMessage from '../common/StateMessage';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
+import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import { useBookmarks } from '../../hooks/useBookmarks';
 import { filterToParams, paramsToFilter } from '../../utils/filterUrl';
 import './Spells.css';
@@ -32,7 +34,7 @@ function loadSpellFilter(filterKey, searchParams) {
 }
 
 function Spells() {
-    const { ruleVersion } = useRuleVersion();
+    const { ruleVersion, setRuleVersion } = useRuleVersion();
     const [searchParams, setSearchParams] = useSearchParams();
 
     // Version-aware storage key for filter
@@ -83,13 +85,18 @@ function Spells() {
         bookmarked: bookmarked.includes(spell.index)
     })) : [];
 
-    // Deep-link target hidden by the active filter(s): surface a notice with
-    // a user-initiated reveal instead of a silent no-op. Filters are never
-    // changed on load — only when the user clicks Reveal.
+    // Deep-link notices, both user-initiated (nothing changes on load): a target
+    // gated out by the ACTIVE rule version gets a version-aware notice — the
+    // filter-reset Reveal cannot uncover it — otherwise DeepLinkHiddenNotice.
+    const versionGatedTarget = useVersionGatedDeepLinkTarget(shownCard, spells, ruleVersion, 'spells');
     const hiddenTarget = useHiddenDeepLinkTarget(shownCard, spells, (spell) => filterSpells(filter, spell));
 
     const revealHiddenTarget = () => {
         setFilter({ ...DEFAULT_SPELL_FILTER });
+        requestAnimationFrame(() => scrollIntoView(shownCard));
+    };
+    const switchToContentVersion = () => {
+        setRuleVersion(versionGatedTarget.contentVersion);
         requestAnimationFrame(() => scrollIntoView(shownCard));
     };
 
@@ -180,7 +187,14 @@ function Spells() {
                 )}
             </div>
 
-            {hiddenTarget && (
+            {versionGatedTarget ? (
+                <VersionGatedContentNotice
+                    targetName={versionGatedTarget.target.name}
+                    contentVersion={versionGatedTarget.contentVersion}
+                    currentVersion={ruleVersion}
+                    onSwitchVersion={switchToContentVersion}
+                />
+            ) : hiddenTarget && (
                 <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />
             )}
 

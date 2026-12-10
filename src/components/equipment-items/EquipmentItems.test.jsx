@@ -25,6 +25,10 @@ vi.mock('../../utils/localStorage', () => {
         LOCAL_STORAGE_KEYS: {
             EQUIPMENT_ITEMS_FILTER: 'equipmentItemsFilter',
             EQUIPMENT_ITEMS_BOOKMARKED: 'equipmentItemsBookmarked',
+            // Real key string — RuleVersionProvider (used via wrap()) reads and
+            // writes this through the mocked string helpers; never mock constant
+            // modules with invented/missing values.
+            RULE_VERSION: 'ruleVersion',
            },
         getLocalStorageItem,
         // Mirrors the real implementation: array passthrough, wrong-type -> []
@@ -837,6 +841,111 @@ describe('EquipmentItems', () => {
             expect(localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER]).toEqual(
                 expect.objectContaining({ category: 'All', property: 'All' })
             );
+        });
+    });
+
+    // Regression: cross-version deep links were a silent no-op — a target
+    // gated out by the ACTIVE rule version (shared dataset, `rules` field)
+    // rendered no card AND no notice. The filter-reset DeepLinkHiddenNotice
+    // must NOT fire for these (its Reveal cannot uncover a version-gated
+    // item); the lane renders a version-aware notice whose switch action goes
+    // through the real RuleVersionContext setter (wrap() provider).
+    describe('version-gated deep-link notice', () => {
+        const potionOfHealing2024 = {
+            index: 'potion-of-healing-2024',
+            name: 'Potion of Healing',
+            equipment_category: 'Adventuring Gear',
+            cost: { quantity: 1, unit: 'gp' },
+            weight: 0.5,
+            rules: '2024',
+        };
+        const potionOfHealing5e = {
+            index: 'potion-of-healing-5e',
+            name: 'Potion of Healing',
+            equipment_category: 'Adventuring Gear',
+            cost: { quantity: 1, unit: 'gp' },
+            weight: 0.5,
+            rules: '5e',
+        };
+
+        const seedIndex = (index) => {
+            useSearchParams.mockReturnValue([new URLSearchParams(`index=${index}`), vi.fn()]);
+        };
+
+        beforeEach(() => {
+            useEquipment.mockReturnValue({
+                data: [...mockEquipment, potionOfHealing2024, potionOfHealing5e],
+                loading: false,
+            });
+            useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
+        });
+
+        it('renders the version-aware notice (not the filter-reset notice) for a 2024-only item under 5e', () => {
+            seedIndex('potion-of-healing-2024');
+
+            render(wrap(<EquipmentItems />));
+
+            const notice = screen.getByTestId('version-gated-content-notice');
+            expect(notice).toHaveTextContent('Potion of Healing');
+            expect(notice).toHaveTextContent('2024 rules');
+            expect(notice).not.toHaveTextContent('hidden by your current filters');
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            // The gated item is not in the rendered list while gated out
+            expect(screen.queryByTestId('item-potion-of-healing-2024')).not.toBeInTheDocument();
+            expect(screen.getByTestId('version-gated-switch')).toHaveTextContent('Switch to 2024');
+        });
+
+        it('switch action flips the rule version via the context setter and reveals the item', async () => {
+            seedIndex('potion-of-healing-2024');
+
+            render(wrap(<EquipmentItems />));
+
+            // Let the mount-time deep-link scroll no-op land, then clear so
+            // the post-switch assertion isolates the switch-triggered scroll.
+            await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+            scrollIntoView.mockClear();
+
+            fireEvent.click(screen.getByTestId('version-gated-switch'));
+
+            // Notice gone; the item now matches the active version and renders
+            expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
+            expect(screen.getByTestId('item-potion-of-healing-2024')).toBeInTheDocument();
+            await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('potion-of-healing-2024'));
+            // Version persisted as the raw-string key through the context setter
+            expect(localStorageModule.setLocalStorageString).toHaveBeenCalledWith('ruleVersion', '2024');
+        });
+
+        it('symmetrically: a 5e-only item under 2024 gets 5e wording and a switch-to-5e action', () => {
+            localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.RULE_VERSION] = '2024';
+            seedIndex('potion-of-healing-5e');
+
+            render(wrap(<EquipmentItems />));
+
+            const notice = screen.getByTestId('version-gated-content-notice');
+            expect(notice).toHaveTextContent('5e rules');
+            expect(screen.getByTestId('version-gated-switch')).toHaveTextContent('Switch to 5e');
+
+            fireEvent.click(screen.getByTestId('version-gated-switch'));
+
+            expect(screen.getByTestId('item-potion-of-healing-5e')).toBeInTheDocument();
+            expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
+        });
+
+        it('version notice wins over the filter-reset notice when both would apply', () => {
+            // The target fails BOTH the user name filter and the version gate:
+            // only the version notice may render — a filter Reveal cannot
+            // uncover a version-gated item, so the filter notice would stick.
+            const store = localStorageModule.__getMockStore();
+            store[LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER] = {
+                category: 'All', bookmarked: 'All', name: 'zzz-no-match', property: 'All', range: 'All',
+            };
+            getLocalStorageItem.mockImplementation((key) => store[key] ?? null);
+            seedIndex('potion-of-healing-2024');
+
+            render(wrap(<EquipmentItems />));
+
+            expect(screen.getByTestId('version-gated-content-notice')).toBeInTheDocument();
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
         });
     });
  });

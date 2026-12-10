@@ -7,6 +7,7 @@ import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import { matchesBookmarkedFilter } from '../../utils/bookmarkedFilter';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
+import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import EquipmentItem from './EquipmentItem';
 import EquipmentFilterForm from './EquipmentFilterForm';
 import WeaponPropertyDescription from './WeaponPropertyDescription';
@@ -64,7 +65,7 @@ function filterByRuleVersion(equipmentItem, ruleVersion) {
 }
 
 function EquipmentItems() {
-    const { ruleVersion } = useRuleVersion();
+    const { ruleVersion, setRuleVersion } = useRuleVersion();
     const [filter, setFilter] = useState(() => {
         const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER);
         if (savedFilter) {
@@ -143,12 +144,26 @@ function EquipmentItems() {
     // changed on load — only when the user clicks Reveal.
     const hiddenTarget = useHiddenDeepLinkTarget(shownCardIndex, processedItems, (item) => showEquipmentItem(item, filter));
 
+    // Deep-link target gated out by the ACTIVE rule version (single shared
+    // dataset, `rules` field): version notice wins over the filter-reset
+    // notice — revealing filters cannot uncover a version-gated item.
+    // Shape matches useVersionGatedDeepLinkTarget: { target, contentVersion }.
+    const gatedItem = shownCardIndex
+        ? processedItems.find((item) => item.index === shownCardIndex && !filterByRuleVersion(item, ruleVersion)) || null
+        : null;
+    const versionGatedTarget = gatedItem ? { target: gatedItem, contentVersion: gatedItem.rules } : null;
+
     const revealHiddenTarget = () => {
         const nextFilter = { ...DEFAULT_EQUIPMENT_FILTER };
         setFilter(nextFilter);
         // This lane persists filters through onFilterChange (not an effect),
         // so the user-initiated reset must write through explicitly.
         filterChanged(nextFilter);
+        requestAnimationFrame(() => scrollIntoView(shownCardIndex));
+    };
+
+    const switchToContentVersion = () => {
+        setRuleVersion(versionGatedTarget.contentVersion);
         requestAnimationFrame(() => scrollIntoView(shownCardIndex));
     };
 
@@ -181,7 +196,14 @@ function EquipmentItems() {
                 getWeaponPropertyDescription={getWeaponPropertyDescription}
             />
 
-            {hiddenTarget && (
+            {versionGatedTarget ? (
+                <VersionGatedContentNotice
+                    targetName={versionGatedTarget.target.name}
+                    contentVersion={versionGatedTarget.contentVersion}
+                    currentVersion={ruleVersion}
+                    onSwitchVersion={switchToContentVersion}
+                />
+            ) : hiddenTarget && (
                 <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />
             )}
 
