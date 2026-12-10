@@ -83,5 +83,4 @@ Depth legend: **deep** = happy path + edge/hostile probes with element-level ver
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **2026-12-09 (run 2) — Legacy `'Bookmarked'` filter value displays as "All".** On magic-items and equipment, a stale persisted `bookmarked:'Bookmarked'` filters correctly (Bookmarked-Only) but the `<select>` shows "All", so the control contradicts the list. Likely files: `src/utils/bookmarkedFilter.js`, the lane filter loaders (`MagicItems.jsx` / `EquipmentItems.jsx` initial state). Suggested approach: normalize the legacy value to `'true'` when loading a saved filter (so predicate and select agree), rather than relying on the predicate carve-out alone.
 - **2026-12-09 (run 2) — Copy link: "Link copied" can linger over the manual-copy fallback.** `copyLink` in `src/components/spells/Spells.jsx` resets `copyFailedUrl` at the start but never `setCopied(false)`, so a denied retry within 2s of a successful copy shows "Link copied" alongside "Couldn't copy the link — copy it manually:". Suggested fix: `setCopied(false)` at the top of `copyLink`.

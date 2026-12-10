@@ -274,17 +274,18 @@ describe('EquipmentFilterForm', () => {
             expect(falseRender.container.querySelector('select[name="bookmarked"]')).toHaveValue('false');
          });
 
-        it("legacy 'Bookmarked' value has no matching option (carve-out parity)", () => {
-            // The pre-parity UI persisted the literal 'Bookmarked'. The new
-            // option set does not offer it, so the select cannot display it
-            // (jsdom falls back to the first option; the monster lane's
-            // SelectFilter behaves identically for the same legacy value).
-            // The value's SEMANTICS are preserved by the predicate carve-out
-            // — locked in bookmarkedFilter.test.js and the lane tests.
-            render(<EquipmentFilterForm {...createProps({ bookmarked: 'Bookmarked' })} />);
-            const select = document.querySelector('select[name="bookmarked"]');
+        it("legacy 'Bookmarked' value displays as Bookmarked Only ('true'), not 'All'", () => {
+            // The pre-parity UI persisted the literal 'Bookmarked'. Lanes
+            // normalize it to 'true' on load, and the form's display-level
+            // normalize is defense-in-depth, so the select reads back 'true'
+            // (Bookmarked Only displayed) instead of falling back to index 0
+            // ("All") and contradicting the list. No option carries the raw
+            // legacy value.
+            const { container } = render(<EquipmentFilterForm {...createProps({ bookmarked: 'Bookmarked' })} />);
+            const select = container.querySelector('select[name="bookmarked"]');
             expect(Array.from(select.options).map((o) => o.value)).not.toContain('Bookmarked');
-            expect(select.value).not.toBe('Bookmarked');
+            expect(select).toHaveValue('true');
+            expect(select.options[select.selectedIndex].textContent).toBe('Bookmarked Only');
          });
       });
 

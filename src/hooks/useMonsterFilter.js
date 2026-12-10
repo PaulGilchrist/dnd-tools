@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../utils/localStorage';
+import { normalizeBookmarkedFilterValue } from '../utils/bookmarkedFilter';
 import { parseChallengeRating } from '../utils/monsterUtils';
 
 // Exported so lanes can reset to the canonical defaults — e.g. the
@@ -33,7 +34,13 @@ export function useMonsterFilter({ initialFilter } = {}) {
         const savedFilter = getLocalStorageItem(storageKey);
         if (savedFilter) {
             try {
-                return sanitizeFilter(MONSTER_DEFAULT_FILTER, savedFilter);
+                const sanitized = sanitizeFilter(MONSTER_DEFAULT_FILTER, savedFilter);
+                // Normalize the legacy pre-refactor 'Bookmarked' value to
+                // 'true' (same Bookmarked Only meaning — this lane's pre-
+                // refactor FilterControls persisted the literal) so the
+                // select and showMonster agree; the mount-time save below
+                // persists the normalized value.
+                return { ...sanitized, bookmarked: normalizeBookmarkedFilterValue(sanitized.bookmarked) };
             } catch (e) {
                 console.error('Failed to parse saved filter:', e);
             }

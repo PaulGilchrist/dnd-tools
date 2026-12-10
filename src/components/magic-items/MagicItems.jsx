@@ -4,7 +4,7 @@ import { useMagicItems } from '../../data/dataServiceHooks';
 import { scrollIntoView } from '../../data/utils';
 import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
-import { matchesBookmarkedFilter } from '../../utils/bookmarkedFilter';
+import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import MagicItemCard from '../common/MagicItemCard';
 import MagicItemSections from '../common/MagicItemSections';
@@ -85,7 +85,12 @@ function MagicItems() {
         const savedFilter = getLocalStorageItem(filterKey);
         if (savedFilter) {
             try {
-                return sanitizeFilter(defaultFilter, savedFilter);
+                const sanitized = sanitizeFilter(defaultFilter, savedFilter);
+                // Normalize the legacy pre-refactor 'Bookmarked' value to
+                // 'true' (same Bookmarked Only meaning) so the select and
+                // the predicate agree; the mount-time save below persists
+                // the normalized value.
+                return { ...sanitized, bookmarked: normalizeBookmarkedFilterValue(sanitized.bookmarked) };
             } catch (e) {
                 console.error('Error parsing saved filter:', e);
             }

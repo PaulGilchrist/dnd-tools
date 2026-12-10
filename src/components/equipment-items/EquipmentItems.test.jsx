@@ -61,6 +61,10 @@ vi.mock('react-router-dom', () => {
 vi.mock('./EquipmentFilterForm', () => ({
     default: vi.fn(({ filter, setFilter, onFilterChange }) => (
         <div data-testid="equipment-filter-form">
+            {/* The real form renders a bookmarked <select> from this value;
+                exposing it lets lane tests assert the loaded/normalized
+                filter value the select would display. */}
+            <span data-testid="bookmarked-value">{filter.bookmarked}</span>
             <button
                 data-testid="filter-category"
                 onClick={() => {
@@ -493,15 +497,25 @@ describe('EquipmentItems', () => {
             expect(screen.queryByTestId('item-longsword')).not.toBeInTheDocument();
           });
 
-        it("legacy 'Bookmarked' value keeps its Bookmarked Only meaning (carve-out)", async () => {
-            // Persisted by the pre-parity UI (<option>Bookmarked</option>);
-            // must not regress to a no-op or invert.
+        it("legacy 'Bookmarked' value loads normalized to 'true' (Bookmarked Only)", async () => {
+            // Persisted by the pre-parity UI (<option>Bookmarked</option>).
+            // The lane normalizes it to 'true' on load: the select-facing
+            // filter value is 'true' (Bookmarked Only displayed, not the
+            // "All" fallback), the list shows only bookmarked items, and
+            // the mount-time persistence writes the normalized value back.
             seedFilterAndBookmarks('Bookmarked');
 
             render(wrap(<EquipmentItems />));
             await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('1'));
             expect(screen.getByTestId('item-backpack')).toBeInTheDocument();
             expect(screen.queryByTestId('item-longsword')).not.toBeInTheDocument();
+            // The select-facing filter value is the normalized 'true', never
+            // the raw legacy value
+            expect(screen.getByTestId('bookmarked-value')).toHaveTextContent('true');
+            // Normalization persisted to the filter key
+            await waitFor(() => expect(
+                localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER].bookmarked
+            ).toBe('true'));
           });
 
         it("'All' shows both bookmarked and unbookmarked items", async () => {

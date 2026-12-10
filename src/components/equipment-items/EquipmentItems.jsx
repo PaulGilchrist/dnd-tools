@@ -5,7 +5,7 @@ import { scrollIntoView } from '../../data/utils';
 import { useRuleVersion } from '../../context/RuleVersionContext';
 import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
-import { matchesBookmarkedFilter } from '../../utils/bookmarkedFilter';
+import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import EquipmentItem from './EquipmentItem';
@@ -69,7 +69,11 @@ function EquipmentItems() {
     const [filter, setFilter] = useState(() => {
         const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER);
         if (savedFilter) {
-            return sanitizeFilter ? sanitizeFilter(DEFAULT_EQUIPMENT_FILTER, savedFilter) : savedFilter;
+            const sanitized = sanitizeFilter ? sanitizeFilter(DEFAULT_EQUIPMENT_FILTER, savedFilter) : savedFilter;
+            // Normalize the legacy pre-refactor 'Bookmarked' value to 'true'
+            // (same Bookmarked Only meaning) so the select and the predicate
+            // agree; the mount-time effect below persists the normalized value.
+            return { ...sanitized, bookmarked: normalizeBookmarkedFilterValue(sanitized.bookmarked) };
         }
         return { ...DEFAULT_EQUIPMENT_FILTER };
     });
@@ -119,7 +123,11 @@ function EquipmentItems() {
                 }
             } else {
                 const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER);
-                if (!savedFilter) {
+                // Persist the filter on mount when nothing is stored, or when
+                // load-time normalization changed the saved value (legacy
+                // bookmarked 'Bookmarked' -> 'true'), so storage and the
+                // <select> agree after the next reload.
+                if (!savedFilter || savedFilter.bookmarked !== filter.bookmarked) {
                     setLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER, filter);
                 }
             }

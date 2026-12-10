@@ -164,6 +164,26 @@ describe('MagicItems2024FilterForm', () => {
         expect(Array.from(bookmarkedSelect.options).map((o) => o.textContent)).toEqual(['All', 'Bookmarked Only', 'Not Bookmarked']);
     });
 
+    it("legacy 'Bookmarked' value displays as Bookmarked Only ('true'), not 'All'", () => {
+        // The pre-parity UI persisted the literal 'Bookmarked'. Lanes
+        // normalize it to 'true' on load, and the form's display-level
+        // normalize is defense-in-depth, so the select reads back 'true'
+        // (Bookmarked Only displayed) instead of falling back to index 0
+        // ("All") and contradicting the list. No option carries the raw
+        // legacy value.
+        const { container } = render(
+            <MagicItems2024FilterForm
+                filter={createFilter({ bookmarked: 'Bookmarked' })}
+                setFilter={mockSetFilter}
+                onFilterChange={mockOnFilterChange}
+            />
+        );
+        const bookmarkedSelect = container.querySelector('select[name="bookmarked"]');
+        expect(Array.from(bookmarkedSelect.options).map((o) => o.value)).not.toContain('Bookmarked');
+        expect(bookmarkedSelect).toHaveValue('true');
+        expect(bookmarkedSelect.options[bookmarkedSelect.selectedIndex].textContent).toBe('Bookmarked Only');
+    });
+
     it('calls setFilter and onFilterChange when bookmarked changes', () => {
         render(
             <MagicItems2024FilterForm

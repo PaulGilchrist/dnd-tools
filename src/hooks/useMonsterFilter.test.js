@@ -15,7 +15,7 @@ vi.mock('../utils/localStorage', () => ({
         return baseKey;
     },
     getLocalStorageItem: (key) => mockGetLocalStorageItem(key),
-    setLocalStorageItem: () => mockSetLocalStorageItem(),
+    setLocalStorageItem: (...args) => mockSetLocalStorageItem(...args),
     // Mirrors the real implementation: only DEFAULT keys are copied from the
     // saved object, so stale keys from removed filter UIs are dropped.
     sanitizeFilter: (defaults, saved) => {
@@ -55,7 +55,21 @@ describe('useMonsterFilter', () => {
         const savedFilter = { bookmarked: 'Bookmarked', name: 'goblin' };
         mockGetLocalStorageItem.mockReturnValueOnce(savedFilter);
         const { result } = renderHook(() => useMonsterFilter());
-        expect(result.current.filter).toMatchObject(savedFilter);
+        // The legacy 'Bookmarked' value loads normalized to 'true' (same
+        // Bookmarked Only meaning, and the value the bookmarked <select>
+        // can actually display); other saved fields load unchanged.
+        expect(result.current.filter).toMatchObject({ bookmarked: 'true', name: 'goblin' });
+    });
+
+    it('persists the normalized legacy bookmarked value on mount', () => {
+        mockGetLocalStorageItem.mockReturnValueOnce({ bookmarked: 'Bookmarked', name: 'goblin' });
+        renderHook(() => useMonsterFilter());
+        // The hook's mount-time save writes the normalized filter, so the
+        // stored value and the <select> agree after the next reload.
+        expect(mockSetLocalStorageItem).toHaveBeenCalledWith(
+            'monsterFilter',
+            expect.objectContaining({ bookmarked: 'true', name: 'goblin' })
+        );
     });
 
     // Regression (2026-12-09): the environment filter UI was removed in

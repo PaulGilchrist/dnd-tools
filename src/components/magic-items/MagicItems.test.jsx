@@ -68,6 +68,10 @@ vi.mock('../2024/magic-items/MagicItems2024FilterForm', () => ({
                 value={filter.name}
                 onChange={(e) => setFilter({ ...filter, name: e.target.value })}
             />
+            {/* The real form renders a bookmarked <select> from this value;
+                exposing it lets lane tests assert the loaded/normalized
+                filter value the select would display. */}
+            <span data-testid="bookmarked-value">{filter.bookmarked}</span>
         </div>
     )),
 }));
@@ -394,9 +398,12 @@ describe('MagicItems', () => {
             expect(screen.getByTestId('magic-item-card-item2')).toBeInTheDocument();
         });
 
-        it("legacy 'Bookmarked' value keeps its Bookmarked Only meaning (carve-out)", () => {
-            // Persisted by the pre-parity UI (<option>Bookmarked</option>);
-            // must not regress to a no-op or invert.
+        it("legacy 'Bookmarked' value loads normalized to 'true' (Bookmarked Only)", () => {
+            // Persisted by the pre-parity UI (<option>Bookmarked</option>).
+            // The lane normalizes it to 'true' on load, so the filter form's
+            // select reads 'true' (Bookmarked Only displayed, not the "All"
+            // fallback), the list still shows only bookmarked items, and the
+            // normalization is persisted by the mount-time filter save.
             mockGetLocalStorageItem.mockImplementation((key) => {
                 if (key === 'magicItemsFilter') return itemFilter('Bookmarked');
                 if (key === 'magicItemsBookmarked') return ['item2'];
@@ -405,8 +412,17 @@ describe('MagicItems', () => {
 
             renderWithRouter(<MagicItems />);
 
+            // Bookmarked Only semantics preserved
             expect(screen.queryByTestId('magic-item-card-item1')).not.toBeInTheDocument();
             expect(screen.getByTestId('magic-item-card-item2')).toBeInTheDocument();
+            // The select-facing filter value is the normalized 'true', never
+            // the raw legacy value
+            expect(screen.getByTestId('bookmarked-value')).toHaveTextContent('true');
+            // Normalization persisted
+            expect(mockSetLocalStorageItem).toHaveBeenCalledWith(
+                'magicItemsFilter',
+                expect.objectContaining({ bookmarked: 'true' })
+            );
         });
 
         it("'All' shows both bookmarked and unbookmarked items", () => {

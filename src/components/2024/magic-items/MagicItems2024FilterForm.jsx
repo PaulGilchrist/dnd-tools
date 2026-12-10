@@ -1,5 +1,5 @@
 import SelectFilter from '../../monsters/SelectFilter';
-import { BOOKMARKED_FILTER_OPTIONS } from '../../../utils/bookmarkedFilter';
+import { BOOKMARKED_FILTER_OPTIONS, normalizeBookmarkedFilterValue } from '../../../utils/bookmarkedFilter';
 
 function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
     const handleNameChange = (e) => {
@@ -111,12 +111,14 @@ function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
 
             {/* Bookmarked — shares the monster lane's option set (All /
                 Bookmarked Only / Not Bookmarked) via the same SelectFilter
-                control; legacy persisted 'Bookmarked' values keep their
-                Bookmarked Only meaning in showMagicItem's predicate. */}
+                control. The lane normalizes the legacy persisted 'Bookmarked'
+                value to 'true' on load; the normalize call here is display-
+                level defense-in-depth so the select always shows the option
+                matching the predicate's semantics. */}
             <SelectFilter
                 label="Bookmarked"
                 name="bookmarked"
-                value={filter.bookmarked ?? 'All'}
+                value={normalizeBookmarkedFilterValue(filter.bookmarked) ?? 'All'}
                 options={BOOKMARKED_FILTER_OPTIONS}
                 onChange={handleBookmarkedChange}
             />

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { BOOKMARKED_FILTER_OPTIONS, matchesBookmarkedFilter } from './bookmarkedFilter';
+import { BOOKMARKED_FILTER_OPTIONS, matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from './bookmarkedFilter';
 
 // Locks the bookmarked-filter option vocabulary + predicate semantics shared
 // by the magic-items and equipment lanes. The canonical pattern lives in the
@@ -63,5 +63,31 @@ describe('matchesBookmarkedFilter', () => {
         expect(matchesBookmarkedFilter(undefined, 'true')).toBe(false);
         expect(matchesBookmarkedFilter(undefined, 'Bookmarked')).toBe(false);
         expect(matchesBookmarkedFilter(undefined, 'All')).toBe(true);
+    });
+});
+
+// Load-time normalization: lanes convert the legacy persisted 'Bookmarked'
+// value to 'true' when loading a saved filter, so the <select> (options
+// All/'true'/'false') displays the option matching the predicate instead of
+// falling back to "All". The predicate carve-out above stays as defense-in-
+// depth for values that reach showMagicItem/showEquipmentItem/showMonster
+// without passing through a lane's load path.
+describe('normalizeBookmarkedFilterValue', () => {
+    it("converts the legacy 'Bookmarked' value to 'true' (Bookmarked Only)", () => {
+        expect(normalizeBookmarkedFilterValue('Bookmarked')).toBe('true');
+    });
+
+    it('passes the current vocabulary values through unchanged', () => {
+        expect(normalizeBookmarkedFilterValue('All')).toBe('All');
+        expect(normalizeBookmarkedFilterValue('true')).toBe('true');
+        expect(normalizeBookmarkedFilterValue('false')).toBe('false');
+    });
+
+    it('passes missing and unknown values through unchanged (surgical normalization)', () => {
+        // undefined reaches the forms' `?? 'All'` fallback; unknown values
+        // keep the predicate's require-bookmark semantics — only the legacy
+        // literal is rewritten.
+        expect(normalizeBookmarkedFilterValue(undefined)).toBeUndefined();
+        expect(normalizeBookmarkedFilterValue('Yes')).toBe('Yes');
     });
 });
