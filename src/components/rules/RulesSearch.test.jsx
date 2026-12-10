@@ -272,6 +272,53 @@ describe('RulesSearch', () => {
         });
     });
 
+    // Regression (duplicate match counters, 2026-12-10): the sticky bar used
+    // to render TWO counters with identical info — .match-counter ("X of N",
+    // inside the input wrapper) AND .match-count-display ("X / N", inside the
+    // ▲▼ nav row). The nav-row one is the more discoverable; the input-wrapper
+    // counter and its CSS were removed. Lock the single-counter contract.
+    describe('single match counter', () => {
+        it('renders exactly one counter (.match-count-display, none .match-counter) with a query active', () => {
+            renderRulesSearch();
+
+            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
+                target: { value: 'movement' }
+            });
+
+            expect(document.querySelectorAll('.match-count-display')).toHaveLength(1);
+            expect(document.querySelector('.match-counter')).toBeNull();
+        });
+
+        it('the surviving counter updates live when navigating matches via the ▼ button', () => {
+            renderRulesSearch();
+
+            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
+                target: { value: 'movement' }
+            });
+            expect(document.querySelector('.match-count-display').textContent.trim()).toBe('1 / 3');
+
+            stubGeometry('special-types-of-movement');
+            const buttons = document.querySelectorAll('.rules-navigation button');
+            fireEvent.click(buttons[1]);
+
+            expect(document.querySelector('.match-count-display').textContent.trim()).toBe('2 / 3');
+        });
+
+        it('clearing the query via Escape removes the counter from the DOM', () => {
+            renderRulesSearch();
+
+            const input = screen.getByPlaceholderText('Search all rules...');
+            fireEvent.change(input, { target: { value: 'movement' } });
+            expect(document.querySelector('.match-count-display')).not.toBeNull();
+
+            fireEvent.keyDown(input, { key: 'Escape' });
+
+            expect(input.value).toBe('');
+            expect(document.querySelector('.match-count-display')).toBeNull();
+            expect(document.querySelector('.match-counter')).toBeNull();
+        });
+    });
+
     // Regression: the sticky search bar is a bare <div> (no <form>), so
     // print.css's form-based hide list never matched it and the input +
     // match counter + ▲▼ nav leaked into print output. The no-print utility

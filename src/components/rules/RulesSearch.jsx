@@ -171,11 +171,6 @@ function RulesSearch({ rules, ruleVersion }) {
                         onChange={(e) => setSearchText(e.target.value)}
                         autoFocus
                     />
-                    {matches.length > 0 && (
-                        <div className="match-counter">
-                            {highlightIndex + 1} of {matches.length}
-                        </div>
-                    )}
                 </div>
                 
                 {/* Navigation Buttons - inside sticky container */}

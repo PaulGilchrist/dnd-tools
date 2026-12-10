@@ -39,19 +39,6 @@
     box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.2);
 }
 
-.match-counter {
-    position: absolute;
-    right: 10px;
-    top: 50%;
-    transform: translateY(-50%);
-    background-color: var(--accent);
-    color: var(--color-text-inverse);
-    padding: 2px 8px;
-    border-radius: 12px;
-    font-size: 12px;
-    font-weight: bold;
-}
-
 /* Navigation Buttons */
 .rules-navigation {
     display: flex;
