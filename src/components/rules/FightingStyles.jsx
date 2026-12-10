@@ -1,4 +1,5 @@
 import { useFightingStyles } from '../../data/dataService';
+import Only5eContentNotice from '../common/Only5eContentNotice';
 
 /**
  * The 5e fighting styles.
@@ -23,6 +24,8 @@ function FightingStyles() {
 
     return (
         <div className="list">
+            {/* Above the page-header, matching the 2024-only pages' top-of-page banner placement. */}
+            <Only5eContentNotice />
             <div className="page-header">
                 <h1 className="card-title">Fighting Styles</h1>
                 <div className="page-description">A fighting style is a specialization granted by classes such as the Fighter, Ranger and Paladin. It modifies how you attack, defend or move. Unless the description says otherwise, you cannot take the same style more than once.</div>

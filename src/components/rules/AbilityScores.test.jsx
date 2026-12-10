@@ -8,6 +8,14 @@ vi.mock('../../data/dataService', () => ({
   useAbilityScores: vi.fn(() => useAbilityScoresState),
 }));
 
+// The page renders Only5eContentNotice, which reads the rule version from context.
+// Mutable-state mock (Only2024ContentNotice.test.jsx pattern): flip the object, then render fresh.
+const mockRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
+
+vi.mock('../../context/RuleVersionContext', () => ({
+  useRuleVersion: vi.fn(() => mockRuleVersionState),
+}));
+
 vi.mock('../../data/utils', () => ({
   scrollIntoView: vi.fn(),
 }));
@@ -32,6 +40,7 @@ describe('AbilityScores', () => {
   beforeEach(() => {
     useAbilityScoresState.data = [];
     useAbilityScoresState.loading = false;
+    mockRuleVersionState.ruleVersion = '5e';
     vi.clearAllMocks();
   });
 
@@ -76,5 +85,22 @@ describe('AbilityScores', () => {
     const toggleButtons = screen.getAllByText('Toggle');
     fireEvent.click(toggleButtons[0]);
     expect(screen.getByTestId('ability-score-str')).toBeInTheDocument();
+  });
+
+  it('renders the 5e-content notice when the rule version is 2024', () => {
+    useAbilityScoresState.data = mockAbilityScores;
+    mockRuleVersionState.ruleVersion = '2024';
+    renderWithRouter(<AbilityScores />);
+    const notice = screen.getByTestId('only-5e-content-notice');
+    expect(notice).toBeInTheDocument();
+    expect(notice).toHaveTextContent('no 2024 counterpart');
+    expect(screen.getByText('Strength')).toBeInTheDocument();
+  });
+
+  it('renders no notice when the rule version is 5e', () => {
+    useAbilityScoresState.data = mockAbilityScores;
+    renderWithRouter(<AbilityScores />);
+    expect(screen.queryByTestId('only-5e-content-notice')).toBeNull();
+    expect(screen.getByText('Strength')).toBeInTheDocument();
   });
 });
