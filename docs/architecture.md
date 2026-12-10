@@ -160,11 +160,11 @@ Redirects (14): `/` → `/spells`; short-path aliases `/2024/backgrounds`, `/202
 
 **`src/context/ThemeContext.jsx`** — `theme` state (`'dark' | 'light'`): `?theme=light|dark` URL param wins (carry-over from dnd-campaign-suite new-tab links), then the persisted `theme` key, then `'dark'`. Every change sets `document.body[data-theme]` and persists to `LOCAL_STORAGE_KEYS.THEME` — the same key dnd-campaign-suite uses, so both apps agree. Exposes `{ theme, toggleTheme }` (navbar sun/moon button).
 
-**`src/utils/localStorage.js`** — `LOCAL_STORAGE_KEYS` (**16 keys**):
+**`src/utils/localStorage.js`** — `LOCAL_STORAGE_KEYS` (**15 keys**):
 
 | Group | Keys |
 |---|---|
-| Monsters | `monstersBookmarked`, `monsterFilter`, `monsterLoreFilter` |
+| Monsters | `monstersBookmarked`, `monsterFilter` |
 | Spells | `spellFilter`, `spellsKnown`, `spellsPrepared`, `spellsBookmarked` |
 | Magic items | `magicItemsFilter`, `magicItemsBookmarked` |
 | Equipment | `equipmentItemsFilter`, `equipmentItemsBookmarked` |

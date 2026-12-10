@@ -4,11 +4,13 @@ import { parseChallengeRating } from '../utils/monsterUtils';
 
 // Exported so lanes can reset to the canonical defaults — e.g. the
 // deep-link "reveal" action in MonsterSearch.
+// Note: the environment filter UI was removed in commit 33a6b96; stale
+// persisted `environment` keys from that era are dropped by sanitizeFilter
+// on load (it keeps only default keys).
 export const MONSTER_DEFAULT_FILTER = {
     bookmarked: 'All',
     challengeRatingMin: 0,
     challengeRatingMax: 30,
-    environment: 'All',
     name: '',
     size: 'All',
     type: 'All',
@@ -47,7 +49,7 @@ export function useMonsterFilter({ initialFilter } = {}) {
 
     /**
      * Predicate that checks if a monster matches the current filter.
-     * Handles both 5e (environments as array) and 2024 (environment as string) monster shapes.
+     * Works against the consolidated monster dataset (5e + 2024 shapes).
      */
     const showMonster = (monster) => {
         // Bookmarked filter — 'false' is "Not Bookmarked" (hide bookmarked
@@ -67,23 +69,6 @@ export function useMonsterFilter({ initialFilter } = {}) {
         const crMax = filter.challengeRatingMax === '' ? 30 : filter.challengeRatingMax;
         if (cr < crMin || cr > crMax) {
             return false;
-        }
-
-        // Environment filter — handles 5e array and 2024 string
-        if (filter.environment !== 'All') {
-            if (Array.isArray(monster.environments)) {
-                // 5e: environments is an array of strings
-                const envs = monster.environments.map(e => e.toLowerCase());
-                if (!envs.includes(filter.environment.toLowerCase())) {
-                    return false;
-                }
-            } else if (typeof monster.environment === 'string') {
-                // 2024: environment is a single string
-                if (monster.environment.toLowerCase() !== filter.environment.toLowerCase()) {
-                    return false;
-                }
-            }
-            // If no environment data exists, skip this filter (don't hide the monster)
         }
 
         // Name filter (case-insensitive)

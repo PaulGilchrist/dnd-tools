@@ -4,7 +4,6 @@ export const LOCAL_STORAGE_KEYS = {
   // Monsters
   MONSTERS_BOOKMARKED: 'monstersBookmarked',
   MONSTER_FILTER: 'monsterFilter',
-  MONSTER_LORE_FILTER: 'monsterLoreFilter',
 
   // Spells
   SPELL_FILTER: 'spellFilter',

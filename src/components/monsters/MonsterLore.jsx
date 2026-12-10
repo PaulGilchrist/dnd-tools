@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { scrollIntoView } from '../../data/utils';
-import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem } from '../../utils/localStorage';
 import { renderHtmlContent } from '../../utils/htmlUtils';
 import { useMonsters, useMonsterTypes, useMonsterSubtypes } from '../../data/dataService';
 import { groupSubtypesByType, normalizeType } from '../../utils/monsterGrouping';
@@ -144,13 +143,6 @@ function MonsterLore() {
                         break;
                     }
                 }
-            }
-        } else if (monstersData && monstersData.length > 0) {
-            // Set search filters from localStorage - default to "All" when no saved data
-            const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.MONSTER_LORE_FILTER);
-            if (!savedFilter) {
-                const defaultFilter = { category: 'All' };
-                setLocalStorageItem(LOCAL_STORAGE_KEYS.MONSTER_LORE_FILTER, defaultFilter);
             }
         }
     }, [monstersData, monsterTypesData, subtypesData, urlIndex]);

@@ -34,21 +34,10 @@ vi.mock('../../data/utils', () => ({
   scrollIntoView: vi.fn(),
 }));
 
-vi.mock('../../utils/localStorage', () => ({
-  LOCAL_STORAGE_KEYS: {
-    MONSTER_LORE_FILTER: 'monster-lore-filter',
-  },
-  getLocalStorageItem: vi.fn(() => null),
-  setLocalStorageItem: vi.fn(),
-  getLocalStorageString: vi.fn(() => null),
-  setLocalStorageString: vi.fn(),
-  getVersionedStorageKey: (baseKey, ruleVersion) => {
-    if (ruleVersion === '2024') {
-      return `${baseKey}2024`;
-    }
-    return baseKey;
-  },
-}));
+// No utils/localStorage mock needed: MonsterLore itself no longer touches
+// localStorage (the dead monsterLoreFilter seed was removed 2026-12-09). The
+// only remaining consumer in the render tree is RuleVersionContext, which
+// works against the real module under jsdom (empty storage -> '5e').
 
 vi.mock('../../utils/htmlUtils', () => ({
   renderHtmlContent: vi.fn((html) => ({ __html: html })),

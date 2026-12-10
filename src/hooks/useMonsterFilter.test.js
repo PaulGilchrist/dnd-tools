@@ -16,7 +16,18 @@ vi.mock('../utils/localStorage', () => ({
     },
     getLocalStorageItem: (key) => mockGetLocalStorageItem(key),
     setLocalStorageItem: () => mockSetLocalStorageItem(),
-    sanitizeFilter: vi.fn((defaultFilter, savedFilter) => ({ ...defaultFilter, ...savedFilter })),
+    // Mirrors the real implementation: only DEFAULT keys are copied from the
+    // saved object, so stale keys from removed filter UIs are dropped.
+    sanitizeFilter: (defaults, saved) => {
+        if (!saved) return { ...defaults };
+        const result = { ...defaults };
+        for (const key of Object.keys(defaults)) {
+            if (Object.prototype.hasOwnProperty.call(saved, key) && saved[key] != null) {
+                result[key] = saved[key];
+            }
+        }
+        return result;
+    },
 }));
 
 import { useMonsterFilter } from './useMonsterFilter';
@@ -32,7 +43,6 @@ describe('useMonsterFilter', () => {
             bookmarked: 'All',
             challengeRatingMin: 0,
             challengeRatingMax: 30,
-            environment: 'All',
             name: '',
             size: 'All',
             type: 'All',
@@ -46,6 +56,36 @@ describe('useMonsterFilter', () => {
         mockGetLocalStorageItem.mockReturnValueOnce(savedFilter);
         const { result } = renderHook(() => useMonsterFilter());
         expect(result.current.filter).toMatchObject(savedFilter);
+    });
+
+    // Regression (2026-12-09): the environment filter UI was removed in
+    // commit 33a6b96, but users' persisted monsterFilter objects can still
+    // carry an `environment` key. sanitizeFilter keeps only default keys, so
+    // the stale key is dropped on load — the saved live fields still apply
+    // and showMonster still filters.
+    it('tolerates a stale persisted filter carrying a removed environment key', () => {
+        mockGetLocalStorageItem.mockReturnValueOnce({
+            bookmarked: 'All',
+            challengeRatingMin: 0,
+            challengeRatingMax: 30,
+            environment: 'Underground',
+            name: '',
+            size: 'All',
+            type: 'Humanoid',
+            xpMin: 0,
+            xpMax: 150000,
+        });
+        const { result } = renderHook(() => useMonsterFilter());
+
+        // Stale key dropped; the saved live field loads…
+        expect(result.current.filter).not.toHaveProperty('environment');
+        expect(result.current.filter.type).toBe('Humanoid');
+
+        // …and filtering still works against it.
+        const humanoid = { index: 'a', name: 'A', challenge_rating: 1, size: 'Small', type: 'Humanoid', xp: 50, bookmarked: false };
+        const beast = { ...humanoid, index: 'b', name: 'B', type: 'Beast' };
+        expect(result.current.showMonster(humanoid)).toBe(true);
+        expect(result.current.showMonster(beast)).toBe(false);
     });
 
     it('uses initialFilter when no saved filter exists', () => {
@@ -121,30 +161,6 @@ describe('useMonsterFilter', () => {
             expect(result.current.showMonster(halfCRMonster)).toBe(true);
             expect(result.current.showMonster(quarterCRMonster)).toBe(true);
             expect(result.current.showMonster(highCRMonster)).toBe(false);
-        });
-
-        it('filters by environment using 5e array format', () => {
-            const { result } = renderHook(() => useMonsterFilter());
-            act(() => {
-                result.current.updateFilter('environment', 'Underground');
-            });
-
-            const undergroundMonster = create5eMonster({ environments: ['Underground'] });
-            const noEnvironmentMonster = create5eMonster({ environments: [] });
-
-            expect(result.current.showMonster(undergroundMonster)).toBe(true);
-            expect(result.current.showMonster(noEnvironmentMonster)).toBe(false);
-        });
-
-        it('filters by environment case-insensitively', () => {
-            const { result } = renderHook(() => useMonsterFilter());
-            act(() => {
-                result.current.updateFilter('environment', 'underground');
-            });
-
-            const undergroundMonster = create5eMonster({ environments: ['Underground'] });
-
-            expect(result.current.showMonster(undergroundMonster)).toBe(true);
         });
 
         it('filters by name (case-insensitive)', () => {
@@ -233,19 +249,6 @@ describe('useMonsterFilter', () => {
             expect(result.current.showMonster(monster)).toBe(true);
         });
 
-        it('filters 2024 monster by environment using string format', () => {
-            const { result } = renderHook(() => useMonsterFilter({ ruleVersion: '2024' }));
-            act(() => {
-                result.current.updateFilter('environment', 'Underground');
-            });
-
-            const undergroundMonster = create2024Monster({ environment: 'Underground' });
-            const mountainsMonster = create2024Monster({ environment: 'Mountains' });
-
-            expect(result.current.showMonster(undergroundMonster)).toBe(true);
-            expect(result.current.showMonster(mountainsMonster)).toBe(false);
-        });
-
         it('filters 2024 monster by challenge rating range', () => {
             const { result } = renderHook(() => useMonsterFilter({ ruleVersion: '2024' }));
             act(() => {
@@ -287,41 +290,6 @@ describe('useMonsterFilter', () => {
 
             expect(result.current.showMonster(bookmarkedMonster)).toBe(true);
             expect(result.current.showMonster(unbookmarkedMonster)).toBe(false);
-        });
-
-        it('shows 2024 monster even when environment filter is active and monster has no environment field', () => {
-            const { result } = renderHook(() => useMonsterFilter({ ruleVersion: '2024' }));
-            act(() => {
-                result.current.updateFilter('environment', 'Underground');
-            });
-
-            const noEnvMonster = create2024Monster({ environment: undefined });
-
-            expect(result.current.showMonster(noEnvMonster)).toBe(true);
-        });
-
-        it('filters 2024 monster by environment when field exists', () => {
-            const { result } = renderHook(() => useMonsterFilter({ ruleVersion: '2024' }));
-            act(() => {
-                result.current.updateFilter('environment', 'Underground');
-            });
-
-            const undergroundMonster = create2024Monster({ environment: 'Underground' });
-            const mountainsMonster = create2024Monster({ environment: 'Mountains' });
-
-            expect(result.current.showMonster(undergroundMonster)).toBe(true);
-            expect(result.current.showMonster(mountainsMonster)).toBe(false);
-        });
-
-        it('filters 2024 monster by environment case-insensitively', () => {
-            const { result } = renderHook(() => useMonsterFilter({ ruleVersion: '2024' }));
-            act(() => {
-                result.current.updateFilter('environment', 'underground');
-            });
-
-            const undergroundMonster = create2024Monster({ environment: 'Underground' });
-
-            expect(result.current.showMonster(undergroundMonster)).toBe(true);
         });
     });
 
