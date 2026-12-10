@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Spells from './Spells';
@@ -275,6 +275,101 @@ describe('Spells — deep-link hidden by filters notice', () => {
     // The user-initiated reset is what gets persisted — filters were NOT
     // silently rewritten on load
     expect(setLocalStorageItem).toHaveBeenCalledWith('spellFilter', expect.objectContaining({ name: '' }));
+  });
+});
+
+// Regression: "Copy link" used to fail silently — a rejected/absent
+// clipboard write produced no feedback at all. Success must still show
+// "Link copied"; failure must show a status message PLUS the URL as
+// selectable read-only text, and the rejection must never go unhandled.
+describe('Spells — copy link feedback', () => {
+  const writeText = vi.fn();
+  const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+
+  const setClipboard = (value) => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getLocalStorageItem.mockImplementation(() => null);
+    useVersionedDataState.data = mockSpells;
+    useVersionedDataState.loading = false;
+    mockRuleVersionState.ruleVersion = '5e';
+    writeText.mockReset();
+    setClipboard({ writeText });
+  });
+
+  afterEach(() => {
+    // Restore the ambient jsdom clipboard value so tests stay independent
+    if (clipboardDescriptor) {
+      Object.defineProperty(navigator, 'clipboard', clipboardDescriptor);
+    } else {
+      delete navigator.clipboard;
+    }
+  });
+
+  it('shows "Link copied" when the clipboard write resolves', async () => {
+    writeText.mockResolvedValue(undefined);
+
+    render(spellsElement());
+    fireEvent.click(screen.getByRole('button', { name: /copy link/i }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Link copied');
+    expect(screen.queryByLabelText('Link to copy manually')).not.toBeInTheDocument();
+  });
+
+  it('shows the manual-copy fallback with the URL when the clipboard write rejects', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    writeText.mockRejectedValue(new DOMException('Write permission denied', 'NotAllowedError'));
+
+    render(spellsElement());
+    fireEvent.click(screen.getByRole('button', { name: /copy link/i }));
+
+    const status = await screen.findByText(/Couldn't copy the link/);
+    expect(status).toHaveAttribute('role', 'status');
+
+    // The URL the handler attempted to copy is offered as selectable text
+    const input = screen.getByLabelText('Link to copy manually');
+    expect(input).toHaveAttribute('readonly');
+    expect(input).toHaveValue(writeText.mock.calls[0][0]);
+    expect(input.value).toContain('?');
+
+    // The rejection was handled — the only console output is the deliberate warn
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('shows the manual-copy fallback when the Clipboard API is unavailable', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    setClipboard(undefined); // non-secure context / old browser
+
+    render(spellsElement());
+    fireEvent.click(screen.getByRole('button', { name: /copy link/i }));
+
+    expect(await screen.findByText(/Couldn't copy the link/)).toHaveAttribute('role', 'status');
+    const input = screen.getByLabelText('Link to copy manually');
+    expect(input).toHaveAttribute('readonly');
+    expect(input.value).not.toBe('');
+    warn.mockRestore();
+  });
+
+  it('clears the fallback when a later copy attempt succeeds', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    writeText.mockRejectedValueOnce(new DOMException('Denied', 'NotAllowedError'));
+
+    render(spellsElement());
+    const button = screen.getByRole('button', { name: /copy link/i });
+
+    fireEvent.click(button);
+    expect(await screen.findByText(/Couldn't copy the link/)).toBeInTheDocument();
+
+    writeText.mockResolvedValueOnce(undefined);
+    fireEvent.click(button);
+
+    expect(await screen.findByText('Link copied')).toBeInTheDocument();
+    expect(screen.queryByText(/Couldn't copy the link/)).not.toBeInTheDocument();
+    warn.mockRestore();
   });
 });
 

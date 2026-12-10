@@ -94,14 +94,22 @@ function Spells() {
     };
 
     const [copied, setCopied] = useState(false);
+    // Non-null while a copy attempt failed (clipboard denied/unavailable):
+    // holds the URL so the share row can offer it as selectable text instead
+    // of failing silently.
+    const [copyFailedUrl, setCopyFailedUrl] = useState(null);
 
     const copyLink = async () => {
         const url = `${window.location.origin}${window.location.pathname}?${filterToParams(filter)}`;
+        setCopyFailedUrl(null);
         try {
             await navigator.clipboard.writeText(url);
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
-        } catch { /* clipboard unavailable */ }
+        } catch (err) {
+            console.warn('Copy link: clipboard write failed, showing manual-copy fallback', err);
+            setCopyFailedUrl(url);
+        }
     };
 
     const expandCard = (index, expanded) => {
@@ -155,6 +163,21 @@ function Spells() {
                     <i className="fa-solid fa-link" aria-hidden="true"></i> Copy link
                 </button>
                 {copied && <span className="spell-share-copied" role="status">Link copied</span>}
+                {copyFailedUrl && (
+                    <div className="spell-share-fallback">
+                        <span className="spell-share-failed" role="status">
+                            Couldn&apos;t copy the link — copy it manually:
+                        </span>
+                        <input
+                            type="text"
+                            readOnly
+                            className="form-control form-control-sm spell-share-fallback-input"
+                            value={copyFailedUrl}
+                            aria-label="Link to copy manually"
+                            onFocus={(e) => e.target.select()}
+                        />
+                    </div>
+                )}
             </div>
 
             {hiddenTarget && (

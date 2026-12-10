@@ -1,6 +1,7 @@
 /* Spells browser share-link row (Plan 03, item 6) */
 .spell-share {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     max-width: 1000px;
@@ -11,4 +12,25 @@
 .spell-share-copied {
     color: var(--color-header);
     font-size: 0.875rem;
+}
+
+/* Manual-copy fallback row shown when the clipboard write is denied:
+   wraps to its own line under the share row (flex-wrap on .spell-share). */
+.spell-share-fallback {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 100%;
+    min-width: 0;
+}
+
+.spell-share-failed {
+    color: var(--color-header);
+    font-size: 0.875rem;
+    white-space: nowrap;
+}
+
+.spell-share-fallback-input {
+    flex: 1 1 auto;
+    min-width: 0;
 }
