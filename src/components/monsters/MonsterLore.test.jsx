@@ -403,3 +403,54 @@ describe('MonsterLore', () => {
             });
    });
 });
+
+// Lane page heading (2026-12-10 QA backlog — seven lanes printed without a
+// page title): the rules-lane .page-header + h1.card-title pattern
+// (Conditions.jsx), exactly one h1 carrying the lane's nav title, above the
+// type-group list.
+describe('MonsterLore — page heading (one h1 per page)', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        // Phase 2 of groupSubtypesByType guarantees every monsterTypes entry
+        // renders as a type group, so this data yields one group card.
+        useMonstersState.data = [{ index: 'goblin', name: 'Goblin', type: 'aberration' }];
+        useMonstersState.loading = false;
+        useMonsterTypesState.data = [{
+            index: 'aberration',
+            name: 'Aberration',
+            description: '<p>Strange creatures.</p>',
+            monsters: ['goblin'],
+            book: 'MM',
+            page: 1,
+        }];
+        useMonsterTypesState.loading = false;
+        useMonsterSubtypesState.data = [];
+        useMonsterSubtypesState.loading = false;
+    });
+
+    const renderWithRouter = (component) =>
+        render(
+            <RuleVersionProvider>
+                <MemoryRouter>{component}</MemoryRouter>
+            </RuleVersionProvider>
+        );
+
+    it('renders exactly one h1 with the lane title, above the type groups', () => {
+        renderWithRouter(<MonsterLore />);
+
+        const headings = document.querySelectorAll('h1');
+        expect(headings).toHaveLength(1);
+        const heading = headings[0];
+        expect(heading).toHaveTextContent('Monster Lore');
+        expect(heading).toHaveClass('card-title');
+        const pageHeader = heading.closest('.page-header');
+        expect(pageHeader).not.toBeNull();
+
+        // Document-order lock (jsdom has no geometry — WeaponMastery2024.test.jsx
+        // pattern): the header precedes the first type-group card.
+        const firstGroup = document.querySelector('.outer.card');
+        expect(firstGroup).not.toBeNull();
+        expect(pageHeader.compareDocumentPosition(firstGroup)
+            & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+});

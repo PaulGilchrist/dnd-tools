@@ -65,5 +65,3 @@ Seeds for the next `e2e-explore` cycle:
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **(2026-12-10, run 9) Seven lanes print without a page title**: magic-items, monster-lore, equipment-items, spells, monster-search, locations, and rules-general contain NO `<h1>` anywhere in the document (source-grep verified; document-level probe on magic-items + monster-lore returned null/[]). print.css hides the navbar, so their print/PDF output starts with content and no title — every rules-reference lane HAS an h1. Suggested: add an h1 (or a print-only title element) to the seven lane components, or a global print-title rule fed by the route.

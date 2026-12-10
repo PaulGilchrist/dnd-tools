@@ -177,6 +177,9 @@ function Spells() {
 
     return (
         <>
+            <div className="list">
+                <div className="page-header"><h1 className="card-title">Spells</h1></div>
+            </div>
             <SpellFilter filter={filter} onFilterChange={setFilter} />
 
             <div className="spell-share no-print">

@@ -251,3 +251,50 @@ describe('MonsterSearch', () => {
          });
         });
     });
+
+// Lane page heading (2026-12-10 QA backlog — seven lanes printed without a
+// page title): the rules-lane .page-header + h1.card-title pattern
+// (Conditions.jsx), exactly one h1 carrying the lane's nav title, above the
+// filter form AND the monster list.
+describe('MonsterSearch — page heading (one h1 per page)', () => {
+    const headingMonsters = [
+        { index: 'goblin', name: 'Goblin' },
+        { index: 'orc', name: 'Orc' },
+    ];
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        useMonstersState.data = headingMonsters;
+        useMonstersState.loading = false;
+        searchParamsState.params = new URLSearchParams();
+        searchParamsState.setParamsFn.mockReset();
+    });
+
+    const renderWithRouter = (component) =>
+        render(
+            <RuleVersionProvider>
+                <MemoryRouter>{component}</MemoryRouter>
+            </RuleVersionProvider>
+        );
+
+    it('renders exactly one h1 with the lane title, above the filter form and the list', () => {
+        renderWithRouter(<MonsterSearch />);
+
+        const headings = document.querySelectorAll('h1');
+        expect(headings).toHaveLength(1);
+        const heading = headings[0];
+        expect(heading).toHaveTextContent('Monster Search');
+        expect(heading).toHaveClass('card-title');
+        const pageHeader = heading.closest('.page-header');
+        expect(pageHeader).not.toBeNull();
+
+        // Document-order lock (jsdom has no geometry — WeaponMastery2024.test.jsx
+        // pattern): the header precedes the filter form and the monster list.
+        const filterForm = screen.getByTestId('filter-form');
+        expect(pageHeader.compareDocumentPosition(filterForm)
+            & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        const monsterList = screen.getByTestId('monster-list');
+        expect(pageHeader.compareDocumentPosition(monsterList)
+            & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+});

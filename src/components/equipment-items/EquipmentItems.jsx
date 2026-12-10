@@ -221,6 +221,7 @@ function EquipmentItems() {
 
     return (
         <>
+            <div className="list"><div className="page-header"><h1 className="card-title">Equipment</h1></div></div>
             <EquipmentFilterForm
                 filter={filter}
                 setFilter={setFilter}

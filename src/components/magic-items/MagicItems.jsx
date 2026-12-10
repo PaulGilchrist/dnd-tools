@@ -232,6 +232,7 @@ function MagicItems() {
 
     return (
         <>
+            <div className="list"><div className="page-header"><h1 className="card-title">Magic Items</h1></div></div>
             <FilterForm
                 filter={filter}
                 setFilter={setFilter}

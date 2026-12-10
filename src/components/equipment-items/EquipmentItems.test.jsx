@@ -990,3 +990,62 @@ describe('EquipmentItems', () => {
         });
     });
  });
+
+// Lane page heading (2026-12-10 QA backlog — seven lanes printed without a
+// page title): the rules-lane .page-header + h1.card-title pattern
+// (Conditions.jsx), exactly one h1 carrying the lane's nav title, above the
+// filter form AND the item list. The lane is version-shared (single dataset,
+// unsuffixed filter key): the identical heading renders under both versions.
+describe('EquipmentItems — page heading (one h1 per page)', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        localStorageModule.__resetStore?.();
+        getLocalStorageItem.mockImplementation(() => null);
+        // clearAllMocks does NOT drop mockReturnValue — a previous suite's
+        // seedIndex(...) return value would leak in. Pin a clean param set.
+        useSearchParams.mockReturnValue([new URLSearchParams(), vi.fn()]);
+    });
+
+    it('renders exactly one h1 with the lane title, above the filter form and the list', () => {
+        useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
+        useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
+
+        render(wrap(<EquipmentItems />));
+
+        const headings = document.querySelectorAll('h1');
+        expect(headings).toHaveLength(1);
+        const heading = headings[0];
+        expect(heading).toHaveTextContent('Equipment');
+        expect(heading).toHaveClass('card-title');
+        const pageHeader = heading.closest('.page-header');
+        expect(pageHeader).not.toBeNull();
+
+        // Document-order lock (jsdom has no geometry — WeaponMastery2024.test.jsx
+        // pattern): the header precedes the filter form and the item list.
+        const filterForm = screen.getByTestId('equipment-filter-form');
+        expect(pageHeader.compareDocumentPosition(filterForm)
+            & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        const itemList = screen.getByTestId('equipment-item-list');
+        expect(pageHeader.compareDocumentPosition(itemList)
+            & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('renders the identical heading under 2024 — the lane is version-shared', () => {
+        // RuleVersionProvider reads ruleVersion through the mocked string
+        // helpers (store-backed), so seeding the store flips the version.
+        const store = localStorageModule.__getMockStore();
+        store[LOCAL_STORAGE_KEYS.RULE_VERSION] = '2024';
+        useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
+        useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
+
+        render(wrap(<EquipmentItems />));
+
+        const headings = document.querySelectorAll('h1');
+        expect(headings).toHaveLength(1);
+        expect(headings[0]).toHaveTextContent('Equipment');
+        expect(headings[0].closest('.page-header')).not.toBeNull();
+        // The list still renders under the sibling version (the 5e-tagged
+        // mock item is version-filtered out; the rest remain).
+        expect(screen.getByTestId('equipment-item-list')).toBeInTheDocument();
+    });
+});

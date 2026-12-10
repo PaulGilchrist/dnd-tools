@@ -95,6 +95,14 @@ function MonsterSearch() {
 
     return (
             <>
+            {/* Lane page heading — the rules-lane .page-header + h1.card-title
+                pattern (Conditions.jsx): the lane's print/PDF title (print.css
+                hides the navbar) and its on-screen top anchor. */}
+            <div className="list">
+                <div className="page-header">
+                    <h1 className="card-title">Monster Search</h1>
+                </div>
+            </div>
             <Monster2024FilterForm>
                 <Monster2024FilterControls filter={filter} updateFilter={updateFilter} />
             </Monster2024FilterForm>

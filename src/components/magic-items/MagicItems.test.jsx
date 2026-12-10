@@ -554,3 +554,52 @@ describe('MagicItems', () => {
         });
     });
 });
+
+// Lane page heading (2026-12-10 QA backlog — seven lanes printed without a
+// page title): the rules-lane .page-header + h1.card-title pattern
+// (Conditions.jsx), exactly one h1 carrying the lane's nav title, above the
+// filter form AND the item list. The lane is version-shared: the identical
+// heading renders under both rule versions.
+describe('MagicItems — page heading (one h1 per page)', () => {
+    const headingItems = [
+        {
+            index: 'item1',
+            name: 'Sword of Sharpness',
+            rarity: 'very rare',
+            type: 'Weapon',
+            requiresAttunement: true,
+            bookmarked: false,
+        },
+    ];
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mockMagicItemsState.data = headingItems;
+        mockMagicItemsState.loading = false;
+        mockGetLocalStorageItem.mockReturnValue(null);
+    });
+
+    const renderWithRouter = (component) =>
+        render(<MemoryRouter>{component}</MemoryRouter>);
+
+    it('renders exactly one h1 with the lane title, above the filter form and the list', () => {
+        renderWithRouter(<MagicItems />);
+
+        const headings = document.querySelectorAll('h1');
+        expect(headings).toHaveLength(1);
+        const heading = headings[0];
+        expect(heading).toHaveTextContent('Magic Items');
+        expect(heading).toHaveClass('card-title');
+        const pageHeader = heading.closest('.page-header');
+        expect(pageHeader).not.toBeNull();
+
+        // Document-order lock (jsdom has no geometry — WeaponMastery2024.test.jsx
+        // pattern): the header precedes the filter form and the item cards.
+        const filterForm = screen.getByTestId('filter-form-2024');
+        expect(pageHeader.compareDocumentPosition(filterForm)
+            & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        const firstCard = screen.getByTestId('magic-item-card-item1');
+        expect(pageHeader.compareDocumentPosition(firstCard)
+            & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+});

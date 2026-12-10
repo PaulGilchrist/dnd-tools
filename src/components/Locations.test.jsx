@@ -168,3 +168,39 @@ describe('Locations', () => {
     expect(document.querySelector('.cover-overlay')).toBeNull();
   });
 });
+
+// Lane page heading (2026-12-10 QA backlog — seven lanes printed without a
+// page title): the rules-lane .page-header + h1.card-title pattern
+// (Conditions.jsx), exactly one h1 carrying the lane's nav title, above the
+// location cards inside the lane's .list.
+describe('Locations — page heading (one h1 per page)', () => {
+  beforeEach(() => {
+    useLocationsState.data = mockLocations;
+    useLocationsState.loading = false;
+    vi.clearAllMocks();
+  });
+
+  const renderWithRouter = (component) =>
+    render(<MemoryRouter>{component}</MemoryRouter>);
+
+  it('renders exactly one h1 with the lane title, above the location cards', () => {
+    renderWithRouter(<Locations />);
+
+    const headings = document.querySelectorAll('h1');
+    expect(headings).toHaveLength(1);
+    const heading = headings[0];
+    expect(heading).toHaveTextContent('Locations');
+    expect(heading).toHaveClass('card-title');
+    const pageHeader = heading.closest('.page-header');
+    expect(pageHeader).not.toBeNull();
+
+    // Document-order lock (jsdom has no geometry — WeaponMastery2024.test.jsx
+    // pattern): the header precedes the first location card, and lives inside
+    // the lane's .list like the rules-lane headings.
+    const firstCard = document.querySelector('#balders-gate');
+    expect(firstCard).not.toBeNull();
+    expect(pageHeader.compareDocumentPosition(firstCard)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(pageHeader.closest('.list')).not.toBeNull();
+  });
+});

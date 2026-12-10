@@ -155,6 +155,14 @@ function MonsterLore() {
     const typeGroups = groupSubtypesByType(monsterSubtypes, monsters, monsterTypesData);
     return (
         <>
+            {/* Lane page heading — the rules-lane .page-header + h1.card-title
+                pattern (Conditions.jsx): the lane's print/PDF title (print.css
+                hides the navbar) and its on-screen top anchor. */}
+            <div className="list">
+                <div className="page-header">
+                    <h1 className="card-title">Monster Lore</h1>
+                </div>
+            </div>
             {typeGroups.map((typeGroup) => (
                 <div className="list" key={typeGroup.type}>
                     <TypeGroupCard2024 typeGroup={typeGroup} shownSubtype={shownSubtype}

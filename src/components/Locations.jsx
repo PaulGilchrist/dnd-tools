@@ -63,6 +63,13 @@ function Locations() {
             )}
             
             <div className="list">
+                {/* Lane page heading — the rules-lane .page-header +
+                    h1.card-title pattern (Conditions.jsx): the lane's
+                    print/PDF title (print.css hides the navbar) and its
+                    on-screen top anchor. */}
+                <div className="page-header">
+                    <h1 className="card-title">Locations</h1>
+                </div>
                 {locationsData.map((location) => (
                     /* No id here: the inner card carries id={location.index};
                        duplicating it on the wrapper is invalid HTML

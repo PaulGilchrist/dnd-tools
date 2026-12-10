@@ -862,3 +862,53 @@ describe('Spells — ?name= address-bar normalization', () => {
     replaceStateSpy.mockRestore();
   });
 });
+
+// Lane page heading (2026-12-10 QA backlog — seven lanes printed without a
+// page title): the rules-lane .page-header + h1.card-title pattern
+// (Conditions.jsx), exactly one h1 carrying the lane's nav title, above the
+// filter form AND the list. The lane is version-shared: the identical heading
+// renders under both rule versions (Feats.test.jsx heading-suite pattern).
+describe('Spells — page heading (one h1 per page)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getLocalStorageItem.mockImplementation(() => null);
+    useVersionedDataState.data = mockSpells;
+    useVersionedDataState.loading = false;
+    mockRuleVersionState.ruleVersion = '5e';
+  });
+
+  it('renders exactly one h1 with the lane title, above the filter form and the list', () => {
+    const { container } = render(spellsElement());
+
+    const headings = document.querySelectorAll('h1');
+    expect(headings).toHaveLength(1);
+    const heading = headings[0];
+    expect(heading).toHaveTextContent('Spells');
+    expect(heading).toHaveClass('card-title');
+    const pageHeader = heading.closest('.page-header');
+    expect(pageHeader).not.toBeNull();
+
+    // Document-order lock (jsdom has no geometry — WeaponMastery2024.test.jsx
+    // pattern): the header precedes the filter form and the spell cards.
+    const filterForm = container.querySelector('.filter-form');
+    expect(filterForm).not.toBeNull();
+    expect(pageHeader.compareDocumentPosition(filterForm)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const firstCard = screen.getByTestId('spell-fire-bolt');
+    expect(pageHeader.compareDocumentPosition(firstCard)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('renders the identical heading under 2024 — the lane is version-shared', () => {
+    mockRuleVersionState.ruleVersion = '2024';
+
+    render(spellsElement());
+
+    const headings = document.querySelectorAll('h1');
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent('Spells');
+    expect(headings[0].closest('.page-header')).not.toBeNull();
+    // The list still renders under the sibling version.
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+  });
+});
