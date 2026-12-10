@@ -1,12 +1,23 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const useVersionedDataState = { data: [], loading: false };
 const useRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
 
-vi.mock('../../hooks/useVersionedData', () => ({
-  useVersionedData: vi.fn(() => useVersionedDataState),
+// importOriginal + spread: useVersionGatedDeepLinkTarget also imports
+// getVersionedDataConfig from this module — a full replacement would leave
+// that export undefined ("no export defined" crash).
+vi.mock('../../hooks/useVersionedData', async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, useVersionedData: vi.fn(() => useVersionedDataState) };
+});
+
+// The sibling-version lookup in useVersionGatedDeepLinkTarget goes through
+// the shared data cache; default resolves to [] (target found in neither
+// version) so tests that don't exercise cross-version deep links are inert.
+vi.mock('../../data/dataServiceCore', () => ({
+  fetchAndCache: vi.fn(() => Promise.resolve([])),
 }));
 
 vi.mock('../../context/RuleVersionContext', () => ({
@@ -61,6 +72,7 @@ vi.mock('./Feat', () => ({
 
 import Feats from './Feats';
 import { getLocalStorageItem, setLocalStorageItem } from '../../utils/localStorage';
+import { fetchAndCache } from '../../data/dataServiceCore';
 
 describe('Feats', () => {
   const mockFeats5e = [
@@ -241,5 +253,113 @@ describe('Feats — versioned filter storage key', () => {
 
     expect(getLocalStorageItem).not.toHaveBeenCalled();
     expect(setLocalStorageItem).not.toHaveBeenCalled();
+  });
+});
+
+// Regression: bug-feats-cross-version-deeplink-silent-noop — a ?index= target
+// that exists only in the OTHER rule version's feats dataset (35 of the 71 2024
+// feats and 6 of the 42 5e feats exist in only one version) rendered no card
+// AND no notice: a silent no-op. Mirrors the Spells lane fix (de006d2): the
+// lane renders VersionGatedContentNotice whose switch action goes through the
+// RuleVersionContext setter (never a raw localStorage write).
+describe('Feats — version-gated deep-link notice', () => {
+  const mockFeats5e = [
+    { index: 'alert', name: 'Alert' },
+    { index: 'great-weapon-master', name: 'Great Weapon Master' },
+  ];
+  const boonOfFate = { index: 'boon-of-fate', name: 'Boon Of Fate', type: 'Epic Boon Feat' };
+  const mobile = { index: 'mobile', name: 'Mobile' };
+
+  // Fresh element per render: the real app REMOUNTS the routed subtree on a
+  // rule-version change (App.jsx keys the ErrorBoundary catcher on ruleVersion),
+  // so tests that swap versions must unmount + render fresh — a same-tree
+  // rerender would carry the 5e filter state ({ name: '' }) into the 2024
+  // filter predicate, whose missing `type` field filters out every card.
+  const featsElement = (path) => (
+    <MemoryRouter initialEntries={[path]}><Feats /></MemoryRouter>
+  );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // vi.clearAllMocks keeps implementations; restore the defaults so a
+    // previous test's mockImplementation cannot leak into this one.
+    getLocalStorageItem.mockImplementation(() => null);
+    useRuleVersionState.ruleVersion = '5e';
+    useRuleVersionState.setRuleVersion = vi.fn();
+    useVersionedDataState.loading = false;
+    fetchAndCache.mockImplementation(() => Promise.resolve([]));
+  });
+
+  it('renders a version-aware notice for a 2024-only feat under 5e', async () => {
+    useVersionedDataState.data = mockFeats5e; // 5e dataset — no boon-of-fate
+    fetchAndCache.mockImplementation((key) =>
+      Promise.resolve(key === 'feats2024' ? [boonOfFate] : []));
+
+    render(featsElement('/rules/feats?index=boon-of-fate'));
+
+    const notice = await screen.findByTestId('version-gated-content-notice');
+    expect(notice).toHaveTextContent('Boon Of Fate');
+    expect(notice).toHaveTextContent('2024 rules');
+    expect(notice).toHaveTextContent('The app is set to 5e');
+    expect(screen.queryByTestId('feat-boon-of-fate')).not.toBeInTheDocument();
+    expect(screen.getByTestId('version-gated-switch')).toHaveTextContent('Switch to 2024');
+  });
+
+  it('switch action goes through the context setter — never a raw localStorage write', async () => {
+    useVersionedDataState.data = mockFeats5e;
+    fetchAndCache.mockImplementation(() => Promise.resolve([boonOfFate]));
+
+    render(featsElement('/rules/feats?index=boon-of-fate'));
+    await screen.findByTestId('version-gated-content-notice');
+
+    fireEvent.click(screen.getByTestId('version-gated-switch'));
+
+    expect(useRuleVersionState.setRuleVersion).toHaveBeenCalledWith('2024');
+    expect(setLocalStorageItem.mock.calls.every(([key]) => key !== 'ruleVersion')).toBe(true);
+  });
+
+  it('after the version swaps, the notice is gone and the target card renders', async () => {
+    useVersionedDataState.data = mockFeats5e;
+    fetchAndCache.mockImplementation(() => Promise.resolve([boonOfFate]));
+
+    const { unmount } = render(featsElement('/rules/feats?index=boon-of-fate'));
+    await screen.findByTestId('version-gated-content-notice');
+
+    // Simulate the post-switch state: version + version-scoped data swapped.
+    // The real app remounts the subtree on a version change (keyed ErrorBoundary
+    // catcher), so unmount + fresh render mirrors that — the filter useState
+    // initializer re-runs for 2024 instead of carrying the 5e { name: '' } state.
+    useRuleVersionState.ruleVersion = '2024';
+    useVersionedDataState.data = [boonOfFate];
+    unmount();
+    render(featsElement('/rules/feats?index=boon-of-fate'));
+
+    expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
+    expect(screen.getByTestId('feat2024-Boon Of Fate')).toBeInTheDocument();
+  });
+
+  it('symmetrically: a 5e-only feat under 2024 gets 5e wording and a switch-to-5e action', async () => {
+    useRuleVersionState.ruleVersion = '2024';
+    useVersionedDataState.data = [boonOfFate]; // 2024 dataset — no mobile
+    fetchAndCache.mockImplementation((key) =>
+      Promise.resolve(key === 'feats' ? [mobile] : []));
+
+    render(featsElement('/rules/feats?index=mobile'));
+
+    const notice = await screen.findByTestId('version-gated-content-notice');
+    expect(notice).toHaveTextContent('Mobile');
+    expect(notice).toHaveTextContent('5e rules');
+    expect(screen.getByTestId('version-gated-switch')).toHaveTextContent('Switch to 5e');
+  });
+
+  it('renders no notice when the target is absent from BOTH versions', async () => {
+    useVersionedDataState.data = mockFeats5e;
+    fetchAndCache.mockImplementation(() => Promise.resolve([boonOfFate]));
+
+    render(featsElement('/rules/feats?index=nonexistent'));
+
+    // Let the sibling lookup settle before asserting silence.
+    await waitFor(() => expect(fetchAndCache).toHaveBeenCalled());
+    expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
   });
 });

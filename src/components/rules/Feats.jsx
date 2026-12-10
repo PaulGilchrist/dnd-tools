@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useVersionedData } from '../../hooks/useVersionedData';
+import { useVersionGatedDeepLinkTarget } from '../../hooks/useVersionGatedDeepLinkTarget';
 import { useRuleVersion } from '../../context/RuleVersionContext';
 import { scrollIntoView } from '../../data/utils';
 import { LOCAL_STORAGE_KEYS, getVersionedStorageKey, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
@@ -8,11 +9,12 @@ import { slugify, normaliseIndexParam } from '../../utils/slug';
 import Feat from './Feat';
 import Feat2024 from '../2024/feats/Feat2024';
 import Feat2024Filter from '../2024/feats/Feat2024Filter';
+import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 
 
 function Feats() {
     const [searchParams, setSearchParams] = useSearchParams();
-    const { ruleVersion } = useRuleVersion();
+    const { ruleVersion, setRuleVersion } = useRuleVersion();
 
     // Version-aware storage key for the filter (featFilter -> featFilter2024 under 2024),
     // mirroring Races.jsx and Spells.jsx — the feats filter UI is 2024-only in practice.
@@ -52,6 +54,18 @@ function Feats() {
 
     // Fetch versioned data
     const { data: featsData, loading: featsLoading } = useVersionedData('feats');
+
+    // Cross-version deep-link target: a ?index= feat that exists only in the
+    // OTHER rule version's dataset (e.g. a 2024-only feat under 5e) renders no
+    // card — previously a silent no-op. The sibling hook lazily warms the shared
+    // data cache so the notice's switch action re-renders network-free, mirroring
+    // the Spells.jsx / EquipmentItems.jsx wiring (de006d2).
+    const versionGatedTarget = useVersionGatedDeepLinkTarget(shownCard, featsData, ruleVersion, 'feats');
+
+    const switchToContentVersion = () => {
+        setRuleVersion(versionGatedTarget.contentVersion);
+        requestAnimationFrame(() => scrollIntoView(shownCard));
+    };
 
     const expandCard = (key, expanded) => {
         if (expanded) {
@@ -114,6 +128,17 @@ function Feats() {
                     <h1 className="card-title">Feats</h1>
                     <div className="page-description">Feats are special features not tied to a character class. A feat represents a talent or an area of expertise that gives a character special capabilities. It embodies training, experience, and abilities beyond what a class provides. The sections below explain the parts of a feat and list a variety of feat options separated into categories. Your background gives you a feat, and at certain levels, your class gives you the Ability Score lmprovement feat or the choice of another feat for which you qualify. By whatever means you acquire a feat, you can take it only once unless its description says otherwise.</div>
                 </div>
+            )}
+            {/* Cross-version deep-link target: notice above the list, mirroring
+                Spells.jsx / EquipmentItems.jsx — the list still renders; only
+                the target card cannot exist under the active version. */}
+            {versionGatedTarget && (
+                <VersionGatedContentNotice
+                    targetName={versionGatedTarget.target.name}
+                    contentVersion={versionGatedTarget.contentVersion}
+                    currentVersion={ruleVersion}
+                    onSwitchVersion={switchToContentVersion}
+                />
             )}
             {is2024 ? (
                 filteredFeats.map((feat) => {
