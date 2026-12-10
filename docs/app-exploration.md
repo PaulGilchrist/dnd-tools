@@ -61,5 +61,3 @@ Seeds for the next `e2e-explore` cycle:
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **2026-12-10**: `?name=` URL param is not normalized after clamping — a 60-char param clamps the filter to 49 chars (input + persisted key) but the address bar keeps the raw 60-char URL; reload is idempotent and shares resolve identically, but the URL misrepresents the active filter. File: `src/utils/filterUrl.js` (`paramsToFilter`) / Spells load path. Approach: `history.replaceState` the clamped param once at load (pattern: `ThemeContext.jsx` `consumeThemeParam` — preserve `history.state` and sibling params).

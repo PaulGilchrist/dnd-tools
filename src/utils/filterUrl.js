@@ -59,3 +59,39 @@ export function paramsToFilter(searchParams, defaults) {
     }
     return sanitizeFilter(defaults, values);
 }
+
+/**
+ * Normalize the address bar's `?name=` param after clamping (2026-12-10 QA).
+ * An over-length param clamps into the filter via paramsToFilter, but the raw
+ * value stayed in the URL — misrepresenting the active filter. Rewrite the
+ * param to its clamped value once at load, mirroring ThemeContext's
+ * consumeThemeParam: history.replaceState passes through the EXISTING history
+ * state (React Router's usr/idx position entry lives there — nulling it
+ * breaks back/forward), and only the name param is rewritten so sibling
+ * params (?index= etc.) survive. The router's in-memory location is
+ * unaffected, so ?index= consumers on the same URL keep working. Encoding
+ * matches filterToParams (URLSearchParams.toString). Idempotent: a second
+ * call (StrictMode double-effect, or a reload of the clamped URL) finds the
+ * param within bounds and rewrites nothing.
+ */
+export function normalizeNameParam() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const raw = params.get('name');
+        if (raw === null) {
+            return;
+        }
+        const clamped = clampFilterName(raw);
+        if (clamped === raw) {
+            return; // Within bounds — leave the URL byte-identical (no churn)
+        }
+        params.set('name', clamped);
+        window.history.replaceState(
+            window.history.state,
+            '',
+            `${window.location.pathname}?${params.toString()}${window.location.hash}`
+        );
+    } catch {
+        /* non-browser env (tests) — nothing to normalize */
+    }
+}

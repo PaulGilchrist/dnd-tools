@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { StrictMode } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Spells from './Spells';
@@ -768,5 +769,96 @@ describe('Spells — name-length clamp parity', () => {
       'spellFilter',
       expect.objectContaining({ name: clampedName })
     );
+  });
+});
+
+// Regression (2026-12-10 QA backlog — ?name= address-bar normalization): a
+// 60-char ?name= clamps into the filter (input + persisted key — locked in
+// the suite above), but the raw param stayed in the ADDRESS BAR, so the URL
+// misrepresented the active filter. The mount effect now normalizes it via
+// normalizeNameParam (history.replaceState — history.state + sibling params
+// preserved, pattern: ThemeContext's consumeThemeParam). The lane is
+// MemoryRouter-tested, so the effect's window.location target is jsdom's
+// URL: set it to the deep link under test and reset it around every test
+// here (jsdom's URL persists across tests in a file — ThemeContext pattern).
+describe('Spells — ?name= address-bar normalization', () => {
+  const longName = 'x'.repeat(60);
+  const clampedName = longName.slice(0, 49);
+
+  const setSearch = (search) => {
+    window.history.replaceState(null, '', `/spells${search}`);
+  };
+
+  const urlElement = (query) => (
+    <MemoryRouter initialEntries={[`/spells?${query}`]}><Spells /></MemoryRouter>
+  );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getLocalStorageItem.mockImplementation(() => null);
+    useVersionedDataState.data = mockSpells;
+    useVersionedDataState.loading = false;
+    mockRuleVersionState.ruleVersion = '5e';
+    setSearch('');
+  });
+
+  afterEach(() => {
+    // Leave the clean base URL for any suite that runs after this one.
+    setSearch('');
+  });
+
+  it('cold-load clamps the filter AND rewrites the address bar, siblings preserved', () => {
+    setSearch(`?name=${longName}&index=fire-bolt`);
+
+    render(urlElement(`name=${longName}&index=fire-bolt`));
+
+    // Existing clamp behavior, regression-locked next to the rewrite: the
+    // input AND the persisted key hold the 49-char name.
+    expect(screen.getByLabelText('Name')).toHaveValue(clampedName);
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter',
+      expect.objectContaining({ name: clampedName })
+    );
+    // Address bar: the raw 60-char param is gone, the clamped one is in,
+    // and the sibling ?index= survived the rewrite.
+    expect(window.location.search).toBe(`?name=${clampedName}&index=fire-bolt`);
+  });
+
+  it('leaves an at-boundary ?name= address bar byte-identical (no churn)', () => {
+    const atBound = 'y'.repeat(49);
+    setSearch(`?name=${atBound}`);
+    const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
+
+    render(urlElement(`name=${atBound}`));
+
+    expect(replaceStateSpy).not.toHaveBeenCalled();
+    expect(window.location.search).toBe(`?name=${atBound}`);
+    replaceStateSpy.mockRestore();
+  });
+
+  it('leaves a no-name URL untouched (no churn on normal visits)', () => {
+    setSearch('?index=fire-bolt');
+    const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
+
+    render(urlElement('index=fire-bolt'));
+
+    expect(replaceStateSpy).not.toHaveBeenCalled();
+    expect(window.location.search).toBe('?index=fire-bolt');
+    replaceStateSpy.mockRestore();
+  });
+
+  it('normalizes exactly once under StrictMode double-effect (idempotent)', () => {
+    setSearch(`?name=${longName}`);
+    const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
+
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={[`/spells?name=${longName}`]}><Spells /></MemoryRouter>
+      </StrictMode>
+    );
+
+    expect(replaceStateSpy).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toBe(`?name=${clampedName}`);
+    replaceStateSpy.mockRestore();
   });
 });

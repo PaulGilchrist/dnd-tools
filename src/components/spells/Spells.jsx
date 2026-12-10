@@ -16,7 +16,7 @@ import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import { useBookmarks } from '../../hooks/useBookmarks';
 import { useCopyLink } from '../../hooks/useCopyLink';
-import { paramsToFilter } from '../../utils/filterUrl';
+import { paramsToFilter, normalizeNameParam } from '../../utils/filterUrl';
 import { clampFilterName } from '../../utils/filterName';
 import './Spells.css';
 
@@ -61,6 +61,12 @@ function Spells() {
         setFilterKeyLoaded(filterKey);
         setFilter(loadSpellFilter(filterKey, searchParams));
     }
+
+    // An over-length ?name= clamps into the filter above, but the raw param
+    // stays in the address bar — normalize it once on mount (idempotent).
+    useEffect(() => {
+        normalizeNameParam();
+    }, []);
 
     // Save filter to versioned localStorage whenever it changes
     useEffect(() => {

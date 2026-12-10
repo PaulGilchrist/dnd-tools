@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { filterToParams, paramsToFilter } from './filterUrl';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { filterToParams, paramsToFilter, normalizeNameParam } from './filterUrl';
 
 // Mirrors DEFAULT_SPELL_FILTER (src/components/spells/Spells.jsx) — the only
 // caller of paramsToFilter today.
@@ -108,5 +108,114 @@ describe('filterToParams', () => {
     const reparsed = paramsToFilter(search(filterToParams(clamped)), DEFAULTS);
     expect(reparsed).toEqual(clamped);
     expect(reparsed.name).toHaveLength(49);
+  });
+});
+
+// Address-bar normalization (2026-12-10 QA backlog): an over-length ?name=
+// clamps into the filter via paramsToFilter, but the raw param stayed in the
+// address bar — the URL misrepresented the active filter. normalizeNameParam
+// rewrites the param to its clamped value via history.replaceState, passing
+// the EXISTING history.state through (React Router's usr/idx position entry
+// lives there — nulling it breaks back/forward) and touching ONLY the name
+// param. Pattern: ThemeContext's consumeThemeParam.
+describe('normalizeNameParam', () => {
+  const longName = 'x'.repeat(60);
+  const clampedName = longName.slice(0, 49);
+
+  // Point the jsdom URL at a path with the given search (e.g.
+  // '?name=xxx'). jsdom's URL persists across tests in a file — reset to a
+  // clean base in beforeEach (ThemeContext.test.jsx pattern).
+  const setSearch = (search) => {
+    window.history.replaceState(null, '', `/${search}`);
+  };
+
+  beforeEach(() => {
+    setSearch('');
+  });
+
+  it('rewrites an over-length ?name= param to the clamped value', () => {
+    setSearch(`?name=${longName}`);
+
+    normalizeNameParam();
+
+    expect(window.location.search).toBe(`?name=${clampedName}`);
+  });
+
+  it('rewrites ONLY the name param — siblings and hash survive', () => {
+    setSearch(`?name=${longName}&index=fire-bolt#section`);
+
+    normalizeNameParam();
+
+    expect(window.location.search).toBe(`?name=${clampedName}&index=fire-bolt`);
+    expect(new URLSearchParams(window.location.search).get('index')).toBe('fire-bolt');
+    expect(window.location.hash).toBe('#section');
+  });
+
+  it('preserves the existing history state through the rewrite (router usr/idx untouched)', () => {
+    // React Router keeps its position entry in history.state; the rewrite
+    // must pass it through or back/forward navigation breaks.
+    const routerState = { usr: '/spells', idx: 3 };
+    window.history.replaceState(routerState, '', `/?name=${longName}`);
+
+    normalizeNameParam();
+
+    expect(window.history.state).toEqual(routerState);
+    expect(window.location.search).toBe(`?name=${clampedName}`);
+  });
+
+  it('leaves an at-boundary (49-char) ?name= byte-identical — no rewrite churn', () => {
+    const atBound = 'y'.repeat(49);
+    setSearch(`?name=${atBound}&index=fire-bolt`);
+    const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
+
+    normalizeNameParam();
+
+    expect(replaceStateSpy).not.toHaveBeenCalled();
+    expect(window.location.search).toBe(`?name=${atBound}&index=fire-bolt`);
+    replaceStateSpy.mockRestore();
+  });
+
+  it('leaves a URL without a name param untouched — no churn on normal visits', () => {
+    setSearch('?index=fire-bolt');
+    const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
+
+    normalizeNameParam();
+
+    expect(replaceStateSpy).not.toHaveBeenCalled();
+    expect(window.location.search).toBe('?index=fire-bolt');
+    replaceStateSpy.mockRestore();
+  });
+
+  it('is idempotent — a second invocation (StrictMode double-effect) rewrites nothing', () => {
+    setSearch(`?name=${longName}&index=fire-bolt`);
+    const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
+
+    normalizeNameParam();
+    const afterFirst = window.location.search;
+    normalizeNameParam();
+
+    expect(replaceStateSpy).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toBe(afterFirst);
+    expect(window.location.search).toBe(`?name=${clampedName}&index=fire-bolt`);
+    replaceStateSpy.mockRestore();
+  });
+
+  it('encodes the rewritten value with the SAME bytes filterToParams serializes', () => {
+    // The share row serializes via filterToParams (URLSearchParams.toString
+    // — application/x-www-form-urlencoded, spaces as '+'). The normalization
+    // must agree byte-for-byte or the address bar and the copied link would
+    // disagree about the same filter.
+    const spaced = 'fire bolt '.repeat(7); // 70 chars -> clamps to 49
+    setSearch(`?name=${encodeURIComponent(spaced)}`);
+
+    normalizeNameParam();
+
+    const clamped = spaced.slice(0, 49);
+    // filterToParams emits name first (FILTER_PARAM_KEYS order).
+    const shareNameParam = filterToParams({ ...DEFAULTS, name: clamped }).split('&')[0];
+    expect(shareNameParam).toBe(`name=${clamped.replace(/ /g, '+')}`);
+    expect(window.location.search).toBe(`?${shareNameParam}`);
+    // The rewritten URL re-parses to the clamped filter (reload-idempotent).
+    expect(paramsToFilter(new URLSearchParams(window.location.search), DEFAULTS).name).toBe(clamped);
   });
 });
