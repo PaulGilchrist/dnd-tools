@@ -1,34 +1,26 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSearchIndex } from '../../hooks/useSearchIndex';
 import './CommandPalette.css';
-
-const MAX_RESULTS = 50;
 
 /**
  * Global search / command palette (Plan 03, item 3). Opened with Cmd/Ctrl-K or
  * the navbar search button; searches across spells, monsters, magic items and
  * equipment and navigates to the selection. Mounted only while open so the
- * search index is built lazily.
+ * search index is built lazily. The hook caps the displayed slice at
+ * MAX_RESULTS; when the true match count exceeds the slice, a footer surfaces
+ * the truncation ("Showing 50 of 55 matches") instead of hiding it.
  */
 function CommandPalette({ onClose }) {
-    const entries = useSearchIndex();
     const [query, setQuery] = useState('');
     const [activeIndex, setActiveIndex] = useState(0);
     const inputRef = useRef(null);
     const navigate = useNavigate();
+    const { results, totalMatches } = useSearchIndex(query);
 
     useEffect(() => {
         inputRef.current?.focus();
     }, []);
-
-    const results = useMemo(() => {
-        const q = query.trim().toLowerCase();
-        if (!q) {
-            return entries.slice(0, MAX_RESULTS);
-        }
-        return entries.filter((entry) => entry.name.toLowerCase().includes(q)).slice(0, MAX_RESULTS);
-    }, [entries, query]);
 
     const select = (entry) => {
         onClose();
@@ -86,6 +78,11 @@ function CommandPalette({ onClose }) {
                     ))}
                     {results.length === 0 && <li className="command-palette-empty">No matches</li>}
                 </ul>
+                {totalMatches > results.length && (
+                    <div className="command-palette-result-count">
+                        Showing {results.length} of {totalMatches} matches
+                    </div>
+                )}
             </div>
         </div>
     );

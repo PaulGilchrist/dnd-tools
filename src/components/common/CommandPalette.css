@@ -57,3 +57,10 @@
     padding: 10px 12px;
     color: var(--color-text-muted);
 }
+
+/* Overflow hint: shown only when the displayed slice is truncated */
+.command-palette-result-count {
+    padding: 8px 12px;
+    border-top: 1px solid var(--border-color);
+    color: var(--color-text-muted);
+}
