@@ -75,7 +75,11 @@ function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
                 <option value="artifact">Artifact</option>
             </select>
 
-            {/* Type */}
+            {/* Type — options mirror the type vocabulary in magic-items.json
+                (every unique `type` value in the shared dataset, so every item
+                is reachable through this axis). There is no Artifact TYPE:
+                artifact is a rarity, covered by the Rarity dropdown above.
+                MagicItems2024FilterForm.test.jsx locks this list to the data. */}
             <label htmlFor="type" className="col-form-label">Type</label>
             <select 
                 name="type" 
@@ -90,10 +94,11 @@ function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
                 <option value="Wand">Wand</option>
                 <option value="Weapon">Weapon</option>
                 <option value="Armor">Armor</option>
+                <option value="Shield">Shield</option>
+                <option value="Potion">Potion</option>
                 <option value="Scroll">Scroll</option>
                 <option value="Ring">Ring</option>
                 <option value="Amulet">Amulet</option>
-                <option value="Artifact">Artifact</option>
             </select>
 
             {/* Attunement */}

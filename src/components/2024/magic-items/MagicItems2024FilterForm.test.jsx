@@ -1,6 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import MagicItems2024FilterForm from './MagicItems2024FilterForm';
+
+// Same data-read pattern as MagicItemCard.smoke.test.jsx: the Type dropdown's
+// vocabulary must track the real data file, not a hand-maintained list.
+const DATA_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', 'public', 'data');
+const readItems = () => JSON.parse(readFileSync(resolve(DATA_ROOT, 'magic-items.json'), 'utf8'));
 
 describe('MagicItems2024FilterForm', () => {
     const createFilter = (overrides = {}) => ({
@@ -120,6 +128,34 @@ describe('MagicItems2024FilterForm', () => {
         fireEvent.change(typeSelect, { target: { value: 'Wand' } });
         expect(mockSetFilter).toHaveBeenCalled();
         expect(mockOnFilterChange).toHaveBeenCalled();
+    });
+
+    // Regression: bug-magic-items-type-filter-vocabulary — the hardcoded Type
+    // option list had drifted from magic-items.json: Potion (28 items) and
+    // Shield (5 items) had no option (33 items unreachable through the Type
+    // axis), while Artifact was offered — but artifact is a RARITY (covered by
+    // the Rarity dropdown), not a type, so that option always returned 0 cards.
+    // The dropdown's option values must equal the unique `type` values in the
+    // data file, in both directions.
+    it('type select options match the unique type values in magic-items.json', () => {
+        const { container } = render(
+            <MagicItems2024FilterForm
+                filter={createFilter()}
+                setFilter={mockSetFilter}
+                onFilterChange={mockOnFilterChange}
+            />
+        );
+        const typeSelect = container.querySelector('select[name="type"]');
+        const dataTypes = [...new Set(readItems().map((item) => item.type))];
+        const optionValues = Array.from(typeSelect.options).map((o) => o.value);
+        // First option is the "All" sentinel; the rest are exactly the data types
+        expect(optionValues[0]).toBe('All');
+        expect(optionValues.slice(1).sort()).toEqual([...dataTypes].sort());
+        // The documented drift, locked explicitly: Potion/Shield reachable,
+        // the dead Artifact option gone
+        expect(optionValues).toContain('Potion');
+        expect(optionValues).toContain('Shield');
+        expect(optionValues).not.toContain('Artifact');
     });
 
     it('renders attunement select with correct options', () => {
