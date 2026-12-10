@@ -33,7 +33,11 @@ function AbilityScores() {
                      <div className="page-description">All creatures-characters and monsters-have six abilities that measure physical and mental characteristics, as detailed below</div>
                  </div>
                  {abilityScoresData?.map((abilityScore) => (
-                     <div key={abilityScore.index} id={abilityScore.index}>
+                     /* No id here: the id moved onto the inner AbilityScore card
+                        (it carried none), so getElementById(index) returns the
+                        card that toggles .active — lane-uniform with the other
+                        expandable lanes (d83b305 pattern). */
+                     <div key={abilityScore.index}>
                          <AbilityScore 
                             abilityScore={abilityScore}
                             expand={shownCard === abilityScore.index}

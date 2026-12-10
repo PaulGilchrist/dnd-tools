@@ -22,7 +22,11 @@ vi.mock('../../data/utils', () => ({
 
 vi.mock('./AbilityScore', () => ({
   default: vi.fn(({ abilityScore, expand, onExpand }) => (
-    <div data-testid={`ability-score-${abilityScore?.index}`}>
+    // id + active class mirror the real AbilityScore card contract: the card
+    // element carries id={abilityScore.index} and toggles .active with expand
+    // — the list wrapper must not duplicate the id (id-uniqueness regression
+    // lock, docs/test-setup-playbook.md).
+    <div id={abilityScore?.index} className={expand ? 'card active' : 'card'} data-testid={`ability-score-${abilityScore?.index}`}>
       <span>{abilityScore?.full_name}</span>
       <button onClick={() => onExpand(!expand)}>Toggle</button>
     </div>
@@ -73,10 +77,27 @@ describe('AbilityScores', () => {
     expect(screen.getByTestId('ability-score-dex')).toBeInTheDocument();
   });
 
-  it('uses ability score index as id', () => {
-    useAbilityScoresState.data = [{ index: 'str', full_name: 'Strength' }];
+  it('renders each ability score index exactly once as a DOM id (card carries it; wrapper must not duplicate)', () => {
+    useAbilityScoresState.data = [{ index: 'str', full_name: 'Strength' }, { index: 'dex', full_name: 'Dexterity' }];
     renderWithRouter(<AbilityScores />);
-    expect(document.getElementById('str')).toBeInTheDocument();
+    // Regression lock: the id used to sit ONLY on the list wrapper (the card
+    // carried none), so getElementById(index) returned the wrapper — which
+    // never toggles .active. The id now lives on the card alone, matching the
+    // other expandable lanes (d83b305 pattern), so each index must appear
+    // exactly once — re-adding a wrapper id flips the count to 2 and fails.
+    expect(document.querySelectorAll('#str')).toHaveLength(1);
+    expect(document.querySelectorAll('#dex')).toHaveLength(1);
+  });
+
+  it('expands the toggled ability score card — .card.active carries the index', () => {
+    useAbilityScoresState.data = mockAbilityScores;
+    renderWithRouter(<AbilityScores />);
+    fireEvent.click(screen.getAllByText('Toggle')[0]);
+    // Cross-lane-safe expansion read (docs/test-setup-playbook.md): find the
+    // expanded card via .card.active and read the id OFF it.
+    const activeCard = document.querySelector('.card.active');
+    expect(activeCard).not.toBeNull();
+    expect(activeCard.id).toBe('str');
   });
 
   it('expands card when AbilityScore calls onExpand with true', () => {

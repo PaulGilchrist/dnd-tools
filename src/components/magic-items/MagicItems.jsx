@@ -225,7 +225,10 @@ function MagicItems() {
                 {filteredItems.map((magicItem) => {
                     const normalizedItem = normalizeItem(magicItem);
                     return (
-                        <div key={magicItem.index} id={magicItem.index} data-item-index={magicItem.index}>
+                        /* No id here: the inner MagicItemCard carries
+                           id={magicItem.index}; duplicating it on the wrapper
+                           is invalid HTML (d83b305 pattern). */
+                        <div key={magicItem.index} data-item-index={magicItem.index}>
                             <MagicItemCard
                                 magicItem={normalizedItem}
                                 expand={shownCard === magicItem.index}

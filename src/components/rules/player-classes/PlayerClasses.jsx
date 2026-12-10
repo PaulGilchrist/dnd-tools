@@ -56,7 +56,10 @@ function PlayerClasses() {
                 <p className="page-description">{header.description}</p>
             </div>
             {playerClassesData?.map((playerClass) => (
-                <div key={playerClass.index} id={playerClass.index}>
+                /* No id here: the inner PlayerClass/PlayerClass2024 card carries
+                   id={playerClass.index}; duplicating it on the wrapper is
+                   invalid HTML (d83b305 pattern). */
+                <div key={playerClass.index}>
                     {ruleVersion === '2024' ? (
                         <PlayerClass2024
                             playerClass={playerClass}

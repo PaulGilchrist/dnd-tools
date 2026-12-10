@@ -39,6 +39,16 @@ const cleric = {
   ],
 };
 
+// Second class for the id-uniqueness lock — same minimal shape.
+const barbarian = {
+  index: 'barbarian',
+  name: 'Barbarian',
+  hit_die: 12,
+  class_levels: [
+    { level: 1, features: [] },
+  ],
+};
+
 describe('PlayerClasses — deep-link scroll landing', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -92,5 +102,21 @@ describe('PlayerClasses — deep-link scroll landing', () => {
     render(classesElement('/rules/classes'));
 
     expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('renders each class index exactly once as a DOM id (card carries it; wrapper must not duplicate)', () => {
+    useVersionedDataState.data = [cleric, barbarian];
+
+    render(classesElement('/rules/classes'));
+
+    // Regression lock (docs/test-setup-playbook.md): the list wrapper and the
+    // inner PlayerClass/PlayerClass2024 card used to share id=<index>
+    // (duplicate nested DOM ids — invalid HTML; the same class d83b305
+    // cleaned in spells/monsters/equipment). Only the card carries the id
+    // now — asserted here against the REAL child tree — so each index must
+    // appear exactly once; re-adding a wrapper id flips the count to 2 and
+    // fails. Collapsed cards render no other ids (the header carries none).
+    expect(document.querySelectorAll('#cleric')).toHaveLength(1);
+    expect(document.querySelectorAll('#barbarian')).toHaveLength(1);
   });
 });

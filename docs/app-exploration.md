@@ -87,5 +87,3 @@ Depth legend: **deep** = happy path + edge/hostile probes with element-level ver
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **Complete the wrapper-id cleanup in the remaining lanes** (2026-12-10, run 4): classes confirmed live — every class card renders TWO elements with the same id (wrapper `<div id="barbarian">` + inner `.card#barbarian`, ×12 classes), the exact invalid-duplicate pattern already cleaned in spells/monsters/equipment (`d83b305`) and feats/races (`26d18b4`). Per the playbook, conditions/ability-scores/fighting-styles wrappers and locations/magic-items wrappers also still carry ids. Finishing the sweep would make `getElementById(index)` semantics lane-uniform (the playbook's "expansion checks" pitfall exists only because of the split). Likely files: `src/components/rules/player-classes/PlayerClasses.jsx:59`, plus the conditions/ability-scores/fighting-styles/locations/magic-items list renderers. Non-blocking.

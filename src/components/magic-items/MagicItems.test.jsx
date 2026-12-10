@@ -39,7 +39,11 @@ vi.mock('../../utils/localStorage', async (importOriginal) => {
 
 vi.mock('../common/MagicItemCard', () => ({
     default: vi.fn(({ magicItem, expand, onExpand, onBookmarkChange }) => (
-        <div data-testid={`magic-item-card-${magicItem?.index}`}>
+        // id + active class mirror the real MagicItemCard contract: the card
+        // element carries id={magicItem.index} and toggles .active with expand
+        // — the list wrapper must not duplicate the id (id-uniqueness
+        // regression lock, docs/test-setup-playbook.md).
+        <div id={magicItem?.index} className={expand ? 'card active' : 'card'} data-testid={`magic-item-card-${magicItem?.index}`}>
             <span>{magicItem?.name}</span>
             <button
                 data-testid={`bookmark-${magicItem?.index}`}
@@ -134,6 +138,28 @@ describe('MagicItems', () => {
             renderWithRouter(<MagicItems />);
             expect(screen.getByTestId('magic-item-card-item1')).toBeInTheDocument();
             expect(screen.getByTestId('magic-item-card-item2')).toBeInTheDocument();
+        });
+
+        it('renders each item index exactly once as a DOM id (card carries it; wrapper must not duplicate)', () => {
+            renderWithRouter(<MagicItems />);
+            // Regression lock: the list wrapper and the inner MagicItemCard
+            // used to share id=<index> (duplicate nested DOM ids — invalid
+            // HTML; the same class d83b305 cleaned in spells/monsters/
+            // equipment). Only the card carries the id now, so each index
+            // must appear exactly once — re-adding a wrapper id flips the
+            // count to 2 and fails.
+            expect(document.querySelectorAll('#item1')).toHaveLength(1);
+            expect(document.querySelectorAll('#item2')).toHaveLength(1);
+        });
+
+        it('expanding a card makes the id-bearing element the .card.active', () => {
+            renderWithRouter(<MagicItems />);
+            fireEvent.click(screen.getByTestId('expand-item1'));
+            // Cross-lane-safe expansion read (docs/test-setup-playbook.md):
+            // find the expanded card via .card.active and read the id OFF it.
+            const activeCard = document.querySelector('.card.active');
+            expect(activeCard).not.toBeNull();
+            expect(activeCard.id).toBe('item1');
         });
     });
 

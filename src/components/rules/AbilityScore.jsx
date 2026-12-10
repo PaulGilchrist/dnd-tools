@@ -22,7 +22,11 @@ function AbilityScore({ abilityScore, expand, onExpand }) {
     const skills = getSkills();
 
     return (
-        <div className={`card w-100 ${isExpanded ? 'active' : ''}`}>
+        /* The card carries id={abilityScore.index} so getElementById(index)
+           returns the element that toggles .active — lane-uniform with the
+           other expandable lanes (d83b305 pattern; the list wrapper in
+           AbilityScores.jsx no longer duplicates it). */
+        <div className={`card w-100 ${isExpanded ? 'active' : ''}`} id={abilityScore.index}>
             <div className="card-header clickable" onClick={toggleDetails}>
                 <div>
                     <span className="card-title">
