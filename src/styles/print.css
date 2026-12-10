@@ -79,10 +79,16 @@
         break-inside: avoid;
     }
 
+    /* h4–h6 included: long JSON-HTML flows (rules-general) carry their
+     * subsection headings at h5 — h1–h3-only coverage stranded 9 of them
+     * at page bottoms (2026-12-10 orphan-heading scan). */
     body .card-header,
     body h1,
     body h2,
-    body h3 {
+    body h3,
+    body h4,
+    body h5,
+    body h6 {
         page-break-after: avoid;
         break-after: avoid;
     }
