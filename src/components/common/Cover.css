@@ -14,7 +14,11 @@
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    z-index: 100;
+    /* Above the fixed navbar (Bootstrap .fixed-top z-index 1030) so the top
+       strip of the overlay stays click-to-close instead of hitting the brand
+       link (which navigates home — backlog 2026-12-10); below the command
+       palette overlay (2000). */
+    z-index: 1100;
 }
 
 .cover-overlay img {

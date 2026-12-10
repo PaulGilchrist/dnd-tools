@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { renderHtmlContent } from '../../utils/htmlUtils';
 import { getMonsterImageUrl } from '../../utils/monsterUtils';
+import { useEscapeClose } from '../../hooks/useEscapeClose';
 import MonsterStats from './MonsterStats';
 import MonsterAbilityScores from './MonsterAbilityScores';
 import MonsterDefenses from './MonsterDefenses';
@@ -40,6 +41,15 @@ function MonsterCard({ cardType = 'outer', expand, monster, onExpand, onBookmark
          }
       }, [expand]);
 
+    // Escape closes the image overlay (backlog 2026-12-10 close-UX item); the
+    // listener only lives while the overlay is open. Shared with
+    // click-to-close — clears both image states.
+    const closeImageOverlay = () => {
+        setImageActive(false);
+        setMonsterImage('');
+    };
+    useEscapeClose(imageActive, closeImageOverlay);
+
     const toggleDetails = (e) => {
         e.stopPropagation();
         setIsExpanded(!isExpanded);
@@ -75,7 +85,7 @@ function MonsterCard({ cardType = 'outer', expand, monster, onExpand, onBookmark
     return (
          <>
              {imageActive && (
-                 <div className="cover-overlay no-print" onClick={() => setImageActive(false)}>
+                 <div className="cover-overlay no-print" onClick={closeImageOverlay}>
                      {monsterImage && (
                          <img src={monsterImage} alt={monster.name} />
                      )}

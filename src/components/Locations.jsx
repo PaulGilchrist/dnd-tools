@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useLocations } from '../data/dataService.js';
 import { scrollIntoView } from '../data/utils';
+import { useEscapeClose } from '../hooks/useEscapeClose';
 import { renderHtmlContent } from '../utils/htmlUtils';
 import './Locations.css';
 import './common/Cover.css';
@@ -10,6 +11,11 @@ import './common/Cover.css';
 function Locations() {
     const [image, setImage] = useState('');
     const [searchParams, setSearchParams] = useSearchParams();
+
+    // Escape closes the map overlay (backlog 2026-12-10 close-UX item); the
+    // listener only lives while an image is shown. Shared with click-to-close.
+    const closeImageOverlay = () => setImage('');
+    useEscapeClose(image !== '', closeImageOverlay);
 
     // Derive shownCard from URL params (normalize spaces to hyphens to match card indices)
     const shownCard = (searchParams.get('index') || '').replace(/[\s+]/g, '-');

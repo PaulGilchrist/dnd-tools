@@ -1075,8 +1075,48 @@ describe('MonsterCard', () => {
          fireEvent.click(screen.getByText('Image'));
          expect(screen.getByTestId('monster-stats')).toBeInTheDocument();
          const overlay = document.querySelector('.cover-overlay');
+         expect(overlay).not.toBeNull();
          fireEvent.click(overlay);
+         // Click-anywhere-to-close must remove the overlay and leave the card
+         // expanded (acceptance criterion 3 — regression lock).
+         expect(document.querySelector('.cover-overlay')).toBeNull();
+         expect(document.querySelector('.card.active')).not.toBeNull();
       });
+
+    // Close-UX backlog item (2026-12-10): Escape must close the image overlay
+    // without collapsing the card (the overlay is orthogonal to expand state).
+    it('closes the image overlay on Escape without collapsing the card', () => {
+        render(
+            <MonsterCard
+                monster={createMonster({ image: '/images/goblin.jpg' })}
+                expand={true}
+                onExpand={mockOnExpand}
+            />
+        );
+        fireEvent.click(screen.getByText('Image'));
+        expect(document.querySelector('.cover-overlay')).not.toBeNull();
+
+        fireEvent.keyDown(document, { key: 'Escape' });
+
+        expect(document.querySelector('.cover-overlay')).toBeNull();
+        expect(screen.getByTestId('monster-stats')).toBeInTheDocument();
+        expect(document.querySelector('.card.active')).not.toBeNull();
+    });
+
+    it('Escape with no overlay open is a no-op (no throw, card untouched)', () => {
+        render(
+            <MonsterCard
+                monster={createMonster({ image: '/images/goblin.jpg' })}
+                expand={true}
+                onExpand={mockOnExpand}
+            />
+        );
+
+        expect(() => fireEvent.keyDown(document, { key: 'Escape' })).not.toThrow();
+
+        expect(document.querySelector('.cover-overlay')).toBeNull();
+        expect(document.querySelector('.card.active')).not.toBeNull();
+    });
 
     // Regression: the fullscreen .cover-overlay (fixed z-index 100) leaked into
     // print output — a giant full-viewport image layer in a paper handout. The

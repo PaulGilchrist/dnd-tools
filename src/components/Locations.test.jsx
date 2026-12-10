@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import Locations from './Locations';
 
 const useLocationsState = { data: [], loading: false };
@@ -45,6 +45,14 @@ const mockLocations = [
     image: 'neverwinter-map.jpg',
   },
 ];
+
+// Reads the router's current search string so tests can assert directly that
+// closing the overlay leaves the deep-link URL untouched (acceptance
+// criterion 1: "URL unchanged").
+const SearchProbe = () => {
+  const { search } = useLocation();
+  return <span data-testid="url-probe">{search}</span>;
+};
 
 describe('Locations', () => {
   beforeEach(() => {
@@ -109,5 +117,54 @@ describe('Locations', () => {
     fireEvent.click(screen.getByText('Image'));
     const overlay = document.querySelector('.cover-overlay');
     expect(overlay).toHaveClass('cover-overlay', 'no-print');
+  });
+
+  // Close-UX backlog item (2026-12-10): Escape must close the map overlay
+  // WITHOUT touching the lane's URL-driven card state (the card stays
+  // expanded and the ?index= param is untouched).
+  it('closes the image overlay on Escape while leaving the card expanded', () => {
+    useLocationsState.data = mockLocations;
+    render(
+      <MemoryRouter initialEntries={['/locations?index=neverwinter']}>
+        <SearchProbe />
+        <Locations />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByText('Image'));
+    expect(document.querySelector('.cover-overlay')).not.toBeNull();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect(document.querySelector('.cover-overlay')).toBeNull();
+    // Underlying lane state unchanged: card still expanded, URL untouched.
+    const activeCard = document.querySelector('.card.active');
+    expect(activeCard).not.toBeNull();
+    expect(activeCard.id).toBe('neverwinter');
+    expect(screen.getByTestId('url-probe')).toHaveTextContent('?index=neverwinter');
+  });
+
+  it('Escape with no overlay open is a no-op (no card collapse, no throw)', () => {
+    useLocationsState.data = mockLocations;
+    renderWithRouter(<Locations />, ['/locations?index=neverwinter']);
+
+    expect(() => fireEvent.keyDown(document, { key: 'Escape' })).not.toThrow();
+
+    // No overlay was ever rendered; the expanded card is untouched.
+    expect(document.querySelector('.cover-overlay')).toBeNull();
+    expect(document.querySelector('.card.active').id).toBe('neverwinter');
+  });
+
+  // Click-anywhere-to-close must be preserved on the overlay surface
+  // (acceptance criterion 3 — regression lock for the existing behavior).
+  it('closes the image overlay when the overlay surface is clicked', () => {
+    useLocationsState.data = mockLocations;
+    renderWithRouter(<Locations />, ['/locations?index=neverwinter']);
+    fireEvent.click(screen.getByText('Image'));
+    const overlay = document.querySelector('.cover-overlay');
+    expect(overlay).not.toBeNull();
+
+    fireEvent.click(overlay);
+
+    expect(document.querySelector('.cover-overlay')).toBeNull();
   });
 });
