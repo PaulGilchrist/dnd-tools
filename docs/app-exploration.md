@@ -83,7 +83,6 @@ Depth legend: **deep** = happy path + edge/hostile probes with element-level ver
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **(2026-12-09) WeaponMastery2024 has no page heading** — Backgrounds/Maneuvers render titles; Weapon Mastery starts straight at "Cleave". Add an `<h1/h2>`. `src/components/2024/WeaponMastery2024.jsx`.
 - **(2026-12-09) Name-filter `pattern="[A-Za-z ]+"` contradicts actual matching** — filtering happily matches apostrophes ("Bigby's" → 1 card) but the input goes `validity.valid=false`; Enter triggers a blocked implicit submission (bubble unverified). Present in SpellFilter/NameInput/EquipmentFilterForm. Either widen the pattern or add `onSubmit={e => e.preventDefault()}` + `noValidate`.
 - **(2026-12-09) "Copy link" fails silently** — `catch { /* clipboard unavailable */ }` gives no feedback when clipboard write is denied. Show a fallback (selectable text / toast). `src/components/spells/Spells.jsx` (~line 72).
 - **(2026-12-09) Bookmark-filter option parity** — magic-items/equipment offer only All/Bookmarked; monsters offer All/Bookmarked Only/Not Bookmarked (and "Not Bookmarked" is broken — see bug file). Decide one pattern and apply consistently after the monster fix.

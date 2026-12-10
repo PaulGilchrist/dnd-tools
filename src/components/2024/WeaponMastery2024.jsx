@@ -10,6 +10,11 @@ function WeaponMastery2024() {
 
     return (
         <div className="list">
+            {/* Same page-header pattern as Backgrounds2024 / Maneuvers2024 — global classes, no new CSS. */}
+            <div className="page-header">
+                <h1 className="card-title">Weapon Mastery</h1>
+                <div className="page-description">Weapon masteries are special properties granted by certain weapons. When you attack with a weapon that has a mastery, its effect applies — most trigger on a hit, while Graze triggers on a miss.</div>
+            </div>
             {weaponsData.map((weapon) => (
                 <div key={weapon.name} className="weapon-mastery-item" id={weapon.name}>
                     <div className="weapon-mastery-name">{weapon.name}</div>

@@ -59,7 +59,7 @@ describe('WeaponMastery2024', () => {
             { name: 'Push', description: 'Description 2' },
             { name: 'Slow', description: 'Description 3' },
         ];
-        
+
         useWeaponMastery2024.mockReturnValue({ 
             data: weaponsData, 
             loading: false 
@@ -68,5 +68,29 @@ describe('WeaponMastery2024', () => {
         render(<WeaponMastery2024 />);
         const weaponItems = document.querySelectorAll('.weapon-mastery-item');
         expect(weaponItems).toHaveLength(3);
+    });
+
+    it('renders the page heading above the weapon list', () => {
+        const weaponsData = [
+            { name: 'Cleave', description: 'Description 1' },
+            { name: 'Graze', description: 'Description 2' },
+        ];
+
+        useWeaponMastery2024.mockReturnValue({
+            data: weaponsData,
+            loading: false
+        });
+
+        render(<WeaponMastery2024 />);
+
+        // Heading pattern locked to the sibling convention (Backgrounds2024 / Maneuvers2024):
+        // h1.card-title inside .page-header, above the Cleave/Graze content.
+        const heading = screen.getByRole('heading', { level: 1, name: 'Weapon Mastery' });
+        expect(heading).toHaveClass('card-title');
+        expect(heading.closest('.page-header')).not.toBeNull();
+
+        const firstWeapon = document.querySelector('.weapon-mastery-item');
+        expect(heading.compareDocumentPosition(firstWeapon)
+            & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 });
