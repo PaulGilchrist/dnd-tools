@@ -4,6 +4,16 @@ import StateMessage from './StateMessage';
 
 const SUPPORTED_RULE_VERSIONS = ['5e', '2024'];
 
+// React.lazy caches a rejected import payload, so the state-reset retry just
+// rethrows the same rejection — chunk-load failures need a full reload to
+// re-run the dynamic import. The message wording varies by browser.
+const CHUNK_LOAD_FAILURE_PATTERN =
+    /Failed to fetch dynamically imported module|error loading dynamically imported module|Loading chunk/i;
+
+function isChunkLoadFailure(error) {
+    return error instanceof Error && CHUNK_LOAD_FAILURE_PATTERN.test(error.message);
+}
+
 /**
  * Inner catcher: renders children, or a recoverable error state (Plan 03,
  * item 8) when a descendant throws. Internal error details are logged to
@@ -21,6 +31,16 @@ class ErrorBoundaryCatcher extends Component {
 
     componentDidCatch(error, errorInfo) {
         console.error('ErrorBoundary caught an error:', error, errorInfo?.componentStack);
+    }
+
+    handleRetry() {
+        // A failed lazy import cannot be revived by a state reset (the
+        // rejected payload is cached inside React.lazy) — reload instead.
+        if (isChunkLoadFailure(this.state.error)) {
+            window.location.reload();
+            return;
+        }
+        this.setState({ error: null });
     }
 
     render() {
@@ -42,7 +62,7 @@ class ErrorBoundaryCatcher extends Component {
                 <button
                     type="button"
                     className="btn btn-sm btn-outline-primary"
-                    onClick={() => this.setState({ error: null })}
+                    onClick={() => this.handleRetry()}
                 >
                     Try again
                 </button>
