@@ -1078,6 +1078,25 @@ describe('MonsterCard', () => {
          fireEvent.click(overlay);
       });
 
+    // Regression: the fullscreen .cover-overlay (fixed z-index 100) leaked into
+    // print output — a giant full-viewport image layer in a paper handout. The
+    // no-print utility class (print.css: body .no-print { display: none }) is
+    // the lock. jsdom does not apply print.css, so the live computed-style
+    // probe (docs/test-setup-playbook.md "Print-layout probe") is the
+    // visibility verification.
+    it('marks the image overlay no-print so it stays out of print output', () => {
+        render(
+              <MonsterCard
+                  monster={createMonster({ image: '/images/goblin.jpg' })}
+                  expand={true}
+                  onExpand={mockOnExpand}
+              />
+          );
+        fireEvent.click(screen.getByText('Image'));
+        const overlay = document.querySelector('.cover-overlay');
+        expect(overlay).toHaveClass('cover-overlay', 'no-print');
+    });
+
     it('stops propagation when bookmark label is clicked', () => {
         render(
               <MonsterCard

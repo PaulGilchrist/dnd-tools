@@ -35,6 +35,15 @@ const mockLocations = [
     book: 'SCAG',
     page: 45,
   },
+  {
+    index: 'neverwinter',
+    name: 'Neverwinter',
+    type: 'city',
+    description: '<p>The City of Skilled Hands.</p>',
+    book: 'SCAG',
+    page: 78,
+    image: 'neverwinter-map.jpg',
+  },
 ];
 
 describe('Locations', () => {
@@ -85,5 +94,20 @@ describe('Locations', () => {
     const activeCard = document.querySelector('.card.active');
     expect(activeCard).not.toBeNull();
     expect(activeCard.id).toBe('waterdeep');
+  });
+
+  // Regression: the fullscreen .cover-overlay (fixed z-index 100) leaked into
+  // print output — a giant full-viewport map image in a paper handout. The
+  // no-print utility class (print.css: body .no-print { display: none }) is
+  // the lock. jsdom does not apply print.css, so the live computed-style
+  // probe (docs/test-setup-playbook.md "Print-layout probe") is the
+  // visibility verification.
+  it('marks the image overlay no-print so it stays out of print output', () => {
+    useLocationsState.data = mockLocations;
+    renderWithRouter(<Locations />);
+    fireEvent.click(screen.getByText('Neverwinter'));
+    fireEvent.click(screen.getByText('Image'));
+    const overlay = document.querySelector('.cover-overlay');
+    expect(overlay).toHaveClass('cover-overlay', 'no-print');
   });
 });

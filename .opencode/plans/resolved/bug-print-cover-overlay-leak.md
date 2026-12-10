@@ -41,3 +41,26 @@ Related UX observations from the same probe (NOT part of this bug, recorded for 
 
 ### Severity
 Minor UX issue — print output is degraded only when the user prints while the overlay is open (an edge case), but this is the same confirmed chrome-leak class as the three shipped print fixes and the fix is trivial. Not a data-integrity risk.
+
+## Resolution
+
+**Root cause confirmed as described.** The bug file's diagnosis was accurate: both `.cover-overlay` render sites lacked the `no-print` class, and `print.css` had no rule for `.cover-overlay`. The `no-print` approach was chosen (matching the `e2822bc`/`b8c79f2`/`1c3277a` precedent) rather than a dedicated `print.css` rule, because:
+1. It's the established convention for all interactive chrome in this codebase (navbar, forms, card controls, notice buttons, BackToTop, etc.).
+2. `print.css` already has `body .no-print { display: none; }` at line 38, so no new CSS rule was needed.
+3. The class is explicit and self-documenting at the render site.
+
+**Files changed:**
+- `src/components/Locations.jsx` line 52: added `no-print` to the overlay className.
+- `src/components/common/MonsterCard.jsx` line 78: added `no-print` to the overlay className.
+- `src/components/Locations.test.jsx`: added regression test + mock data entry with `image` field.
+- `src/components/common/MonsterCard.test.jsx`: added regression test.
+
+**Verification:**
+- Live Playwright re-verification on both consumers under `emulateMedia({ media: 'print' })`:
+  - Locations: `overlayDisplay: "none"`, `overlayCheckVisibility: false`, `hasNoPrint: true`, `imgVisible: false` ✓
+  - Monsters: `overlayDisplay: "none"`, `overlayCheckVisibility: false`, `hasNoPrint: true`, `imgVisible: false` ✓
+- Screen media sanity check: overlay still opens/closes normally (`overlayDisplay: "flex"`, `overlayCheckVisibility: true`, click-to-close works) ✓
+- Regression tests: `npx vitest run src/components/Locations.test.jsx src/components/common/MonsterCard.test.jsx` — 91 tests pass ✓
+- Full common folder: `npx vitest run src/components/common/` — 573 tests pass ✓
+- Lint: `npm run lint` — zero errors, zero warnings ✓
+- No changes to `public/data/` ✓

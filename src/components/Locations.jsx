@@ -49,7 +49,7 @@ function Locations() {
     return (
         <>
             {image && (
-                <div className="cover-overlay" onClick={() => setImage('')}>
+                <div className="cover-overlay no-print" onClick={() => setImage('')}>
                     {image && (
                         <img src={image} alt="Location map" />
                     )}

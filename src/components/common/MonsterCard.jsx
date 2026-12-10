@@ -75,7 +75,7 @@ function MonsterCard({ cardType = 'outer', expand, monster, onExpand, onBookmark
     return (
          <>
              {imageActive && (
-                 <div className="cover-overlay" onClick={() => setImageActive(false)}>
+                 <div className="cover-overlay no-print" onClick={() => setImageActive(false)}>
                      {monsterImage && (
                          <img src={monsterImage} alt={monster.name} />
                      )}
