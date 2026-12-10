@@ -35,5 +35,16 @@ export function paramsToFilter(searchParams, defaults) {
     if (values.levelMax !== undefined) {
         values.levelMax = Number(values.levelMax);
     }
+    // URL-vs-UI level-range clamp parity (2026-12-10 QA run 5): SpellFilter's
+    // levelMax handler coerces with `parseInt(v) || 9`, so typing 0 into the
+    // UI falls back to the default 9 — levelMax=0 is a state the UI can never
+    // produce, while ?levelMax=0 persisted min>max unclamped here. Clamp the
+    // same way so URL and UI agree. Number('') is 0, so an empty param clamps
+    // too, mirroring the handler's NaN || 9 path. Garbage (NaN) still flows to
+    // sanitizeFilter's repair+warn, and inverted NON-zero ranges (e.g. 9/5)
+    // pass through — the UI allows those too (no general min/max clamp).
+    if (values.levelMax === 0) {
+        values.levelMax = defaults.levelMax;
+    }
     return sanitizeFilter(defaults, values);
 }

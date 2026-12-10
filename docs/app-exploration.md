@@ -89,5 +89,4 @@ Depth legend: **deep** = happy path + edge/hostile probes with element-level ver
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **2026-12-10 (run 5) — URL vs UI level-range clamp parity**: `?levelMin=9&levelMax=0` persists min>max unclamped (renders the graceful empty state, no crash), while typing 0 into levelMax with levelMin=9 in the UI clamps to 9. Suggested: clamp in `paramsToFilter`/the lane's filter initializer (`src/utils/filterUrl.js`) so URL and UI agree.
 - **2026-12-10 (run 5) — Print: card-level interactive controls leak**: Known/Prepared/Bookmarked checkboxes (1023 visible on `/spells`, 630 bookmark checkboxes on `/monsters/search`) and the locations Image button print visible (computed `checkVisibility` under print emulation, run 5). `print.css` scope is navbar/forms/`.no-print` only. Suggested: add `no-print` to the card control wrappers, or a scoped print rule (`body .card input[type="checkbox"], body .card button { display: none; }` — body-prefix outranks component rules per the print.css convention, no `!important` needed).

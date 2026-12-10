@@ -612,3 +612,70 @@ describe('Spells — genuine-zero-match empty state', () => {
     });
   });
 });
+
+// Regression (2026-12-10 QA run 5 — URL-vs-UI level-range clamp parity):
+// ?levelMin=9&levelMax=0 persisted min>max unclamped, while the UI's levelMax
+// handler (`parseInt(v) || 9`) can never produce levelMax=0 — typing 0 yields
+// the default 9. paramsToFilter now clamps the same way, so the URL path
+// yields the identical filter state the UI would AND the mount-time save
+// persists the clamped values.
+describe('Spells — URL level-range clamp parity', () => {
+  const levelNine = { index: 'level-nine-spell', name: 'Level Nine Spell', level: 9, school: 'Evocation', classes: [], casting_time: '1 action', ritual: false };
+  const levelThree = { index: 'level-three-spell', name: 'Level Three Spell', level: 3, school: 'Evocation', classes: [], casting_time: '1 action', ritual: false };
+
+  const urlElement = (query) => (
+    <MemoryRouter initialEntries={[`/spells?${query}`]}><Spells /></MemoryRouter>
+  );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getLocalStorageItem.mockImplementation(() => null);
+    useVersionedDataState.data = [...mockSpells, levelNine, levelThree];
+    useVersionedDataState.loading = false;
+    mockRuleVersionState.ruleVersion = '5e';
+  });
+
+  it('clamps ?levelMin=9&levelMax=0 to the UI-equivalent 9/9, drives the card set, and persists the clamped filter', () => {
+    const { container } = render(urlElement('levelMin=9&levelMax=0'));
+
+    // The clamped filter drives the rendered cards: the level-9 spell shows,
+    // the level-0 and level-3 mocks do not.
+    expect(screen.getByTestId('spell-level-nine-spell')).toBeInTheDocument();
+    expect(screen.queryByTestId('spell-fire-bolt')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('spell-level-three-spell')).not.toBeInTheDocument();
+    // The inputs echo the clamped state (exactly what the UI shows after
+    // levelMin=9 + typing 0 into levelMax).
+    expect(screen.getByLabelText('Level Range')).toHaveValue(9);
+    expect(container.querySelector('input[name="levelMax"]')).toHaveValue(9);
+
+    // The mount-time save persists the CLAMPED filter, never min>max.
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter',
+      expect.objectContaining({ levelMin: 9, levelMax: 9 })
+    );
+  });
+
+  it('leaves well-ranged ?levelMin=1&levelMax=5 untouched', () => {
+    render(urlElement('levelMin=1&levelMax=5'));
+
+    expect(screen.getByTestId('spell-level-three-spell')).toBeInTheDocument();
+    expect(screen.queryByTestId('spell-level-nine-spell')).not.toBeInTheDocument();
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter',
+      expect.objectContaining({ levelMin: 1, levelMax: 5 })
+    );
+  });
+
+  it('persists the clamped filter under the 2024 version key too', () => {
+    mockRuleVersionState.ruleVersion = '2024';
+
+    render(urlElement('levelMin=9&levelMax=0'));
+
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter2024',
+      expect.objectContaining({ levelMin: 9, levelMax: 9 })
+    );
+    // The 5e base key is never written under 2024.
+    expect(setLocalStorageItem.mock.calls.every(([key]) => key !== 'spellFilter')).toBe(true);
+  });
+});
