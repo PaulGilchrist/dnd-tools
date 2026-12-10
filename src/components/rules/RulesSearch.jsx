@@ -23,10 +23,8 @@ function searchReducer(state, action) {
     }
 }
 
-// Scroll the rule with the given index into view, below the sticky search header
-function scrollToRuleElement(ruleIndex) {
-    // Scroll to the element with the rule index
-    const element = document.getElementById(ruleIndex);
+// Scroll an element into view, positioned just below the sticky search header
+function scrollElementIntoView(element) {
     if (!element) return;
 
     // Get the sticky header height
@@ -47,6 +45,12 @@ function scrollToRuleElement(ruleIndex) {
         top: Math.max(0, targetScroll),
         behavior: 'smooth'
     });
+}
+
+// Scroll the rule with the given index into view, below the sticky search header
+function scrollToRuleElement(ruleIndex) {
+    // Scroll to the element with the rule index
+    scrollElementIntoView(document.getElementById(ruleIndex));
 }
 
 function RulesSearch({ rules, ruleVersion }) {
@@ -78,7 +82,13 @@ function RulesSearch({ rules, ruleVersion }) {
         const match = matches[index];
         if (!match) return;
 
-        scrollToRuleElement(match.ruleIndex);
+        // Target the highlighted match text, not the section's top: sections can
+        // be very tall and the mark can sit hundreds of pixels below the fold,
+        // so scrolling to the section top would leave the actual match off-screen.
+        // Falls back to the element top when no mark rendered (findRuleMatches
+        // searches tag-stripped text while the highlighter works on raw HTML).
+        const element = document.getElementById(match.ruleIndex);
+        scrollElementIntoView(element?.querySelector('mark.search-highlight') || element);
     }, [matches]);
 
     // Deep link / click-to-anchor: scroll to the rule named by ?index=

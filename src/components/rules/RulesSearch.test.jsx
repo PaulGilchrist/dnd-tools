@@ -27,6 +27,15 @@ const mockRules = [
         index: 'flying-movement',
         name: 'Flying Movement',
         description: 'A flying creature flies through the air using its fly speed.'
+    },
+    {
+        // "saving throw" exists only AFTER tag stripping: findRuleMatches
+        // searches tag-stripped text and counts this item, but the highlighter
+        // works on the raw HTML and finds no phrase — no <mark> renders
+        // (the fallback-to-element-top path of match navigation)
+        index: 'rolling-for-half-damage',
+        name: 'Rolls',
+        description: 'The target rolls a saving <b>throw</b> and takes half damage.'
     }
 ];
 
@@ -34,8 +43,10 @@ const mockRules = [
 // (jsdom reports zeros) before the scroll callback reads it
 let rafCallback;
 
-// Sticky-header-aware scroll math: elementTop + pageYOffset - 61 (navbar) - header.offsetHeight
-const stubGeometry = (elementId, { elementTop = 500, headerHeight = 128 } = {}) => {
+// Sticky-header-aware scroll math: elementTop + pageYOffset - 61 (navbar) - header.offsetHeight.
+// When the element contains a rendered <mark> (an active query), match navigation
+// targets the MARK — stub its geometry too (defaults to the element's top).
+const stubGeometry = (elementId, { elementTop = 500, headerHeight = 128, markTop = elementTop } = {}) => {
     const element = document.getElementById(elementId);
     element.getBoundingClientRect = () => ({
         top: elementTop,
@@ -47,6 +58,19 @@ const stubGeometry = (elementId, { elementTop = 500, headerHeight = 128 } = {}) 
         x: 0,
         y: elementTop
     });
+    const mark = element.querySelector('mark.search-highlight');
+    if (mark) {
+        mark.getBoundingClientRect = () => ({
+            top: markTop,
+            bottom: markTop + 16,
+            left: 0,
+            right: 60,
+            width: 60,
+            height: 16,
+            x: 0,
+            y: markTop
+        });
+    }
     const header = document.querySelector('.rules-search-container');
     Object.defineProperty(header, 'offsetHeight', { value: headerHeight, configurable: true });
 };
@@ -145,6 +169,76 @@ describe('RulesSearch', () => {
             fireEvent.click(buttons[1]);
 
             expect(window.scrollTo).toHaveBeenCalledWith({ top: 311, behavior: 'smooth' });
+        });
+    });
+
+    // Regression (bug-rules-general-match-nav-mark-below-fold): match nav used
+    // to scroll to the SECTION's top, so a match deep inside a tall section
+    // left its <mark> below the fold with no visible cue. Nav must target the
+    // highlighted mark itself (browser find-in-page behavior).
+    describe('match navigation scroll target (mark vs section top)', () => {
+        it('scrolls to the highlighted mark deep inside a tall section', () => {
+            renderRulesSearch();
+
+            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
+                target: { value: 'burrowing' }
+            });
+
+            // Tall section: element top at docY 500, its mark 763px lower
+            // (the real #vision-and-light layout from the bug report)
+            stubGeometry('special-types-of-movement', { elementTop: 500, markTop: 1263 });
+
+            const buttons = document.querySelectorAll('.rules-navigation button');
+            fireEvent.click(buttons[1]);
+
+            // 1263 (mark doc top) - 61 (navbar) - 128 (sticky header)
+            expect(window.scrollTo).toHaveBeenCalledWith({ top: 1074, behavior: 'smooth' });
+            // NOT the section top (500 - 61 - 128 = 311)
+            expect(window.scrollTo).not.toHaveBeenCalledWith({ top: 311, behavior: 'smooth' });
+        });
+
+        it('falls back to the element top when the match has no rendered mark', () => {
+            renderRulesSearch();
+
+            // "saving throw" matches rolling-for-half-damage through its
+            // TAG-STRIPPED description, but the raw HTML never contains the
+            // phrase, so no <mark> renders for it
+            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
+                target: { value: 'saving throw' }
+            });
+            expect(
+                document.querySelector('#rolling-for-half-damage mark.search-highlight')
+            ).toBeNull();
+
+            stubGeometry('rolling-for-half-damage', { elementTop: 500 });
+
+            const buttons = document.querySelectorAll('.rules-navigation button');
+            fireEvent.click(buttons[1]);
+
+            // 500 (element doc top) - 61 (navbar) - 128 (sticky header)
+            expect(window.scrollTo).toHaveBeenCalledWith({ top: 311, behavior: 'smooth' });
+        });
+
+        it('click-to-anchor still lands on the element top even when marks render', () => {
+            renderRulesSearch();
+
+            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
+                target: { value: 'burrowing' }
+            });
+
+            stubGeometry('special-types-of-movement', { elementTop: 500, markTop: 1263 });
+
+            // Clicking the item navigates to ?index= — the deep-link path's
+            // documented contract is the section-top landing, not the mark
+            fireEvent.click(document.getElementById('special-types-of-movement'));
+
+            expect(rafCallback).toBeDefined();
+            act(() => {
+                rafCallback(0);
+            });
+
+            expect(window.scrollTo).toHaveBeenCalledWith({ top: 311, behavior: 'smooth' });
+            expect(window.scrollTo).not.toHaveBeenCalledWith({ top: 1074, behavior: 'smooth' });
         });
     });
 

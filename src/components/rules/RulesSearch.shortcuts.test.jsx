@@ -37,8 +37,10 @@ const mockRules = [
 // "movement" matches 3 items: movement, special-types-of-movement, flying-movement
 const QUERY = 'movement';
 
-// Sticky-header-aware scroll math: elementTop + pageYOffset - 61 (navbar) - header.offsetHeight
-const stubGeometry = (elementId, { elementTop = 500, headerHeight = 128 } = {}) => {
+// Sticky-header-aware scroll math: elementTop + pageYOffset - 61 (navbar) - header.offsetHeight.
+// Match nav targets the highlighted <mark> when one renders — stub its geometry
+// too (defaults to the element's top, keeping the element-top landing assertion).
+const stubGeometry = (elementId, { elementTop = 500, headerHeight = 128, markTop = elementTop } = {}) => {
     const element = document.getElementById(elementId);
     element.getBoundingClientRect = () => ({
         top: elementTop,
@@ -50,6 +52,19 @@ const stubGeometry = (elementId, { elementTop = 500, headerHeight = 128 } = {}) 
         x: 0,
         y: elementTop
     });
+    const mark = element.querySelector('mark.search-highlight');
+    if (mark) {
+        mark.getBoundingClientRect = () => ({
+            top: markTop,
+            bottom: markTop + 16,
+            left: 0,
+            right: 60,
+            width: 60,
+            height: 16,
+            x: 0,
+            y: markTop
+        });
+    }
     const header = document.querySelector('.rules-search-container');
     Object.defineProperty(header, 'offsetHeight', { value: headerHeight, configurable: true });
 };
