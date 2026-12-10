@@ -2,8 +2,25 @@ import { useEffect, useMemo, useState } from 'react';
 import { fetchAndCache } from '../data/dataServiceCore.js';
 import { getBaseUrl } from '../data/dataServiceUtils.js';
 import { getVersionedDataConfig } from './useVersionedData.js';
+import { slugify } from '../utils/slug.js';
+import { slugifyRaceName } from '../utils/raceUtils.js';
 
 const siblingVersionOf = { '5e': '2024', '2024': '5e' };
+
+const keyByIndex = (item) => item.index;
+
+// The races lane keys on TWO schemes: 5e races carry an `index`, while
+// `2024/races.json` has none and cards key on the slugified name
+// (slugifyRaceName — see raceUtils.js and Races.jsx's raceId derivation).
+// Matching the same key space the lane writes to `?index=` lets the lookup
+// resolve in both directions (half-elf under 2024 matches the 5e `index`;
+// aasimar under 5e matches the 2024 name slug) — and keeps an in-version
+// name-keyed race (e.g. dragonborn under 2024) from reading as version-gated.
+// The key is version-agnostic: index presence picks the scheme, so the same
+// function works for the active AND the lazily-fetched sibling dataset.
+const keyRace = (item) => (item.index ? slugify(item.index) : slugifyRaceName(item.name));
+
+const keyOfFor = (entity) => (entity === 'races' ? keyRace : keyByIndex);
 
 /**
  * Detects a deep-link target (?index=) that exists in the lane's data for the
@@ -33,8 +50,9 @@ export function useVersionGatedDeepLinkTarget(targetIndex, items, ruleVersion, e
     const [siblingItems, setSiblingItems] = useState(null);
     const contentVersion = siblingVersionOf[ruleVersion] || null;
     const siblingConfig = contentVersion ? getVersionedDataConfig(entity, contentVersion) : null;
+    const keyOf = keyOfFor(entity);
     const presentInActiveData = Boolean(
-        targetIndex && items && items.some((item) => item.index === targetIndex)
+        targetIndex && items && items.some((item) => keyOf(item) === targetIndex)
     );
 
     useEffect(() => {
@@ -53,13 +71,13 @@ export function useVersionGatedDeepLinkTarget(targetIndex, items, ruleVersion, e
                 // no-notice behavior (same precedent as useDataCache's catch).
             });
         return () => { cancelled = true; };
-    }, [targetIndex, items, presentInActiveData, siblingConfig]);
+    }, [targetIndex, items, presentInActiveData, siblingConfig, keyOf]);
 
     return useMemo(() => {
         if (!targetIndex || !items || items.length === 0 || presentInActiveData || !siblingItems) {
             return null;
         }
-        const target = siblingItems.find((item) => item.index === targetIndex);
+        const target = siblingItems.find((item) => keyOf(item) === targetIndex);
         return target ? { target, contentVersion } : null;
-    }, [targetIndex, items, presentInActiveData, siblingItems, contentVersion]);
+    }, [targetIndex, items, presentInActiveData, siblingItems, contentVersion, keyOf]);
 }

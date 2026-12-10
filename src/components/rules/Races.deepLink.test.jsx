@@ -14,10 +14,21 @@ import { getLocalStorageItem } from '../../utils/localStorage';
 // Fix mirrors Feats.jsx: both sides go through slugify/normaliseIndexParam.
 
 const useVersionedDataState = { data: [], loading: false };
-const useRuleVersionState = { ruleVersion: '5e' };
+const useRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
 
-vi.mock('../../hooks/useVersionedData', () => ({
-  useVersionedData: vi.fn(() => useVersionedDataState),
+// importOriginal + spread: Races.jsx now also renders useVersionGatedDeepLinkTarget,
+// which imports getVersionedDataConfig from this module — a full replacement
+// would leave that export undefined ("no export defined" crash).
+vi.mock('../../hooks/useVersionedData', async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, useVersionedData: vi.fn(() => useVersionedDataState) };
+});
+
+// The sibling-version lookup in useVersionGatedDeepLinkTarget goes through
+// the shared data cache; default resolves to [] (target found in neither
+// version) so the notice stays inert and these deep-link tests are unaffected.
+vi.mock('../../data/dataServiceCore', () => ({
+  fetchAndCache: vi.fn(() => Promise.resolve([])),
 }));
 
 vi.mock('../../context/RuleVersionContext', () => ({

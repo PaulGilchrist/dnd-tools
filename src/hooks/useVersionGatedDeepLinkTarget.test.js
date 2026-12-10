@@ -114,3 +114,90 @@ describe('useVersionGatedDeepLinkTarget', () => {
         expect(fetchAndCache).not.toHaveBeenCalled();
     });
 });
+
+// Regression: bug-races-deeplink-missing-version-gated-notice — the races
+// lane keys on TWO schemes: 5e races carry an `index`, while
+// `2024/races.json` has none and cards key on the slugified name
+// (slugifyRaceName). An index-only matcher could neither resolve a 2024-only
+// target under 5e (no `index` to match) nor recognize an in-version
+// name-keyed race as present (false-positive gated notice for, e.g.,
+// dragonborn under 2024).
+describe('useVersionGatedDeepLinkTarget — races dual keying', () => {
+    const activeRaces2024 = [
+        { name: 'Aasimar' },
+        { name: 'Dragonborn' },
+    ];
+    const activeRaces5e = [
+        { index: 'half-elf', name: 'Half-Elf' },
+        { index: 'dragonborn', name: 'Dragonborn' },
+    ];
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        fetchAndCache.mockResolvedValue([]);
+    });
+
+    it('matches a 5e sibling race on its index (half-elf under 2024)', async () => {
+        fetchAndCache.mockResolvedValue(activeRaces5e);
+
+        const { result } = renderHook(() =>
+            useVersionGatedDeepLinkTarget('half-elf', activeRaces2024, '2024', 'races')
+        );
+
+        await waitFor(() => expect(result.current).toEqual({
+            target: { index: 'half-elf', name: 'Half-Elf' },
+            contentVersion: '5e',
+        }));
+        expect(fetchAndCache).toHaveBeenCalledWith(
+            'races',
+            expect.stringContaining('data/races.json')
+        );
+    });
+
+    it('matches a 2024 sibling race on its slugified name — no index field (aasimar under 5e)', async () => {
+        fetchAndCache.mockResolvedValue(activeRaces2024);
+
+        const { result } = renderHook(() =>
+            useVersionGatedDeepLinkTarget('aasimar', activeRaces5e, '5e', 'races')
+        );
+
+        await waitFor(() => expect(result.current).toEqual({
+            target: { name: 'Aasimar' },
+            contentVersion: '2024',
+        }));
+        expect(fetchAndCache).toHaveBeenCalledWith(
+            'races2024',
+            expect.stringContaining('data/2024/races.json')
+        );
+    });
+
+    it('treats a name-keyed in-version race as PRESENT — no fetch, no notice (dragonborn under 2024)', () => {
+        // False-positive guard: an index-only matcher reads the 2024 dataset
+        // as lacking `dragonborn` (no index field), fetches the 5e sibling,
+        // finds it there, and would render a gated notice for a race that IS
+        // in the active version.
+        const { result } = renderHook(() =>
+            useVersionGatedDeepLinkTarget('dragonborn', activeRaces2024, '2024', 'races')
+        );
+
+        expect(result.current).toBeNull();
+        expect(fetchAndCache).not.toHaveBeenCalled();
+    });
+
+    it('leaves non-race entities on the index-only matcher', async () => {
+        // A spell whose NAME slugifies to the target but whose index differs
+        // must NOT read as present — the name-slug fallback is races-only, so
+        // the sibling lookup still runs (resolves to [] here → null).
+        const { result } = renderHook(() =>
+            useVersionGatedDeepLinkTarget(
+                'acid-arrow',
+                [{ index: 'fire-bolt', name: 'Acid Arrow' }],
+                '5e',
+                'spells'
+            )
+        );
+
+        await waitFor(() => expect(fetchAndCache).toHaveBeenCalled());
+        expect(result.current).toBeNull();
+    });
+});
