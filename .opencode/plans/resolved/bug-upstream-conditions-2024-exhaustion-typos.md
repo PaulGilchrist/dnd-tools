@@ -81,3 +81,12 @@ In dnd-campaign-suite's `public/data/conditions.json`, 2024-tagged Exhaustion en
 ### Out-of-scope observation (for upstream's awareness, NOT part of this bug)
 
 The untagged **Deafened** entry (lines 13–16) reads "While you have the Deafened condition, **your** experience the following effect." — likely the same class of typo ("you experience"). Not verified against canonical SRD wording; flag to upstream as a candidate, do not re-file here.
+
+## Upstream fix landed (2026-12-10 — follow-up to FIX: UPSTREAM above)
+
+Paul approved fixing upstream in-session. In dnd-campaign-suite's `public/data/conditions.json` (committed there as `fix(conditions-2024-exhaustion-typos)`):
+
+1. 2024 Exhaustion entry: "vou experience" → "you experience"; "Exhaistion Levels:" → "Exhaustion Levels:"; removed the stray U+00B7 middle dot ("your· Exhaustion level" → "your Exhaustion level").
+2. Untagged Deafened entry (the out-of-scope candidate above, same typo class): "your experience" → "you experience".
+
+`npm run sync-data` in dnd-tools copied only `conditions.json` (unchanged=17, drift=0 — no other data touched). Verification: repo-wide grep for all four defect strings returns zero matches; the synced dnd-tools copy is JSON-valid (16 entries) with zero defect strings; live render under rule version 2024 — `?index=exhaustion` expands (15 cards) with clean text ("you experience", "Exhaustion Levels:", no middle dot), and Deafened expands with "you experience the following effect". Bug moves to `resolved/` with the synced data committed in dnd-tools.
