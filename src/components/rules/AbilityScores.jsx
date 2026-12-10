@@ -1,28 +1,45 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAbilityScores } from '../../data/dataService';
 import { scrollIntoView } from '../../data/utils';
+import { normaliseIndexParam } from '../../utils/slug';
 import AbilityScore from './AbilityScore';
 import Only5eContentNotice from '../common/Only5eContentNotice';
 
 
 function AbilityScores() {
-    const [shownCard, setShownCard] = useState('');
+    // Derive shownCard from the URL so a cold ?index= deep link expands + scrolls the card and
+    // expanding writes the param back (Conditions.jsx / Races.jsx pattern). normaliseIndexParam
+    // slug-normalises the param so it matches the card's DOM id (abilityScore.index) however typed.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const shownCard = normaliseIndexParam(searchParams.get('index') || '');
 
     // Fetch data
     const { data: abilityScoresData, loading } = useAbilityScores();
 
-    const expandCard = (index, expanded) => {
-        if (expanded) {
-            setShownCard(index);
-            scrollIntoView(index);
-        } else {
-            setShownCard('');
+    // Scroll to the deep-linked card once data is loaded — the effect deps include the data so the
+    // scroll fires after the cards render, not during the loading state (Races.jsx pattern). Only
+    // scroll when the target actually exists, so a garbage ?index= is a silent no-op.
+    useEffect(() => {
+        if (abilityScoresData && abilityScoresData.length > 0 && shownCard) {
+            const target = abilityScoresData.find((abilityScore) => abilityScore.index === shownCard);
+            if (target) {
+                scrollIntoView(shownCard);
+            }
         }
-    };
+    }, [abilityScoresData, shownCard]);
 
     if (loading) {
         return <div className="list"><div>Loading ability scores...</div></div>;
     }
+
+    const expandCard = (index, expanded) => {
+        if (expanded) {
+            setSearchParams({ index });
+        } else {
+            setSearchParams({});
+        }
+    };
 
     return (
              <div className="list">

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { useEffect } from 'react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { scrollIntoView } from '../../data/utils';
 
 const useAbilityScoresState = { data: [], loading: false };
 
@@ -35,6 +37,15 @@ vi.mock('./AbilityScore', () => ({
 
 import AbilityScores from './AbilityScores';
 
+// Records every location.search the router lands on so URL round-trip assertions read the actual
+// param the page wrote, not the router's internal state (Races.deepLink.test.jsx pattern).
+const recordedSearches = [];
+function SearchProbe() {
+  const { search } = useLocation();
+  useEffect(() => { recordedSearches.push(search); }, [search]);
+  return null;
+}
+
 describe('AbilityScores', () => {
   const mockAbilityScores = [
     { index: 'str', full_name: 'Strength' },
@@ -45,11 +56,12 @@ describe('AbilityScores', () => {
     useAbilityScoresState.data = [];
     useAbilityScoresState.loading = false;
     mockRuleVersionState.ruleVersion = '5e';
+    recordedSearches.length = 0;
     vi.clearAllMocks();
   });
 
-  const renderWithRouter = (component) =>
-    render(<MemoryRouter>{component}</MemoryRouter>);
+  const renderWithRouter = (component, path = '/') =>
+    render(<MemoryRouter initialEntries={[path]}>{component}<SearchProbe /></MemoryRouter>);
 
   it('shows loading message when loading', () => {
     useAbilityScoresState.loading = true;
@@ -123,5 +135,40 @@ describe('AbilityScores', () => {
     renderWithRouter(<AbilityScores />);
     expect(screen.queryByTestId('only-5e-content-notice')).toBeNull();
     expect(screen.getByText('Strength')).toBeInTheDocument();
+  });
+
+  // --- Deep-link parity (?index= read + expand→URL write), mirroring Races.deepLink.test.jsx ---
+
+  it('expands and scrolls to the card for a ?index= deep link on cold load', () => {
+    useAbilityScoresState.data = mockAbilityScores;
+    renderWithRouter(<AbilityScores />, '/rules/ability-scores?index=str');
+    const activeCard = document.querySelector('.card.active');
+    expect(activeCard).not.toBeNull();
+    expect(activeCard.id).toBe('str');
+    expect(scrollIntoView).toHaveBeenCalledWith('str');
+  });
+
+  it('writes ?index= to the URL when a card is expanded', () => {
+    useAbilityScoresState.data = mockAbilityScores;
+    renderWithRouter(<AbilityScores />, '/rules/ability-scores');
+    fireEvent.click(screen.getAllByText('Toggle')[0]);
+    expect(recordedSearches[recordedSearches.length - 1]).toBe('?index=str');
+    expect(scrollIntoView).toHaveBeenCalledWith('str');
+  });
+
+  it('clears ?index= when the expanded card is collapsed', () => {
+    useAbilityScoresState.data = mockAbilityScores;
+    renderWithRouter(<AbilityScores />, '/rules/ability-scores?index=str');
+    expect(document.querySelector('.card.active').id).toBe('str');
+    fireEvent.click(screen.getAllByText('Toggle')[0]);
+    expect(recordedSearches[recordedSearches.length - 1]).toBe('');
+    expect(document.querySelector('.card.active')).toBeNull();
+  });
+
+  it('does not expand or scroll for a ?index= that matches no ability score', () => {
+    useAbilityScoresState.data = mockAbilityScores;
+    renderWithRouter(<AbilityScores />, '/rules/ability-scores?index=nonexistent');
+    expect(document.querySelector('.card.active')).toBeNull();
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 });

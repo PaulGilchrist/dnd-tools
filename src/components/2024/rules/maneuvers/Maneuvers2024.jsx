@@ -1,5 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { use2024Maneuvers } from '../../../../data/dataService';
+import { scrollIntoView } from '../../../../data/utils';
+import { slugify, normaliseIndexParam } from '../../../../utils/slug';
 import Only2024ContentNotice from '../../../common/Only2024ContentNotice';
 import Maneuver2024 from './Maneuver2024';
 import './Maneuvers2024.css';
@@ -25,11 +28,28 @@ const ACTION_TYPES = [
 ];
 
 function Maneuvers2024() {
-    const [shownCard, setShownCard] = useState('');
+    // Derive shownCard from the URL so a cold ?index= deep link expands + scrolls the card and
+    // expanding writes the param back (Conditions.jsx / Races.jsx pattern). The 20 maneuvers carry no
+    // `index` field — the card id is slugify(name), so both sides go through slugify/normaliseIndexParam
+    // (the same keying the 2024 race/feat cards use).
+    const [searchParams, setSearchParams] = useSearchParams();
+    const shownCard = normaliseIndexParam(searchParams.get('index') || '');
     const [actionType, setActionType] = useState('All');
     const [nameFilter, setNameFilter] = useState('');
 
     const { data: maneuvers, loading } = use2024Maneuvers();
+
+    // Scroll to the deep-linked card once data is loaded — the effect deps include the data so the
+    // scroll fires after the cards render, not during the loading state (Races.jsx pattern). Only
+    // scroll when the target actually exists, so a garbage ?index= is a silent no-op.
+    useEffect(() => {
+        if (maneuvers && maneuvers.length > 0 && shownCard) {
+            const target = maneuvers.find((maneuver) => slugify(maneuver.name) === shownCard);
+            if (target) {
+                scrollIntoView(shownCard);
+            }
+        }
+    }, [maneuvers, shownCard]);
 
     if (loading) {
         return <div className="list"><div>Loading maneuvers...</div></div>;
@@ -39,7 +59,13 @@ function Maneuvers2024() {
         return <div className="list"><div>No maneuvers found.</div></div>;
     }
 
-    const expandCard = (id) => setShownCard(shownCard === id ? '' : id);
+    const expandCard = (id, expanded) => {
+        if (expanded) {
+            setSearchParams({ index: id });
+        } else {
+            setSearchParams({});
+        }
+    };
 
     const filtered = maneuvers.filter((maneuver) => {
         if (actionType !== 'All' && maneuver.actionType !== actionType) return false;
@@ -89,14 +115,20 @@ function Maneuvers2024() {
 
             {filtered.length === 0 && <div>No maneuvers match the current filters.</div>}
 
-            {filtered.map((maneuver) => (
-                <Maneuver2024
-                    key={maneuver.name}
-                    maneuver={maneuver}
-                    expand={shownCard === maneuver.name}
-                    onExpand={() => expandCard(maneuver.name)}
-                />
-            ))}
+            {filtered.map((maneuver) => {
+                // The card's DOM id (and the ?index= value) is the slugified name — Maneuver2024 keys
+                // its id on slugify(name), so the expand comparison and the written param must use the
+                // same slug or a multi-word maneuver's deep link silently fails to resolve.
+                const maneuverId = slugify(maneuver.name);
+                return (
+                    <Maneuver2024
+                        key={maneuver.name}
+                        maneuver={maneuver}
+                        expand={shownCard === maneuverId}
+                        onExpand={(expanded) => expandCard(maneuverId, expanded)}
+                    />
+                );
+            })}
         </div>
     );
 }

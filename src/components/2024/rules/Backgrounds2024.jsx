@@ -1,5 +1,8 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { use2024Backgrounds } from '../../../data/dataService';
+import { scrollIntoView } from '../../../data/utils';
+import { normaliseIndexParam } from '../../../utils/slug';
 import Only2024ContentNotice from '../../common/Only2024ContentNotice';
 
 /**
@@ -33,16 +36,36 @@ function BackgroundFeatures({ features }) {
 }
 
 function Backgrounds2024() {
-    const [shownCard, setShownCard] = useState('');
+    // Derive shownCard from the URL so a cold ?index= deep link expands + scrolls the card and
+    // expanding writes the param back (Conditions.jsx / Races.jsx pattern). normaliseIndexParam
+    // slug-normalises the param so it matches the card's DOM id (background.index) however typed.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const shownCard = normaliseIndexParam(searchParams.get('index') || '');
 
     const { data: backgroundsData, loading } = use2024Backgrounds();
+
+    // Scroll to the deep-linked card once data is loaded — the effect deps include the data so the
+    // scroll fires after the cards render, not during the loading state (Races.jsx pattern). Only
+    // scroll when the target actually exists, so a garbage ?index= is a silent no-op.
+    useEffect(() => {
+        if (backgroundsData && backgroundsData.length > 0 && shownCard) {
+            const target = backgroundsData.find((background) => background.index === shownCard);
+            if (target) {
+                scrollIntoView(shownCard);
+            }
+        }
+    }, [backgroundsData, shownCard]);
 
     if (loading) {
         return <div className="list"><div>Loading backgrounds...</div></div>;
     }
 
-    const expandCard = (index) => {
-        setShownCard(shownCard === index ? '' : index);
+    const expandCard = (index, expanded) => {
+        if (expanded) {
+            setSearchParams({ index });
+        } else {
+            setSearchParams({});
+        }
     };
 
     return (
@@ -62,7 +85,7 @@ function Backgrounds2024() {
                     >
                         <div
                             className="card-header clickable"
-                            onClick={() => expandCard(background.index)}
+                            onClick={() => expandCard(background.index, shownCard !== background.index)}
                         >
                             <div className="card-title">{background.name}</div>
                         </div>
