@@ -17,7 +17,7 @@ vi.mock('../data/dataServiceHooks', () => ({
     useEquipment: vi.fn(() => mockEquipmentState),
 }));
 
-import { useSearchIndex } from './useSearchIndex';
+import { useSearchIndex, rankMatches } from './useSearchIndex';
 
 describe('useSearchIndex', () => {
     beforeEach(() => {
@@ -172,6 +172,145 @@ describe('useSearchIndex', () => {
 
             expect(result.current.results).toHaveLength(3);
             expect(result.current.totalMatches).toBe(10);
+        });
+    });
+
+    describe('rankMatches (pure relevance ranking)', () => {
+        const entry = (name, type = 'Spell') => ({
+            type,
+            name,
+            path: `/spells?index=${name.toLowerCase().replace(/\s+/g, '-')}`,
+        });
+
+        it('puts an exact name match ahead of substring matches', () => {
+            const entries = [
+                entry('Delayed Blast Fireball'),
+                entry('Fireball'),
+                entry('Necklace of Fireballs', 'Magic item'),
+            ];
+
+            const ranked = rankMatches(entries, 'fireball');
+
+            expect(ranked.map((e) => e.name)).toEqual([
+                'Fireball',
+                'Delayed Blast Fireball',
+                'Necklace of Fireballs',
+            ]);
+        });
+
+        it('ranks case-insensitively', () => {
+            const entries = [entry('Delayed Blast Fireball'), entry('Fireball')];
+
+            const ranked = rankMatches(entries, 'FIREBALL');
+
+            expect(ranked[0].name).toBe('Fireball');
+        });
+
+        it('trims the query before matching and ranking', () => {
+            const entries = [entry('Delayed Blast Fireball'), entry('Fireball')];
+
+            const ranked = rankMatches(entries, '  fireball  ');
+
+            expect(ranked[0].name).toBe('Fireball');
+        });
+
+        it('tiers exact > prefix > substring regardless of data order', () => {
+            const entries = [
+                entry('Delayed Blast Fireball'),
+                entry('Fire Bolt'),
+                entry('Fireball'),
+                entry('Fire'),
+                entry('Necklace of Fireballs', 'Magic item'),
+            ];
+
+            const ranked = rankMatches(entries, 'fire');
+
+            expect(ranked.map((e) => e.name)).toEqual([
+                'Fire',
+                'Fire Bolt',
+                'Fireball',
+                'Delayed Blast Fireball',
+                'Necklace of Fireballs',
+            ]);
+        });
+
+        it('preserves data order within a tier (reverse-alphabetical input stays put)', () => {
+            const entries = [
+                entry('Wand of Fireballs', 'Magic item'),
+                entry('Delayed Blast Fireball'),
+                entry('Necklace of Fireballs', 'Magic item'),
+            ];
+
+            const ranked = rankMatches(entries, 'fireball');
+
+            expect(ranked.map((e) => e.name)).toEqual([
+                'Wand of Fireballs',
+                'Delayed Blast Fireball',
+                'Necklace of Fireballs',
+            ]);
+        });
+
+        it('keeps equal-tier exact duplicates in data order', () => {
+            const entries = [
+                entry('Fireball', 'Spell'),
+                entry('Fireball', 'Monster'),
+            ];
+
+            const ranked = rankMatches(entries, 'fireball');
+
+            expect(ranked.map((e) => e.type)).toEqual(['Spell', 'Monster']);
+        });
+
+        it('returns the entries unchanged for an empty query', () => {
+            const entries = [entry('Fireball'), entry('Shield')];
+
+            expect(rankMatches(entries, '')).toEqual(entries);
+        });
+
+        it('returns the entries unchanged for a whitespace-only query', () => {
+            const entries = [entry('Fireball'), entry('Shield')];
+
+            expect(rankMatches(entries, '   ')).toEqual(entries);
+        });
+    });
+
+    describe('relevance-ranked hook results', () => {
+        it('ranks the exact match first across datasets for "fireball"', () => {
+            mockSpellsState.data = [
+                { index: 'delayed-blast-fireball', name: 'Delayed Blast Fireball' },
+                { index: 'fireball', name: 'Fireball' },
+            ];
+            mockMagicItemsState.data = [{ index: 'necklace_of_fireballs', name: 'Necklace of Fireballs' }];
+
+            const { result } = renderHook(() => useSearchIndex('fireball'));
+
+            expect(result.current.results.map((e) => e.name)).toEqual([
+                'Fireball',
+                'Delayed Blast Fireball',
+                'Necklace of Fireballs',
+            ]);
+            expect(result.current.totalMatches).toBe(3);
+            expect(result.current.results[0]).toEqual({
+                type: 'Spell',
+                name: 'Fireball',
+                path: '/spells?index=fireball',
+            });
+        });
+
+        it('applies the cap AFTER ranking so the exact match survives truncation', () => {
+            // 51 substring-tier matches ("Old Dragon N") then the exact match
+            // LAST in data order — pre-ranking code would drop it from the slice.
+            const filler = Array.from({ length: 51 }, (_, i) => ({
+                index: `old-dragon-${i}`,
+                name: `Old Dragon ${i}`,
+            }));
+            mockSpellsState.data = [...filler, { index: 'dragon', name: 'Dragon' }];
+
+            const { result } = renderHook(() => useSearchIndex('dragon'));
+
+            expect(result.current.totalMatches).toBe(52);
+            expect(result.current.results).toHaveLength(50);
+            expect(result.current.results[0].name).toBe('Dragon');
         });
     });
 });

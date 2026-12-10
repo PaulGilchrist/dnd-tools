@@ -137,6 +137,19 @@ describe('CommandPalette existing behavior', () => {
         expect(mockNavigate).toHaveBeenCalledWith('/spells?index=dragon-0');
     });
 
+    it('keyboard-selects the top-ranked result as soon as the query changes', () => {
+        // The hook ranks results (exact first); the component must put
+        // keyboard selection on the FIRST result so Enter picks it.
+        mockIndexState.entries = makeEntries(5, 'Dragon');
+        const { input } = renderPalette();
+
+        typeQuery(input, 'dragon');
+
+        const items = shownItems();
+        expect(items).toHaveLength(5);
+        expect(document.querySelector('.command-palette-item.active')).toBe(items[0]);
+    });
+
     it('Escape closes the palette without navigating', () => {
         mockIndexState.entries = makeEntries(5, 'Dragon');
         const onClose = vi.fn();
