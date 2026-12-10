@@ -101,6 +101,7 @@ function NavTop({ onOpenSearch }) {
                         <button
                             type="button"
                             className={`navTop-version-btn${ruleVersion === '5e' ? ' active' : ''}`}
+                            aria-pressed={ruleVersion === '5e'}
                             onClick={() => setRuleVersionValue('5e')}
                         >
                             5e
@@ -108,6 +109,7 @@ function NavTop({ onOpenSearch }) {
                         <button
                             type="button"
                             className={`navTop-version-btn${ruleVersion === '2024' ? ' active' : ''}`}
+                            aria-pressed={ruleVersion === '2024'}
                             onClick={() => setRuleVersionValue('2024')}
                         >
                             2024
