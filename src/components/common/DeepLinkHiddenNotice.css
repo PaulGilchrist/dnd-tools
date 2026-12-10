@@ -1,0 +1,29 @@
+/* Deep-link hidden-target notice — built on Bootstrap's alert utilities,
+   scoped to this component to avoid global bleed */
+.deep-link-hidden-notice {
+    align-items: center;
+    display: flex;
+    gap: 0.75rem;
+    margin: 0.75rem auto;
+    max-width: 1000px;
+}
+
+.deep-link-hidden-notice-text {
+    flex: 1;
+}
+
+/* The global .btn-outline-primary ink (--color-body: near-white in the dark
+   theme) washes out on Bootstrap's fixed cream alert-warning background.
+   Keep the button in the alert's own warning palette instead (Bootstrap 5.3
+   subtle tokens, with fallbacks). Scoped to this notice — no !important. */
+.deep-link-hidden-notice .btn-outline-primary {
+    border-color: var(--bs-warning-text-emphasis, #664d03);
+    color: var(--bs-warning-text-emphasis, #664d03);
+}
+
+.deep-link-hidden-notice .btn-outline-primary:hover,
+.deep-link-hidden-notice .btn-outline-primary:focus-visible {
+    background-color: var(--bs-warning-text-emphasis, #664d03);
+    border-color: var(--bs-warning-text-emphasis, #664d03);
+    color: var(--bs-warning-bg-subtle, #fff3cd);
+}

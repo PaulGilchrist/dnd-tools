@@ -2,7 +2,9 @@ import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMagicItems } from '../../data/dataServiceHooks';
 import { scrollIntoView } from '../../data/utils';
+import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
+import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import MagicItemCard from '../common/MagicItemCard';
 import MagicItemSections from '../common/MagicItemSections';
 import { normalizeMagicItem } from '../adapters/magicItemAdapters';
@@ -15,6 +17,49 @@ const defaultFilter = {
     rarity: 'All',
     type: 'All'
 };
+
+// Filter predicate — handles both 5e and 2024 item shapes. Module-level
+// (filter passed in) like the equipment lane's showEquipmentItem, to keep
+// the component function within the eslint max-lines-per-function cap.
+function showMagicItem(magicItem, filter) {
+    // Attunement filter
+    if (filter.attunement !== 'All' && (
+        (filter.attunement === 'Required' && !magicItem.requiresAttunement) ||
+        (filter.attunement === 'Not Required' && magicItem.requiresAttunement)
+    )) {
+        return false;
+    }
+
+    // Bookmarked filter
+    if (filter.bookmarked !== 'All' && !magicItem.bookmarked) {
+        return false;
+    }
+
+    // Name filter (case-insensitive)
+    if (filter.name !== '' && !magicItem.name.toLowerCase().includes(filter.name.toLowerCase())) {
+        return false;
+    }
+
+    // Rarity filter (case-insensitive for 2024 compatibility)
+    if (filter.rarity !== 'All' && magicItem.rarity) {
+        if (magicItem.rarity.toLowerCase() !== filter.rarity.toLowerCase()) {
+            return false;
+        }
+    } else if (filter.rarity !== 'All' && !magicItem.rarity) {
+        return false;
+    }
+
+    // Type filter (case-insensitive for 2024 compatibility)
+    if (filter.type !== 'All' && magicItem.type) {
+        if (magicItem.type.toLowerCase() !== filter.type.toLowerCase()) {
+            return false;
+        }
+    } else if (filter.type !== 'All' && !magicItem.type) {
+        return false;
+    }
+
+    return true;
+}
 
 /**
  * Unified MagicItems component that works with both 5e and 2024 rule versions.
@@ -108,46 +153,15 @@ function MagicItems() {
         }
     }, [setSearchParams]);
 
-    // Filter predicate - handles both 5e and 2024 item shapes
-    const showMagicItem = useCallback((magicItem) => {
-        // Attunement filter
-        if (filter.attunement !== 'All' && (
-            (filter.attunement === 'Required' && !magicItem.requiresAttunement) ||
-            (filter.attunement === 'Not Required' && magicItem.requiresAttunement)
-        )) {
-            return false;
-        }
+    // Deep-link target hidden by the active filter(s): surface a notice with
+    // a user-initiated reveal instead of a silent no-op. Filters are never
+    // changed on load — only when the user clicks Reveal.
+    const hiddenTarget = useHiddenDeepLinkTarget(processedItems.index, magicItems, (item) => showMagicItem(item, filter));
 
-        // Bookmarked filter
-        if (filter.bookmarked !== 'All' && !magicItem.bookmarked) {
-            return false;
-        }
-
-        // Name filter (case-insensitive)
-        if (filter.name !== '' && !magicItem.name.toLowerCase().includes(filter.name.toLowerCase())) {
-            return false;
-        }
-
-        // Rarity filter (case-insensitive for 2024 compatibility)
-        if (filter.rarity !== 'All' && magicItem.rarity) {
-            if (magicItem.rarity.toLowerCase() !== filter.rarity.toLowerCase()) {
-                return false;
-            }
-        } else if (filter.rarity !== 'All' && !magicItem.rarity) {
-            return false;
-        }
-
-        // Type filter (case-insensitive for 2024 compatibility)
-        if (filter.type !== 'All' && magicItem.type) {
-            if (magicItem.type.toLowerCase() !== filter.type.toLowerCase()) {
-                return false;
-            }
-        } else if (filter.type !== 'All' && !magicItem.type) {
-            return false;
-        }
-
-        return true;
-    }, [filter]);
+    const revealHiddenTarget = () => {
+        setFilter({ ...defaultFilter });
+        requestAnimationFrame(() => scrollIntoView(shownCard));
+    };
 
     // Bookmark change handler with version-aware persistence
     const handleBookmarkChange = useCallback((index, isBookmarked) => {
@@ -164,8 +178,8 @@ function MagicItems() {
 
     // Memoized filtered items
     const filteredItems = useMemo(
-        () => magicItems.filter(showMagicItem),
-        [magicItems, showMagicItem]
+        () => magicItems.filter((item) => showMagicItem(item, filter)),
+        [magicItems, filter]
     );
 
     // Process URL index when data is available
@@ -194,6 +208,10 @@ function MagicItems() {
                 filter={filter}
                 setFilter={setFilter}
             />
+
+            {hiddenTarget && (
+                <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />
+            )}
 
             <div className="list">
                 {filteredItems.map((magicItem) => {

@@ -38,13 +38,17 @@ vi.mock('../../data/utils', () => ({
     scrollIntoView: vi.fn(),
 }));
 
-vi.mock('../../hooks/useMonsterFilter', () => ({
-    useMonsterFilter: vi.fn(() => ({
-        filter: { name: '', type: 'All', size: 'All' },
-        updateFilter: vi.fn(),
-        showMonster: vi.fn(() => true),
-       })),
-}));
+vi.mock('../../hooks/useMonsterFilter', async () => {
+    const actual = await vi.importActual('../../hooks/useMonsterFilter');
+    return {
+        ...actual,
+        useMonsterFilter: vi.fn(() => ({
+            filter: { name: '', type: 'All', size: 'All' },
+            updateFilter: vi.fn(),
+            showMonster: vi.fn(() => true),
+           })),
+    };
+});
 
 vi.mock('../../hooks/useMonsterBookmarks', () => ({
     useMonsterBookmarks: vi.fn(() => ({

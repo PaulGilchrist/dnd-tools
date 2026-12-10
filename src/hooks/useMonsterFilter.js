@@ -2,7 +2,9 @@ import { useState, useEffect } from 'react';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../utils/localStorage';
 import { parseChallengeRating } from '../utils/monsterUtils';
 
-const defaultFilter = {
+// Exported so lanes can reset to the canonical defaults — e.g. the
+// deep-link "reveal" action in MonsterSearch.
+export const MONSTER_DEFAULT_FILTER = {
     bookmarked: 'All',
     challengeRatingMin: 0,
     challengeRatingMax: 30,
@@ -29,13 +31,13 @@ export function useMonsterFilter({ initialFilter } = {}) {
         const savedFilter = getLocalStorageItem(storageKey);
         if (savedFilter) {
             try {
-                return sanitizeFilter(defaultFilter, savedFilter);
+                return sanitizeFilter(MONSTER_DEFAULT_FILTER, savedFilter);
             } catch (e) {
                 console.error('Failed to parse saved filter:', e);
             }
         }
 
-        return { ...defaultFilter, ...initialFilter };
+        return { ...MONSTER_DEFAULT_FILTER, ...initialFilter };
     });
 
     // Save to localStorage whenever filter changes

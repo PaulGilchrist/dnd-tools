@@ -3,12 +3,16 @@ import { useSearchParams } from 'react-router-dom';
 import { useEquipment, useWeaponProperties } from '../../data/dataService';
 import { scrollIntoView } from '../../data/utils';
 import { useRuleVersion } from '../../context/RuleVersionContext';
+import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
+import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import EquipmentItem from './EquipmentItem';
 import EquipmentFilterForm from './EquipmentFilterForm';
 import WeaponPropertyDescription from './WeaponPropertyDescription';
 import EquipmentItemList from './EquipmentItemList';
 import './EquipmentItems.css';
+
+const DEFAULT_EQUIPMENT_FILTER = { category: 'All', bookmarked: 'All', name: '', property: 'All', range: 'All' };
 
 // Extracted: Equipment item filtering logic
 function showEquipmentItem(equipmentItem, filter) {
@@ -61,16 +65,9 @@ function EquipmentItems() {
     const [filter, setFilter] = useState(() => {
         const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER);
         if (savedFilter) {
-            const equipDefaultFilter = { category: 'All', bookmarked: 'All', name: '', property: 'All', range: 'All' };
-            return sanitizeFilter ? sanitizeFilter(equipDefaultFilter, savedFilter) : savedFilter;
+            return sanitizeFilter ? sanitizeFilter(DEFAULT_EQUIPMENT_FILTER, savedFilter) : savedFilter;
         }
-        return {
-            category: 'All',
-            bookmarked: 'All',
-            name: '',
-            property: 'All',
-            range: 'All'
-        };
+        return { ...DEFAULT_EQUIPMENT_FILTER };
     });
     const [bookmarkedIndexes, setBookmarkedIndexes] = useState(() => getLocalStorageList(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED));
     const [shownCard, setShownCard] = useState('');
@@ -125,22 +122,36 @@ function EquipmentItems() {
         }
     }, [equipmentData, filter, searchParams]);
 
-    if (equipmentLoading || wpLoading) {
-        return <div className="list"><div>Loading equipment...</div></div>;
-    }
-
     const safeEquipmentData = equipmentData || [];
-
-    const equipmentItemsBookmarked = bookmarkedIndexes;
 
     const processedItems = safeEquipmentData.map(item => ({
         ...item,
-        bookmarked: equipmentItemsBookmarked.includes(item.index)
+        bookmarked: bookmarkedIndexes.includes(item.index)
     }));
 
     const filteredItems = processedItems
         .filter(item => showEquipmentItem(item, filter))
         .filter(item => filterByRuleVersion(item, ruleVersion));
+
+    const shownCardIndex = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
+
+    // Deep-link target hidden by the active filter(s): surface a notice with
+    // a user-initiated reveal instead of a silent no-op. Filters are never
+    // changed on load — only when the user clicks Reveal.
+    const hiddenTarget = useHiddenDeepLinkTarget(shownCardIndex, processedItems, (item) => showEquipmentItem(item, filter));
+
+    const revealHiddenTarget = () => {
+        const nextFilter = { ...DEFAULT_EQUIPMENT_FILTER };
+        setFilter(nextFilter);
+        // This lane persists filters through onFilterChange (not an effect),
+        // so the user-initiated reset must write through explicitly.
+        filterChanged(nextFilter);
+        requestAnimationFrame(() => scrollIntoView(shownCardIndex));
+    };
+
+    if (equipmentLoading || wpLoading) {
+        return <div className="list"><div>Loading equipment...</div></div>;
+    }
 
     const handleBookmarkChange = (index, isBookmarked) => {
         let updatedIndexes;
@@ -166,6 +177,10 @@ function EquipmentItems() {
                 property={filter.property}
                 getWeaponPropertyDescription={getWeaponPropertyDescription}
             />
+
+            {hiddenTarget && (
+                <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />
+            )}
 
             <EquipmentItemList
                 filteredItems={filteredItems}

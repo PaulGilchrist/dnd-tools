@@ -6,9 +6,11 @@ import Spell from './Spell';
 import SpellFilter from './SpellFilter';
 import { filterSpells } from '../../hooks/useSpellFilter';
 import { useSpellPersistence } from '../../hooks/useSpellPersistence';
+import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
 import { LOCAL_STORAGE_KEYS, getVersionedStorageKey, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import { scrollIntoView } from '../../data/utils';
 import StateMessage from '../common/StateMessage';
+import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import { useBookmarks } from '../../hooks/useBookmarks';
 import { filterToParams, paramsToFilter } from '../../utils/filterUrl';
 import './Spells.css';
@@ -81,6 +83,16 @@ function Spells() {
         bookmarked: bookmarked.includes(spell.index)
     })) : [];
 
+    // Deep-link target hidden by the active filter(s): surface a notice with
+    // a user-initiated reveal instead of a silent no-op. Filters are never
+    // changed on load — only when the user clicks Reveal.
+    const hiddenTarget = useHiddenDeepLinkTarget(shownCard, spells, (spell) => filterSpells(filter, spell));
+
+    const revealHiddenTarget = () => {
+        setFilter({ ...DEFAULT_SPELL_FILTER });
+        requestAnimationFrame(() => scrollIntoView(shownCard));
+    };
+
     const [copied, setCopied] = useState(false);
 
     const copyLink = async () => {
@@ -144,6 +156,10 @@ function Spells() {
                 </button>
                 {copied && <span className="spell-share-copied" role="status">Link copied</span>}
             </div>
+
+            {hiddenTarget && (
+                <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />
+            )}
 
             {/* Spells List */}
             <div className="list">

@@ -238,6 +238,78 @@ describe('MagicItems', () => {
         });
     });
 
+    // Regression: deep links ignored active filters — a persisted filter that
+    // excluded the ?index= target made the deep link a silent no-op. The lane
+    // must now render a notice with a user-initiated reveal action.
+    describe('deep-link hidden by filters notice', () => {
+        const nameFilter = (name) => ({ bookmarked: 'All', attunement: 'All', name, rarity: 'All', type: 'All' });
+
+        beforeEach(() => {
+            mockMagicItemsState.data = mockMagicItems;
+            mockMagicItemsState.loading = false;
+        });
+
+        it('shows a notice when a persisted filter excludes the ?index= target', () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return nameFilter('potion');
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />, ['/magic-items?index=item1']);
+            const notice = screen.getByTestId('deep-link-hidden-notice');
+            expect(notice).toHaveTextContent('Sword of Sharpness');
+            // The target is NOT rendered while hidden — the notice replaces
+            // the former silent no-op
+            expect(screen.queryByTestId('magic-item-card-item1')).not.toBeInTheDocument();
+        });
+
+        it('renders no notice when the target passes the active filter', () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return nameFilter('sword');
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />, ['/magic-items?index=item1']);
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            expect(screen.getByTestId('magic-item-card-item1')).toBeInTheDocument();
+        });
+
+        it('renders no notice when the target index is absent or unknown', () => {
+            mockGetLocalStorageItem.mockImplementation(() => null);
+
+            renderWithRouter(<MagicItems />, ['/magic-items?index=nonexistent_item']);
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+
+            renderWithRouter(<MagicItems />, ['/magic-items']);
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+        });
+
+        it('reveal resets the filter, scrolls to the target, and persists the reset (user-initiated)', async () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return nameFilter('potion');
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />, ['/magic-items?index=item1']);
+            expect(screen.getByTestId('deep-link-hidden-notice')).toBeInTheDocument();
+
+            // Let the mount-time deep-link scroll no-op land, then clear so
+            // the post-reveal assertion isolates the reveal-triggered scroll.
+            await waitFor(() => expect(mockScrollIntoView).toHaveBeenCalled());
+            mockScrollIntoView.mockClear();
+
+            fireEvent.click(screen.getByTestId('deep-link-reveal'));
+
+            // Notice gone: the target now passes the reset filter and renders
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            expect(screen.getByTestId('magic-item-card-item1')).toBeInTheDocument();
+            await waitFor(() => expect(mockScrollIntoView).toHaveBeenCalledWith('item1'));
+            // The user-initiated reset is what gets persisted — filters were
+            // NOT silently rewritten on load
+            expect(mockSetLocalStorageItem).toHaveBeenCalledWith('magicItemsFilter', expect.objectContaining({ name: '' }));
+        });
+    });
+
     describe('bookmarks', () => {
         beforeEach(() => {
             mockMagicItemsState.data = mockMagicItems;

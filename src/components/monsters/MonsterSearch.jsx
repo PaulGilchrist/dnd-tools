@@ -1,9 +1,12 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useMonsterFilter } from '../../hooks/useMonsterFilter';
+import { useMonsterFilter, MONSTER_DEFAULT_FILTER } from '../../hooks/useMonsterFilter';
 import { useMonsterBookmarks } from '../../hooks/useMonsterBookmarks';
+import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
+import { parseChallengeRating } from '../../utils/monsterUtils';
 import { useMonsters } from '../../data/dataServiceHooks';
 import { scrollIntoView } from '../../data/utils';
+import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import Monster2024List from '../2024/monsters/Monster2024List';
 import Monster2024FilterForm from '../2024/monsters/Monster2024FilterForm';
 import Monster2024FilterControls from '../2024/monsters/Monster2024FilterControls';
@@ -29,8 +32,31 @@ function MonsterSearch() {
     }, [shownCard, monstersLoading]);
 
     // Use custom hooks for filter and bookmark logic
-    const { filter, updateFilter, showMonster } = useMonsterFilter();
+    const { filter, setFilter, updateFilter, showMonster } = useMonsterFilter();
     const { updateMonstersWithBookmarks, handleBookmarkChange } = useMonsterBookmarks();
+
+    const monstersWithBookmarks = updateMonstersWithBookmarks(monstersData || []);
+
+    // Deep-link target hidden by the active filter(s): surface a notice with
+    // a user-initiated reveal instead of a silent no-op. Filters are never
+    // changed on load — only when the user clicks Reveal.
+    const hiddenTarget = useHiddenDeepLinkTarget(shownCard, monstersWithBookmarks, showMonster);
+
+    const revealHiddenTarget = () => {
+        // Reset to the canonical defaults, widening the numeric ranges so the
+        // reveal is guaranteed to uncover the target: six monsters carry
+        // 155,000 XP, above the default xpMax of 150,000, so a plain reset
+        // would leave them (and their notice) in place.
+        setFilter({
+            ...MONSTER_DEFAULT_FILTER,
+            challengeRatingMax: Math.max(
+                MONSTER_DEFAULT_FILTER.challengeRatingMax,
+                parseChallengeRating(hiddenTarget.challenge_rating)
+            ),
+            xpMax: Math.max(MONSTER_DEFAULT_FILTER.xpMax, hiddenTarget.xp || 0),
+        });
+        requestAnimationFrame(() => scrollIntoView(shownCard));
+    };
 
     const expandCard = (index, expanded) => {
         if (expanded) {
@@ -44,13 +70,17 @@ function MonsterSearch() {
         return <Loading />;
     }
 
-    const filteredMonsters = updateMonstersWithBookmarks(monstersData || []).filter(showMonster);
+    const filteredMonsters = monstersWithBookmarks.filter(showMonster);
 
     return (
             <>
             <Monster2024FilterForm>
                 <Monster2024FilterControls filter={filter} updateFilter={updateFilter} />
             </Monster2024FilterForm>
+
+            {hiddenTarget && (
+                <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />
+            )}
 
             <Monster2024List
                 monsters={filteredMonsters}

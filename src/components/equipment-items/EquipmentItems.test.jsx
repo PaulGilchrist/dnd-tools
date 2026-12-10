@@ -710,4 +710,76 @@ describe('EquipmentItems', () => {
         expect(callArgs.length).toBeGreaterThan(0);
         expect(callArgs[callArgs.length - 1][1]).toContain('backpack');
       });
+
+    // Regression: deep links ignored active filters — a persisted filter that
+    // excluded the ?index= target made the deep link a silent no-op. The lane
+    // must now render a notice with a user-initiated reveal action.
+    describe('deep-link hidden by filters notice', () => {
+        const finesseFilter = { category: 'Weapon', bookmarked: 'All', name: '', property: 'Finesse', range: 'All' };
+
+        beforeEach(() => {
+            useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
+            useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
+            useSearchParams.mockReturnValue([new URLSearchParams('index=longsword'), vi.fn()]);
+        });
+
+        const seedFilter = (filter) => {
+            const store = localStorageModule.__getMockStore();
+            store[LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER] = filter;
+            getLocalStorageItem.mockImplementation((key) => store[key] ?? null);
+        };
+
+        it('shows a notice when a persisted filter excludes the ?index= target', () => {
+            seedFilter(finesseFilter);
+
+            render(wrap(<EquipmentItems />));
+            const notice = screen.getByTestId('deep-link-hidden-notice');
+            expect(notice).toHaveTextContent('Longsword');
+            // The target is NOT rendered while hidden — the notice replaces
+            // the former silent no-op
+            expect(screen.queryByTestId('item-longsword')).not.toBeInTheDocument();
+        });
+
+        it('renders no notice when the target passes the active filter', () => {
+            seedFilter({ category: 'Weapon', bookmarked: 'All', name: '', property: 'All', range: 'All' });
+
+            render(wrap(<EquipmentItems />));
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            expect(screen.getByTestId('item-longsword')).toBeInTheDocument();
+        });
+
+        it('renders no notice when the target index is absent or unknown', () => {
+            useSearchParams.mockReturnValue([new URLSearchParams('index=nonexistent'), vi.fn()]);
+            render(wrap(<EquipmentItems />));
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+
+            useSearchParams.mockReturnValue([new URLSearchParams(), vi.fn()]);
+            render(wrap(<EquipmentItems />));
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+        });
+
+        it('reveal resets the filter, scrolls to the target, and persists the reset (user-initiated)', async () => {
+            seedFilter(finesseFilter);
+
+            render(wrap(<EquipmentItems />));
+            expect(screen.getByTestId('deep-link-hidden-notice')).toBeInTheDocument();
+
+            // Let the mount-time deep-link scroll no-op land, then clear so
+            // the post-reveal assertion isolates the reveal-triggered scroll.
+            await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+            scrollIntoView.mockClear();
+
+            fireEvent.click(screen.getByTestId('deep-link-reveal'));
+
+            // Notice gone: the target now passes the reset filter and renders
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            expect(screen.getByTestId('item-longsword')).toBeInTheDocument();
+            await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('longsword'));
+            // The user-initiated reset is what gets persisted — filters were
+            // NOT silently rewritten on load
+            expect(localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER]).toEqual(
+                expect.objectContaining({ category: 'All', property: 'All' })
+            );
+        });
+    });
  });

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Spells from './Spells';
 
@@ -66,6 +66,7 @@ vi.mock('../../utils/localStorage', () => {
 });
 
 import { getLocalStorageItem, setLocalStorageItem } from '../../utils/localStorage';
+import { scrollIntoView } from '../../data/utils';
 
 const mockSpells = [
   { index: 'fire-bolt', name: 'Fire Bolt', level: 0, school: 'Evocation', classes: [], casting_time: '1 action', ritual: false },
@@ -190,5 +191,87 @@ describe('Spells — rule version toggle state reload', () => {
     expect(screen.getByTestId('spell-fire-bolt')).toHaveTextContent('Known: true');
     expect(screen.getByTestId('spell-fire-bolt')).toHaveTextContent('Prepared: true');
     expect(screen.getByTestId('spell-acid-splash')).toHaveTextContent('Bookmarked: true');
+  });
+});
+
+// Regression: deep links ignored active filters — a persisted filter that
+// excluded the ?index= target made the deep link a silent no-op. The lane
+// must now render a notice with a user-initiated reveal action.
+describe('Spells — deep-link hidden by filters notice', () => {
+  const wallOfFire = { index: 'wall-of-fire', name: 'Wall of Fire', level: 4, school: 'Evocation', classes: [], casting_time: '1 action', ritual: false };
+
+  const nameFilter = (name) => ({ castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name, status: 'All' });
+
+  const spellsWithTarget = (path = '/spells?index=wall-of-fire') => (
+    <MemoryRouter initialEntries={[path]}><Spells /></MemoryRouter>
+  );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useVersionedDataState.data = [...mockSpells, wallOfFire];
+    useVersionedDataState.loading = false;
+    mockRuleVersionState.ruleVersion = '5e';
+  });
+
+  it('shows a notice when a persisted filter excludes the ?index= target', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return nameFilter('acid');
+      return null;
+    });
+
+    render(spellsWithTarget());
+    const notice = screen.getByTestId('deep-link-hidden-notice');
+    expect(notice).toHaveTextContent('Wall of Fire');
+    // The target is NOT rendered while hidden — the notice replaces the
+    // former silent no-op
+    expect(screen.queryByTestId('spell-wall-of-fire')).not.toBeInTheDocument();
+  });
+
+  it('renders no notice when the target passes the active filter', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return nameFilter('wall');
+      return null;
+    });
+
+    render(spellsWithTarget());
+    expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+    expect(screen.getByTestId('spell-wall-of-fire')).toBeInTheDocument();
+  });
+
+  it('renders no notice when the target index is absent or unknown', () => {
+    getLocalStorageItem.mockImplementation(() => null);
+
+    render(spellsWithTarget('/spells?index=nonexistent'));
+    expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+
+    render(spellsWithTarget('/spells'));
+    expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+  });
+
+  it('reveal resets the filter, scrolls to the target, and persists the reset (user-initiated)', async () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return nameFilter('acid');
+      return null;
+    });
+
+    render(spellsWithTarget());
+    expect(screen.getByTestId('deep-link-hidden-notice')).toBeInTheDocument();
+
+    // The mount-time deep-link scroll effect also fires for a hidden target
+    // (a harmless no-op — the element does not exist). Let it land, then
+    // clear so the post-reveal assertion isolates the reveal-triggered scroll.
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    scrollIntoView.mockClear();
+
+    fireEvent.click(screen.getByTestId('deep-link-reveal'));
+
+    // Notice gone: the target now passes the reset filter and renders
+    expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+    expect(screen.getByTestId('spell-wall-of-fire')).toBeInTheDocument();
+    // Scrolled via the shared util
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('wall-of-fire'));
+    // The user-initiated reset is what gets persisted — filters were NOT
+    // silently rewritten on load
+    expect(setLocalStorageItem).toHaveBeenCalledWith('spellFilter', expect.objectContaining({ name: '' }));
   });
 });
