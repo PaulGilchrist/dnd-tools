@@ -91,4 +91,27 @@ describe('SpellFilter', () => {
          fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'test' } });
       }).not.toThrow();
    });
+
+   it('keeps the name pattern in sync with characters that appear in spell names', () => {
+      render(<SpellFilter filter={{ ...defaultFilter, name: "Bigby's Hand" }} onFilterChange={() => {}} />);
+
+      const input = screen.getByLabelText('Name');
+      expect(input).toHaveAttribute('pattern', String.raw`[A-Za-z '\/]+`);
+      expect(input.validity.valid).toBe(true);
+   });
+
+   it('marks names with characters outside spell-name data invalid', () => {
+      render(<SpellFilter filter={{ ...defaultFilter, name: '!!!' }} onFilterChange={() => {}} />);
+
+      expect(screen.getByLabelText('Name').validity.valid).toBe(false);
+   });
+
+   it('prevents implicit form submission so Enter never reloads the SPA', () => {
+      render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
+
+      const form = document.querySelector('form');
+      const submitEvent = new Event('submit', { bubbles: true, cancelable: true });
+      form.dispatchEvent(submitEvent);
+      expect(submitEvent.defaultPrevented).toBe(true);
+   });
 });

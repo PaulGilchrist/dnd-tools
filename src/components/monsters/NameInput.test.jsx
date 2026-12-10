@@ -32,9 +32,23 @@ describe('NameInput', () => {
         expect(screen.getByLabelText('Name')).toHaveAttribute('maxlength', '50');
      });
 
-    it('renders the name input with correct pattern', () => {
+    it('renders the name input with a pattern covering monster-name characters', () => {
         render(<NameInput {...defaultProps} />);
-        expect(screen.getByLabelText('Name')).toHaveAttribute('pattern', '[A-Za-z ]+');
+        expect(screen.getByLabelText('Name')).toHaveAttribute('pattern', String.raw`[A-Za-z0-9 \(\)\/'\-]+`);
+     });
+
+    it.each([
+        ["Will-o'-Wisp", 'apostrophe and hyphen'],
+        ['Yuan-ti Malison (Type 1)', 'parens and digits'],
+        ['Lizard King/Queen', 'slash'],
+    ])('treats the monster name %s (%s) as valid', (name) => {
+        render(<NameInput {...{ ...defaultProps, filter: { name } }} />);
+        expect(screen.getByLabelText('Name').validity.valid).toBe(true);
+     });
+
+    it('marks names with characters outside monster-name data invalid', () => {
+        render(<NameInput {...{ ...defaultProps, filter: { name: '!!!' } }} />);
+        expect(screen.getByLabelText('Name').validity.valid).toBe(false);
      });
 
     it('renders input with filter name value', () => {

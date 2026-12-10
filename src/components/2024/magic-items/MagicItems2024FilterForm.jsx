@@ -30,10 +30,13 @@ function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
     };
 
     return (
-        <form className="filter-form">
+        <form className="filter-form" onSubmit={(e) => e.preventDefault()}>
             {/* Name */}
             <label htmlFor="name" className="col-form-label">Name</label>
             <div className={`has-error ${filter.name && filter.name.length >= 50 ? 'invalid' : ''}`}>
+                {/* Pattern mirrors the characters actually present in magic item names
+                    (letters, digits, space, parens, apostrophe, comma, plus, hyphen);
+                    escaped for u/v regex modes. */}
                 <input 
                     type="text" 
                     className="form-control" 
@@ -41,7 +44,7 @@ function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
                     name="name"
                     value={filter.name ?? ''}
                     onChange={handleNameChange}
-                    pattern="[A-Za-z ]+" 
+                    pattern="[A-Za-z0-9 \(\)',+'\-]+" 
                     maxLength="50"
                 />
                 {filter.name && filter.name.length >= 50 && (

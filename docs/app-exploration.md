@@ -83,7 +83,6 @@ Depth legend: **deep** = happy path + edge/hostile probes with element-level ver
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **(2026-12-09) Name-filter `pattern="[A-Za-z ]+"` contradicts actual matching** — filtering happily matches apostrophes ("Bigby's" → 1 card) but the input goes `validity.valid=false`; Enter triggers a blocked implicit submission (bubble unverified). Present in SpellFilter/NameInput/EquipmentFilterForm. Either widen the pattern or add `onSubmit={e => e.preventDefault()}` + `noValidate`.
 - **(2026-12-09) "Copy link" fails silently** — `catch { /* clipboard unavailable */ }` gives no feedback when clipboard write is denied. Show a fallback (selectable text / toast). `src/components/spells/Spells.jsx` (~line 72).
 - **(2026-12-09) Bookmark-filter option parity** — magic-items/equipment offer only All/Bookmarked; monsters offer All/Bookmarked Only/Not Bookmarked (and "Not Bookmarked" is broken — see bug file). Decide one pattern and apply consistently after the monster fix.
 - **(2026-12-09) 2024-only routes serve under 5e** — `/2024/rules/*` render full 2024 content while the nav says 5e and hides the items (verified with Backgrounds). Either gate/redirect when `ruleVersion==='5e'`, or add a "2024-only content" banner so the state isn't silently inconsistent. `src/App.jsx` routes + `RuleVersionContext`.

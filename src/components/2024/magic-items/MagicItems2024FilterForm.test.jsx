@@ -174,4 +174,42 @@ describe('MagicItems2024FilterForm', () => {
         expect(mockSetFilter).toHaveBeenCalled();
         expect(mockOnFilterChange).toHaveBeenCalled();
     });
+
+    it('keeps the name pattern in sync with characters that appear in magic item names', () => {
+        render(
+            <MagicItems2024FilterForm
+                filter={createFilter({ name: "Daern's Instant Fortress" })}
+                setFilter={mockSetFilter}
+                onFilterChange={mockOnFilterChange}
+            />
+        );
+        const input = screen.getByLabelText('Name');
+        expect(input).toHaveAttribute('pattern', String.raw`[A-Za-z0-9 \(\)',+'\-]+`);
+        expect(input.validity.valid).toBe(true);
+    });
+
+    it('marks names with characters outside magic-item-name data invalid', () => {
+        render(
+            <MagicItems2024FilterForm
+                filter={createFilter({ name: '!!!' })}
+                setFilter={mockSetFilter}
+                onFilterChange={mockOnFilterChange}
+            />
+        );
+        expect(screen.getByLabelText('Name').validity.valid).toBe(false);
+    });
+
+    it('prevents implicit form submission so Enter never reloads the SPA', () => {
+        render(
+            <MagicItems2024FilterForm
+                filter={createFilter()}
+                setFilter={mockSetFilter}
+                onFilterChange={mockOnFilterChange}
+            />
+        );
+        const form = document.querySelector('form');
+        const submitEvent = new Event('submit', { bubbles: true, cancelable: true });
+        form.dispatchEvent(submitEvent);
+        expect(submitEvent.defaultPrevented).toBe(true);
+    });
 });

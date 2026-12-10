@@ -122,6 +122,26 @@ describe('EquipmentFilterForm', () => {
             expect(props.setFilter).toHaveBeenCalledWith(expectedFilter);
             expect(props.onFilterChange).toHaveBeenCalledWith(expectedFilter);
          });
+
+        it('keeps the name pattern in sync with characters that appear in equipment names', () => {
+            render(<EquipmentFilterForm {...createProps({ name: "Alchemist's fire (flask)" })} />);
+            const input = screen.getByLabelText('Name');
+            expect(input).toHaveAttribute('pattern', String.raw`[A-Za-z0-9 \(\)',:'\-]+`);
+            expect(input.validity.valid).toBe(true);
+         });
+
+        it('marks names with characters outside equipment-name data invalid', () => {
+            render(<EquipmentFilterForm {...createProps({ name: '!!!' })} />);
+            expect(screen.getByLabelText('Name').validity.valid).toBe(false);
+         });
+
+        it('prevents implicit form submission so Enter never reloads the SPA', () => {
+            render(<EquipmentFilterForm {...createProps()} />);
+            const form = document.querySelector('form');
+            const submitEvent = new Event('submit', { bubbles: true, cancelable: true });
+            form.dispatchEvent(submitEvent);
+            expect(submitEvent.defaultPrevented).toBe(true);
+         });
       });
 
     describe('category filter', () => {

@@ -30,4 +30,16 @@ describe('Monster2024FilterForm', () => {
         expect(form).toBeInTheDocument();
         expect(form.children).toHaveLength(0);
     });
+
+    it('prevents implicit form submission so Enter in a filter input never reloads the SPA', () => {
+        render(
+            <Monster2024FilterForm>
+                <input type="text" name="name" />
+            </Monster2024FilterForm>
+        );
+        const form = document.querySelector('form');
+        const submitEvent = new Event('submit', { bubbles: true, cancelable: true });
+        form.dispatchEvent(submitEvent);
+        expect(submitEvent.defaultPrevented).toBe(true);
+    });
 });

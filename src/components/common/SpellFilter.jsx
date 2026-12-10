@@ -14,10 +14,12 @@ function SpellFilter({ filter, onFilterChange }) {
        };
 
     return (
-           <form className="filter-form">
+           <form className="filter-form" onSubmit={(e) => e.preventDefault()}>
                {/* Name */}
                <label htmlFor="name" className="col-form-label">Name</label>
                <div className={`has-error ${filter.name && filter.name.length >= 50 ? 'invalid' : ''}`}>
+                   {/* Pattern mirrors the characters actually present in spell names
+                       (letters, space, apostrophe, slash); escaped for u/v regex modes. */}
                    <input 
                       type="text" 
                       className="form-control" 
@@ -25,7 +27,7 @@ function SpellFilter({ filter, onFilterChange }) {
                       name="name"
                       value={filter.name ?? ''}
                       onChange={(e) => handleChange('name', e.target.value)}
-                      pattern="[A-Za-z ]+" 
+                      pattern="[A-Za-z '\/]+" 
                       maxLength="50"
                    />
                    {filter.name && filter.name.length >= 50 && (

@@ -11,6 +11,9 @@ function NameInput({ filter, updateFilter }) {
         <>
             <label htmlFor="name" className="col-form-label">Name</label>
             <div className={`has-error ${(filter.name && filter.name.length >= 50) ? 'invalid' : ''}`}>
+                {/* Pattern mirrors the characters actually present in monster names
+                    (letters, digits, space, parens, hyphen, slash, apostrophe);
+                    escaped for u/v regex modes. */}
                 <input 
                     type="text" 
                     className="form-control" 
@@ -18,7 +21,7 @@ function NameInput({ filter, updateFilter }) {
                     name="name"
                     value={filter.name ?? ''}
                     onChange={handleChange}
-                    pattern="[A-Za-z ]+" 
+                    pattern="[A-Za-z0-9 \(\)\/'\-]+" 
                     maxLength="50"
                 />
                 {filter.name && filter.name.length >= 50 && (
