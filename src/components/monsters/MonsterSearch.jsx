@@ -7,6 +7,7 @@ import { parseChallengeRating } from '../../utils/monsterUtils';
 import { useMonsters } from '../../data/dataServiceHooks';
 import { scrollIntoView } from '../../data/utils';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
+import EmptyFilterState from '../common/EmptyFilterState';
 import StateMessage from '../common/StateMessage';
 import Monster2024List from '../2024/monsters/Monster2024List';
 import Monster2024FilterForm from '../2024/monsters/Monster2024FilterForm';
@@ -59,6 +60,11 @@ function MonsterSearch() {
         requestAnimationFrame(() => scrollIntoView(shownCard));
     };
 
+    // Canonical-defaults reset for the filter-empty state's Reset button
+    // (the hook's change effect persists it). The deep-link Reveal above
+    // uses a widened reset instead — it must uncover the target.
+    const resetFilters = () => setFilter({ ...MONSTER_DEFAULT_FILTER });
+
     const expandCard = (index, expanded) => {
         if (expanded) {
             setSearchParams({ index });
@@ -95,6 +101,15 @@ function MonsterSearch() {
 
             {hiddenTarget && (
                 <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />
+            )}
+
+            {/* Genuine zero-match: same empty-state UX as the spells lane.
+                Renders only after the loading/error early returns, so a
+                failed fetch never shows it. */}
+            {filteredMonsters.length === 0 && (
+                <div className="list">
+                    <EmptyFilterState subject="monsters" onReset={resetFilters} />
+                </div>
             )}
 
             <Monster2024List

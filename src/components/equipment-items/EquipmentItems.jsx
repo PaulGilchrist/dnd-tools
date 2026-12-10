@@ -8,6 +8,8 @@ import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalS
 import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
+import EmptyFilterState from '../common/EmptyFilterState';
+import StateMessage from '../common/StateMessage';
 import EquipmentItem from './EquipmentItem';
 import EquipmentFilterForm from './EquipmentFilterForm';
 import WeaponPropertyDescription from './WeaponPropertyDescription';
@@ -82,7 +84,7 @@ function EquipmentItems() {
     const [searchParams, setSearchParams] = useSearchParams();
 
     // Fetch data
-    const { data: equipmentData, loading: equipmentLoading } = useEquipment();
+    const { data: equipmentData, loading: equipmentLoading, error: equipmentError, retry: retryEquipmentData } = useEquipment();
     const { data: weaponPropertiesData, loading: wpLoading } = useWeaponProperties();
 
     const expandCard = (index, expanded) => {
@@ -161,12 +163,17 @@ function EquipmentItems() {
         : null;
     const versionGatedTarget = gatedItem ? { target: gatedItem, contentVersion: gatedItem.rules } : null;
 
-    const revealHiddenTarget = () => {
+    // Canonical-defaults reset (deep-link Reveal + filter-empty Reset button).
+    const resetFilters = () => {
         const nextFilter = { ...DEFAULT_EQUIPMENT_FILTER };
         setFilter(nextFilter);
         // This lane persists filters through onFilterChange (not an effect),
         // so the user-initiated reset must write through explicitly.
         filterChanged(nextFilter);
+    };
+
+    const revealHiddenTarget = () => {
+        resetFilters();
         requestAnimationFrame(() => scrollIntoView(shownCardIndex));
     };
 
@@ -177,6 +184,22 @@ function EquipmentItems() {
 
     if (equipmentLoading || wpLoading) {
         return <div className="list"><div>Loading equipment...</div></div>;
+    }
+
+    // A failed data fetch is NOT a filter-empty result — distinct error state
+    // + retry action (same pattern as spells/monsters/magic-items; the hook
+    // has carried error/retry since bug-data-fetch-failure-silent-empty-state,
+    // this lane was the deferred follow-up).
+    if (equipmentError) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load equipment items" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary" onClick={retryEquipmentData}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
     }
 
     const handleBookmarkChange = (index, isBookmarked) => {
@@ -213,6 +236,14 @@ function EquipmentItems() {
                 />
             ) : hiddenTarget && (
                 <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />
+            )}
+
+            {/* Genuine zero-match: same empty-state UX as the spells lane.
+                Renders only after the loading/error early returns. */}
+            {filteredItems.length === 0 && (
+                <div className="list">
+                    <EmptyFilterState subject="equipment items" onReset={resetFilters} />
+                </div>
             )}
 
             <EquipmentItemList

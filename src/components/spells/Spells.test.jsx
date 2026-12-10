@@ -572,3 +572,43 @@ describe('Spells — corrupt wrong-typed persisted filter', () => {
     warn.mockRestore();
   });
 });
+
+// Empty-state parity (2026-12-10 backlog): spells adopted the shared
+// EmptyFilterState component used by monsters/magic-items/equipment — the
+// wording must stay verbatim and Reset must restore + persist the defaults.
+describe('Spells — genuine-zero-match empty state', () => {
+  const zeroMatchFilter = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: 'zzz-no-match', status: 'All' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return zeroMatchFilter;
+      return null;
+    });
+    useVersionedDataState.data = mockSpells;
+    useVersionedDataState.loading = false;
+    mockRuleVersionState.ruleVersion = '5e';
+  });
+
+  it('renders the shared empty state with the verbatim spells wording', () => {
+    render(spellsElement());
+
+    expect(screen.getByRole('status')).toHaveTextContent('No spells match your filters');
+    expect(screen.getByText('Try broadening your search or resetting the filters.')).toBeInTheDocument();
+    expect(screen.queryByTestId('spell-fire-bolt')).not.toBeInTheDocument();
+  });
+
+  it('Reset restores the default filters, re-renders the list, and persists the reset', () => {
+    render(spellsElement());
+    setLocalStorageItem.mockClear(); // drop the mount-time seed write
+
+    fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
+
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+    expect(screen.getByTestId('spell-acid-splash')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(setLocalStorageItem).toHaveBeenCalledWith('spellFilter', {
+      castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All',
+    });
+  });
+});

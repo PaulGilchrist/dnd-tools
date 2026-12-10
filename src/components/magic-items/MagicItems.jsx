@@ -6,6 +6,7 @@ import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
+import EmptyFilterState from '../common/EmptyFilterState';
 import StateMessage from '../common/StateMessage';
 import MagicItemCard from '../common/MagicItemCard';
 import MagicItemSections from '../common/MagicItemSections';
@@ -167,8 +168,12 @@ function MagicItems() {
     // changed on load — only when the user clicks Reveal.
     const hiddenTarget = useHiddenDeepLinkTarget(processedItems.index, magicItems, (item) => showMagicItem(item, filter));
 
+    // Canonical-defaults reset (deep-link Reveal + filter-empty Reset button);
+    // the change-save effect persists it.
+    const resetFilters = () => setFilter({ ...defaultFilter });
+
     const revealHiddenTarget = () => {
-        setFilter({ ...defaultFilter });
+        resetFilters();
         requestAnimationFrame(() => scrollIntoView(shownCard));
     };
 
@@ -237,6 +242,11 @@ function MagicItems() {
             )}
 
             <div className="list">
+                {/* Genuine zero-match: same empty-state UX as the spells lane.
+                    Renders only after the loading/error early returns. */}
+                {filteredItems.length === 0 && (
+                    <EmptyFilterState subject="magic items" onReset={resetFilters} />
+                )}
                 {filteredItems.map((magicItem) => {
                     const normalizedItem = normalizeItem(magicItem);
                     return (

@@ -11,6 +11,7 @@ import { useVersionGatedDeepLinkTarget } from '../../hooks/useVersionGatedDeepLi
 import { LOCAL_STORAGE_KEYS, getVersionedStorageKey, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import { scrollIntoView } from '../../data/utils';
 import StateMessage from '../common/StateMessage';
+import EmptyFilterState from '../common/EmptyFilterState';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import { useBookmarks } from '../../hooks/useBookmarks';
@@ -202,19 +203,7 @@ function Spells() {
             {/* Spells List */}
             <div className="list">
                 {filteredSpells.length === 0 && (
-                    <StateMessage
-                        type="empty"
-                        title="No spells match your filters"
-                        message="Try broadening your search or resetting the filters."
-                    >
-                        <button
-                            type="button"
-                            className="btn btn-sm btn-outline-primary"
-                            onClick={() => setFilter({ ...DEFAULT_SPELL_FILTER })}
-                        >
-                            <i className="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset filters
-                        </button>
-                    </StateMessage>
+                    <EmptyFilterState subject="spells" onReset={() => setFilter({ ...DEFAULT_SPELL_FILTER })} />
                 )}
                 {filteredSpells.map((spell) => (
                     /* No id here: the inner SpellCard carries id={spell.index};
