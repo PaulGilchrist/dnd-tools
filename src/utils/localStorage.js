@@ -4,15 +4,12 @@ export const LOCAL_STORAGE_KEYS = {
   // Monsters
   MONSTERS_BOOKMARKED: 'monstersBookmarked',
   MONSTER_FILTER: 'monsterFilter',
-  MONSTER_LORE_FILTER: 'monsterLoreFilter',
-
-  // Encounters
-  ENCOUNTER_FILTER: 'encounterFilter',
 
   // Spells
   SPELL_FILTER: 'spellFilter',
   SPELLS_KNOWN: 'spellsKnown',
   SPELLS_PREPARED: 'spellsPrepared',
+  SPELLS_BOOKMARKED: 'spellsBookmarked',
 
   // Magic Items
   MAGIC_ITEMS_FILTER: 'magicItemsFilter',
@@ -22,10 +19,6 @@ export const LOCAL_STORAGE_KEYS = {
   EQUIPMENT_ITEMS_FILTER: 'equipmentItemsFilter',
   EQUIPMENT_ITEMS_BOOKMARKED: 'equipmentItemsBookmarked',
 
-  // Names
-  NAMES_FILTER: 'namesFilter',
-  NAMES_USED: 'namesUsed',
-
   // Races
   RACES_FILTER: 'racesFilter',
 
@@ -34,7 +27,9 @@ export const LOCAL_STORAGE_KEYS = {
 
   // Navigation / App
   URL: 'url',
-  RULE_VERSION: 'ruleVersion'
+  RULE_VERSION: 'ruleVersion',
+  // Theme — same key as dnd-campaign-suite so the two apps agree on the value.
+  THEME: 'theme'
 };
 
 // Generate a versioned storage key from a base key and rule version
@@ -61,21 +56,59 @@ export const getVersionedStorageKeys = (baseKeys, ruleVersion) => {
 };
 
 /**
- * Sanitize a saved filter object by filling null/undefined values with defaults.
- * This prevents React warnings about null `value` props on `<input>` elements
- * when localStorage contains incomplete or corrupted filter data.
+ * Sanitize a saved filter object by filling missing/null values with defaults
+ * AND repairing wrong-typed values. This prevents React warnings about null
+ * `value` props on `<input>` elements when localStorage contains incomplete
+ * or corrupted filter data, and prevents lane predicates from receiving a
+ * value whose type breaks their string/number methods (e.g. a hand-edited or
+ * foreign-app `name: 123` crashing `filter.name.toLowerCase()` into the
+ * ErrorBoundary). Object-shaped counterpart to getLocalStorageList.
+ *
+ * Type contract per default key:
+ * - string default: a saved string is kept; anything else -> default
+ * - number default: a finite saved number is kept; the empty string '' is
+ *   kept too (the monster CR/XP inputs persist '' when the field is cleared
+ *   — the 2026-12-09 parseInt fix — and consumers map '' to their default);
+ *   NaN/Infinity and any other type -> default
+ *
+ * Repaired keys are console.warn'd once so hand-edits stay discoverable
+ * (same philosophy as getLocalStorageList's wrong-type warning).
  *
  * @param {Object} defaults - The default filter values (all keys must be present)
  * @param {Object|null} saved - The saved filter loaded from localStorage
- * @returns {Object} A cleaned filter object with no null/undefined values
+ * @returns {Object} A cleaned filter object: default keys only, no null/undefined
+ *   or wrong-typed values
  */
 export function sanitizeFilter(defaults, saved) {
   if (!saved) return { ...defaults };
   const result = { ...defaults };
+  const repairedKeys = [];
   for (const key of Object.keys(defaults)) {
-    if (Object.prototype.hasOwnProperty.call(saved, key) && saved[key] != null) {
-      result[key] = saved[key];
+    if (!Object.prototype.hasOwnProperty.call(saved, key)) continue;
+    const value = saved[key];
+    if (value == null) continue;
+    const defaultType = typeof defaults[key];
+    if (typeof value !== defaultType) {
+      if (defaultType === 'number' && value === '') {
+        // Cleared-numeric-input sentinel — type-correct for a number default.
+        result[key] = value;
+      } else {
+        repairedKeys.push(key);
+      }
+      continue;
     }
+    if (defaultType === 'number' && !Number.isFinite(value)) {
+      // NaN is reachable without JSON (paramsToFilter's Number('abc'));
+      // JSON itself stores NaN/Infinity as null, caught above.
+      repairedKeys.push(key);
+      continue;
+    }
+    result[key] = value;
+  }
+  if (repairedKeys.length > 0) {
+    console.warn(
+      `sanitizeFilter: ignoring wrong-typed saved value(s) [${repairedKeys.join(', ')}] — using defaults.`
+    );
   }
   return result;
 }
@@ -92,6 +125,26 @@ export const getLocalStorageItem = (key) => {
     console.error(`Error reading localStorage key "${key}":`, error);
     return null;
   }
+};
+
+/**
+ * Read a localStorage key that must hold an array of strings (e.g. known/
+ * prepared spell lists, bookmarked index lists). Wrong-type values — hand-
+ * edited, or written by another app on the shared origin — fall back to []
+ * instead of being spread character-by-character into the list on the first
+ * mutation. Array-shaped counterpart to sanitizeFilter (for filter objects).
+ *
+ * @param {string} key
+ * @returns {Array} the stored array, or [] when missing, malformed, or wrong-type
+ */
+export const getLocalStorageList = (key) => {
+  const value = getLocalStorageItem(key);
+  if (value == null) return [];
+  if (!Array.isArray(value)) {
+    console.warn(`localStorage key "${key}" does not hold an array; ignoring stored value.`);
+    return [];
+  }
+  return value;
 };
 
 export const setLocalStorageItem = (key, value) => {

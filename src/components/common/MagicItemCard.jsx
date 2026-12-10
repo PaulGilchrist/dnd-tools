@@ -1,5 +1,10 @@
 import { useState, useEffect } from 'react';
 import { renderHtmlContent } from '../../utils/htmlUtils';
+import CategoryBadge from './CategoryBadge';
+import MagicItemTables from './MagicItemTables';
+import MagicItemArtifact from './MagicItemArtifact';
+import MagicItemTraits from './MagicItemTraits';
+import MagicItemStats from './MagicItemStats';
 
 /**
  * Common MagicItemCard component - Displays magic item details
@@ -44,13 +49,27 @@ function MagicItemCard({ magicItem, expand, onExpand, onBookmarkChange, sectionR
     return (
            <div className={`card w-100 ${isExpanded ? 'active' : ''}`} id={magicItem.index} data-item-index={magicItem.index}>
                <div className="card-header clickable">
-                   <div onClick={toggleDetails}>
+                   <div
+                       role="button"
+                       tabIndex={0}
+                       aria-expanded={isExpanded}
+                       onClick={toggleDetails}
+                       onKeyDown={(e) => {
+                           if (e.key === 'Enter' || e.key === ' ') {
+                               e.preventDefault();
+                               toggleDetails();
+                           }
+                       }}
+                   >
                        <div className="card-title">{magicItem.name}</div>
                        <div>
-                           <i>{magicItem.type}, {magicItem.rarity}</i>
-                           {magicItem.requiresAttunement && (
-                               <span>, Requires Attunement</span>
-                           )}
+                           <span className="card-badges">
+                               <CategoryBadge label={magicItem.type} tone="magic-item-type" />
+                               <CategoryBadge label={magicItem.rarity} tone="magic-item-rarity" />
+                               {magicItem.requiresAttunement && (
+                                   <CategoryBadge label="Attunement" tone="magic-item-attunement" />
+                               )}
+                           </span>
                            {magicItem.subtype && (
                                <span>, {magicItem.subtype}</span>
                            )}
@@ -106,13 +125,18 @@ function MagicItemCard({ magicItem, expand, onExpand, onBookmarkChange, sectionR
                                    {sectionRenderers.ResistancesImmunities && <sectionRenderers.ResistancesImmunities magicItem={magicItem} />}
                                    {sectionRenderers.Curse && <sectionRenderers.Curse magicItem={magicItem} />}
                                    {sectionRenderers.Sentience && <sectionRenderers.Sentience magicItem={magicItem} />}
-                                   {sectionRenderers.ItemSlot && <sectionRenderers.ItemSlot magicItem={magicItem} />}
-                                   {sectionRenderers.UsageLimit && <sectionRenderers.UsageLimit magicItem={magicItem} />}
                                    {sectionRenderers.Duration && <sectionRenderers.Duration magicItem={magicItem} />}
                                    {sectionRenderers.ActionTypes && <sectionRenderers.ActionTypes magicItem={magicItem} />}
                                    {sectionRenderers.Properties && <sectionRenderers.Properties magicItem={magicItem} />}
                                </>
                            )}
+
+                           {/* Plan 06 blocks. Rendered unconditionally — there is one magic-item dataset, so
+                           these do not depend on `sectionRenderers` being passed. */}
+                           <MagicItemStats magicItem={magicItem} />
+                           <MagicItemTables magicItem={magicItem} />
+                           <MagicItemArtifact artifactProperties={magicItem.artifactProperties} />
+                           <MagicItemTraits magicItem={magicItem} />
                        </div>
                    </div>
                )}

@@ -1,5 +1,5 @@
 /* Shared trait and feature styles */
-/* Used by: RaceItem, Subraces, RaceItem2024, Subrace2024, Feats2024 */
+/* Used by: RaceItem, Subraces, RaceItem2024 */
 
 /* Trait container */
 .trait-container {
@@ -52,7 +52,7 @@
 .book-reference {
     margin-top: 10px;
     font-size: 0.9em;
-    color: #6c757d;
+    color: var(--color-text-muted);
     font-style: italic;
 }
 
@@ -60,7 +60,7 @@
 .lineage-container {
     margin-bottom: 15px;
     padding: 10px;
-    border: 1px solid #dee2e6;
+    border: 1px solid var(--border-color);
     border-radius: 5px;
 }
 
@@ -88,7 +88,7 @@
 .feature-item {
     margin-bottom: 0.75rem;
     padding-left: 1rem;
-    border-left: 3px solid #007bff;
+    border-left: 3px solid var(--color-info);
 }
 
 /* Spell item */
@@ -120,8 +120,8 @@
 
 .tag-item {
     display: inline-block;
-    background-color: #35383b;
-    color: #bdc7d0;
+    background-color: var(--background-color-tag);
+    color: var(--color-body);
     padding: 0.25rem 0.75rem;
     border-radius: 0.25rem;
     font-size: 0.875rem;
@@ -130,8 +130,9 @@
 /* Repeatable badge */
 .repeatable-badge {
     display: inline-block;
+    /* Vivid success-green badge (fixed across themes for contrast); white ink. */
     background-color: #28a745;
-    color: white;
+    color: var(--color-text-inverse);
     padding: 0.25rem 0.5rem;
     border-radius: 0.25rem;
     font-size: 0.75rem;
@@ -194,7 +195,7 @@
 .major-feature {
     margin-bottom: 0.75rem;
     padding-left: 1rem;
-    border-left: 3px solid #007bff;
+    border-left: 3px solid var(--color-info);
 }
 
 .major-feature-description {

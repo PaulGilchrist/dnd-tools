@@ -48,7 +48,10 @@ function Conditions() {
                   return null;
                }
                return (
-                    <div key={condition.index} id={condition.index}>
+                    /* No id here: the inner ConditionItem card carries
+                       id={condition.index}; duplicating it on the wrapper is
+                       invalid HTML (d83b305 pattern). */
+                    <div key={condition.index}>
                         <ConditionItem 
                           condition={condition}
                           expand={shownCard === condition.index}

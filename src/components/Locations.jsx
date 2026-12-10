@@ -58,7 +58,10 @@ function Locations() {
             
             <div className="list">
                 {locationsData.map((location) => (
-                    <div key={location.index} id={location.index}>
+                    /* No id here: the inner card carries id={location.index};
+                       duplicating it on the wrapper is invalid HTML
+                       (d83b305 pattern). */
+                    <div key={location.index}>
                         {/* Scroll anchor - must be in document flow */}
                         <div
                             id={`scroll-anchor-${location.index}`}

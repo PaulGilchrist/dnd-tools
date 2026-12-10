@@ -70,21 +70,34 @@ describe('navRoutes config', () => {
             expect(weaponMasteryItem.requiredVersion).toBe('2024');
         });
 
-        it('other items in dropdowns do not have requiredVersion', () => {
-            navRoutes.forEach(route => {
-                if (route.type === 'dropdown' && route.items) {
-                    route.items.forEach(item => {
-                        if (item.label !== 'Backgrounds' && item.label !== 'Weapon Mastery') {
-                            expect(item.requiredVersion).toBeUndefined();
-                        }
-                    });
+        // Was an allowlist of two hard-coded labels, which broke every time a 2024-only page was
+        // added. Assert the invariant instead: the gate and the path must agree, in both directions.
+        it('requiredVersion agrees with the path in both directions', () => {
+            const items = navRoutes.flatMap(route => (
+                route.type === 'dropdown' && route.items ? route.items : [route]
+            ));
+
+            items.forEach(item => {
+                if (item.requiredVersion === '2024') {
+                    expect(item.path, item.label).toMatch(/^\/2024\//);
+                } else {
+                    expect(item.path, item.label).not.toMatch(/^\/2024\//);
                 }
             });
+        });
+
+        it('gates every 2024-only page', () => {
+            const gated = navRoutes
+                .flatMap(route => (route.type === 'dropdown' && route.items ? route.items : [route]))
+                .filter(item => item.requiredVersion === '2024')
+                .map(item => item.label)
+                .sort();
+            expect(gated).toEqual(['Backgrounds', 'Maneuvers', 'Weapon Mastery']);
         });
     });
 
     it('has the expected number of routes', () => {
-        expect(navRoutes.length).toBe(7);
+        expect(navRoutes.length).toBe(6);
     });
 
     it('has specific link routes', () => {
@@ -94,7 +107,6 @@ describe('navRoutes config', () => {
         expect(linkKeys).toContain('equipment');
         expect(linkKeys).toContain('locations');
         expect(linkKeys).toContain('magic-items');
-        expect(linkKeys).toContain('names');
         expect(linkKeys).toContain('spells');
     });
 

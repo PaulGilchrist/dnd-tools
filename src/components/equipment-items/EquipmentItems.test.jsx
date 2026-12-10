@@ -16,21 +16,31 @@ vi.mock('../../data/utils', () => ({
     scrollIntoView: vi.fn(),
 }));
 
-vi.mock('../../utils/localStorage', () => {
+vi.mock('../../utils/localStorage', async (importOriginal) => {
+    // importOriginal + selective overrides: the REAL sanitizeFilter/keys flow
+    // through (RULE_VERSION included — RuleVersionProvider, used via wrap(),
+    // reads and writes it through the mocked string helpers below; never mock
+    // constant modules with invented/missing values); only the storage
+    // functions are replaced, routing to the mock store.
+    const actual = await importOriginal();
     const store = {};
     function resetStore() { Object.keys(store).forEach(k => delete store[k]); }
     const __getMockStore = () => store;
+    const getLocalStorageItem = vi.fn((key) => store[key] ?? null);
     return {
-        LOCAL_STORAGE_KEYS: {
-            EQUIPMENT_ITEMS_FILTER: 'equipmentItemsFilter',
-            EQUIPMENT_ITEMS_BOOKMARKED: 'equipmentItemsBookmarked',
-           },
-        getLocalStorageItem: vi.fn((key) => store[key] ?? null),
+        ...actual,
+        getLocalStorageItem,
+        // Delegates to the SAME mocked getLocalStorageItem so store seeding
+        // (and mockReturnValueOnce overrides) flow through — playbook recipe.
+        // Mirrors the real implementation: array passthrough, wrong-type -> []
+        getLocalStorageList: vi.fn((key) => {
+            const value = getLocalStorageItem(key);
+            return Array.isArray(value) ? value : [];
+        }),
         setLocalStorageItem: vi.fn((key, value) => { store[key] = value; }),
         removeLocalStorageItem: vi.fn((key) => { delete store[key]; }),
         getLocalStorageString: vi.fn((key) => store[key]?.toString() ?? null),
         setLocalStorageString: vi.fn((key, value) => { store[key] = value; }),
-        sanitizeFilter: vi.fn((defaults, saved) => ({ ...defaults, ...saved })),
          __resetStore: resetStore,
         __getMockStore: __getMockStore,
        };
@@ -51,6 +61,10 @@ vi.mock('react-router-dom', () => {
 vi.mock('./EquipmentFilterForm', () => ({
     default: vi.fn(({ filter, setFilter, onFilterChange }) => (
         <div data-testid="equipment-filter-form">
+            {/* The real form renders a bookmarked <select> from this value;
+                exposing it lets lane tests assert the loaded/normalized
+                filter value the select would display. */}
+            <span data-testid="bookmarked-value">{filter.bookmarked}</span>
             <button
                 data-testid="filter-category"
                 onClick={() => {
@@ -447,6 +461,73 @@ describe('EquipmentItems', () => {
         await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('5'));
       });
 
+    // Bookmark-filter option parity (2026-12-09): the lane adopted the
+    // monster lane's All / Bookmarked Only / Not Bookmarked vocabulary.
+    // These tests drive the predicate through a persisted filter (the
+    // filter form is mocked here; the option set itself is locked in
+    // EquipmentFilterForm.test.jsx and bookmarkedFilter.test.js).
+    describe('bookmarked filter option parity', () => {
+        const seedFilterAndBookmarks = (bookmarked) => {
+            getLocalStorageItem.mockImplementation((key) => {
+                if (key === LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER) {
+                    return { category: 'All', bookmarked, name: '', property: 'All', range: 'All' };
+                }
+                if (key === LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED) return ['backpack'];
+                return null;
+            });
+            useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
+            useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
+        };
+
+        it("'false' (Not Bookmarked) hides the bookmarked item and shows the rest", async () => {
+            seedFilterAndBookmarks('false');
+
+            render(wrap(<EquipmentItems />));
+            await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('4'));
+            expect(screen.queryByTestId('item-backpack')).not.toBeInTheDocument();
+            expect(screen.getByTestId('item-longsword')).toBeInTheDocument();
+          });
+
+        it("'true' (Bookmarked Only) shows the bookmarked item only", async () => {
+            seedFilterAndBookmarks('true');
+
+            render(wrap(<EquipmentItems />));
+            await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('1'));
+            expect(screen.getByTestId('item-backpack')).toBeInTheDocument();
+            expect(screen.queryByTestId('item-longsword')).not.toBeInTheDocument();
+          });
+
+        it("legacy 'Bookmarked' value loads normalized to 'true' (Bookmarked Only)", async () => {
+            // Persisted by the pre-parity UI (<option>Bookmarked</option>).
+            // The lane normalizes it to 'true' on load: the select-facing
+            // filter value is 'true' (Bookmarked Only displayed, not the
+            // "All" fallback), the list shows only bookmarked items, and
+            // the mount-time persistence writes the normalized value back.
+            seedFilterAndBookmarks('Bookmarked');
+
+            render(wrap(<EquipmentItems />));
+            await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('1'));
+            expect(screen.getByTestId('item-backpack')).toBeInTheDocument();
+            expect(screen.queryByTestId('item-longsword')).not.toBeInTheDocument();
+            // The select-facing filter value is the normalized 'true', never
+            // the raw legacy value
+            expect(screen.getByTestId('bookmarked-value')).toHaveTextContent('true');
+            // Normalization persisted to the filter key
+            await waitFor(() => expect(
+                localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER].bookmarked
+            ).toBe('true'));
+          });
+
+        it("'All' shows both bookmarked and unbookmarked items", async () => {
+            seedFilterAndBookmarks('All');
+
+            render(wrap(<EquipmentItems />));
+            await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('5'));
+            expect(screen.getByTestId('item-backpack')).toBeInTheDocument();
+            expect(screen.getByTestId('item-longsword')).toBeInTheDocument();
+          });
+      });
+
     it('expands a card via expandCard callback and updates URL params', async () => {
         const mockSetSearchParams = vi.fn();
         const mockParams = new URLSearchParams();
@@ -583,6 +664,44 @@ describe('EquipmentItems', () => {
         await waitFor(() => expect(screen.getByTestId('bookmark-longsword')).toHaveTextContent('Unbookmark'));
       });
 
+    // Regression: bug-localstorage-list-corruption-no-array-guard — a wrong-type
+    // stored bookmarks value (bare JSON string) must be rejected at read time,
+    // never character-spread into the bookmarks list on first mutation.
+    it('ignores a wrong-type bookmarked value (bare string) on init', async () => {
+        getLocalStorageItem.mockImplementation((key) => {
+            if (key === LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED) return 'backpack';
+            return null;
+        });
+        const mockParams = new URLSearchParams();
+        useSearchParams.mockReturnValue([mockParams, vi.fn()]);
+        useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
+        useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
+
+        render(wrap(<EquipmentItems />));
+        await waitFor(() => expect(screen.getByTestId('bookmark-backpack')).toHaveTextContent('Bookmark'));
+      });
+
+    it('bookmark mutation after a wrong-type boot writes a clean array, not character-spread garbage', async () => {
+        getLocalStorageItem.mockImplementation((key) => {
+            if (key === LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED) return 'backpack';
+            return null;
+        });
+        const mockParams = new URLSearchParams();
+        useSearchParams.mockReturnValue([mockParams, vi.fn()]);
+        useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
+        useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
+
+        render(wrap(<EquipmentItems />));
+        await waitFor(() => expect(screen.getByTestId('bookmark-longsword')).toBeInTheDocument());
+
+        fireEvent.click(screen.getByTestId('bookmark-longsword'));
+
+        expect(setLocalStorageItem).toHaveBeenCalledWith(
+            LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED,
+            ['longsword']
+        );
+      });
+
     it('filters by rule version - hides non-matching non-Tools items', async () => {
         const itemsWithRules = [
              { index: 'item-5e', name: '5e Item', equipment_category: 'Weapon', cost: { quantity: 10, unit: 'gp' }, rules: '5e' },
@@ -666,4 +785,208 @@ describe('EquipmentItems', () => {
         expect(callArgs.length).toBeGreaterThan(0);
         expect(callArgs[callArgs.length - 1][1]).toContain('backpack');
       });
+
+    // Regression: deep links ignored active filters — a persisted filter that
+    // excluded the ?index= target made the deep link a silent no-op. The lane
+    // must now render a notice with a user-initiated reveal action.
+    describe('deep-link hidden by filters notice', () => {
+        const finesseFilter = { category: 'Weapon', bookmarked: 'All', name: '', property: 'Finesse', range: 'All' };
+
+        beforeEach(() => {
+            useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
+            useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
+            useSearchParams.mockReturnValue([new URLSearchParams('index=longsword'), vi.fn()]);
+        });
+
+        const seedFilter = (filter) => {
+            const store = localStorageModule.__getMockStore();
+            store[LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER] = filter;
+            getLocalStorageItem.mockImplementation((key) => store[key] ?? null);
+        };
+
+        it('shows a notice when a persisted filter excludes the ?index= target', () => {
+            seedFilter(finesseFilter);
+
+            render(wrap(<EquipmentItems />));
+            const notice = screen.getByTestId('deep-link-hidden-notice');
+            expect(notice).toHaveTextContent('Longsword');
+            // The target is NOT rendered while hidden — the notice replaces
+            // the former silent no-op
+            expect(screen.queryByTestId('item-longsword')).not.toBeInTheDocument();
+        });
+
+        it('renders no notice when the target passes the active filter', () => {
+            seedFilter({ category: 'Weapon', bookmarked: 'All', name: '', property: 'All', range: 'All' });
+
+            render(wrap(<EquipmentItems />));
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            expect(screen.getByTestId('item-longsword')).toBeInTheDocument();
+        });
+
+        it('renders no notice when the target index is absent or unknown', () => {
+            useSearchParams.mockReturnValue([new URLSearchParams('index=nonexistent'), vi.fn()]);
+            render(wrap(<EquipmentItems />));
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+
+            useSearchParams.mockReturnValue([new URLSearchParams(), vi.fn()]);
+            render(wrap(<EquipmentItems />));
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+        });
+
+        it('reveal resets the filter, scrolls to the target, and persists the reset (user-initiated)', async () => {
+            seedFilter(finesseFilter);
+
+            render(wrap(<EquipmentItems />));
+            expect(screen.getByTestId('deep-link-hidden-notice')).toBeInTheDocument();
+
+            // Let the mount-time deep-link scroll no-op land, then clear so
+            // the post-reveal assertion isolates the reveal-triggered scroll.
+            await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+            scrollIntoView.mockClear();
+
+            fireEvent.click(screen.getByTestId('deep-link-reveal'));
+
+            // Notice gone: the target now passes the reset filter and renders
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            expect(screen.getByTestId('item-longsword')).toBeInTheDocument();
+            await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('longsword'));
+            // The user-initiated reset is what gets persisted — filters were
+            // NOT silently rewritten on load
+            expect(localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER]).toEqual(
+                expect.objectContaining({ category: 'All', property: 'All' })
+            );
+        });
+
+        it('suppresses the empty state while the notice shows — the zero-match filter also hides the target', () => {
+            // The name filter both hides the target and matches nothing: the notice
+            // must be the ONLY reset affordance (pre-fix, EmptyFilterState rendered
+            // alongside it — two competing resets for the same situation).
+            seedFilter({ category: 'All', bookmarked: 'All', name: 'zzz-no-match', property: 'All', range: 'All' });
+
+            render(wrap(<EquipmentItems />));
+
+            expect(screen.getByTestId('deep-link-hidden-notice')).toBeInTheDocument();
+            expect(screen.queryByText('No equipment items match your filters')).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /reset filters/i })).not.toBeInTheDocument();
+        });
+
+        it('renders the empty state for a zero-match filter with no deep-link target (suppression is notice-conditional)', () => {
+            useSearchParams.mockReturnValue([new URLSearchParams(), vi.fn()]);
+            seedFilter({ category: 'All', bookmarked: 'All', name: 'zzz-no-match', property: 'All', range: 'All' });
+
+            render(wrap(<EquipmentItems />));
+
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            expect(screen.getByText('No equipment items match your filters')).toBeInTheDocument();
+        });
+    });
+
+    // Regression: cross-version deep links were a silent no-op — a target
+    // gated out by the ACTIVE rule version (shared dataset, `rules` field)
+    // rendered no card AND no notice. The filter-reset DeepLinkHiddenNotice
+    // must NOT fire for these (its Reveal cannot uncover a version-gated
+    // item); the lane renders a version-aware notice whose switch action goes
+    // through the real RuleVersionContext setter (wrap() provider).
+    describe('version-gated deep-link notice', () => {
+        const potionOfHealing2024 = {
+            index: 'potion-of-healing-2024',
+            name: 'Potion of Healing',
+            equipment_category: 'Adventuring Gear',
+            cost: { quantity: 1, unit: 'gp' },
+            weight: 0.5,
+            rules: '2024',
+        };
+        const potionOfHealing5e = {
+            index: 'potion-of-healing-5e',
+            name: 'Potion of Healing',
+            equipment_category: 'Adventuring Gear',
+            cost: { quantity: 1, unit: 'gp' },
+            weight: 0.5,
+            rules: '5e',
+        };
+
+        const seedIndex = (index) => {
+            useSearchParams.mockReturnValue([new URLSearchParams(`index=${index}`), vi.fn()]);
+        };
+
+        beforeEach(() => {
+            useEquipment.mockReturnValue({
+                data: [...mockEquipment, potionOfHealing2024, potionOfHealing5e],
+                loading: false,
+            });
+            useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
+        });
+
+        it('renders the version-aware notice (not the filter-reset notice) for a 2024-only item under 5e', () => {
+            seedIndex('potion-of-healing-2024');
+
+            render(wrap(<EquipmentItems />));
+
+            const notice = screen.getByTestId('version-gated-content-notice');
+            expect(notice).toHaveTextContent('Potion of Healing');
+            expect(notice).toHaveTextContent('2024 rules');
+            expect(notice).not.toHaveTextContent('hidden by your current filters');
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            // The gated item is not in the rendered list while gated out
+            expect(screen.queryByTestId('item-potion-of-healing-2024')).not.toBeInTheDocument();
+            expect(screen.getByTestId('version-gated-switch')).toHaveTextContent('Switch to 2024');
+        });
+
+        it('switch action flips the rule version via the context setter and reveals the item', async () => {
+            seedIndex('potion-of-healing-2024');
+
+            render(wrap(<EquipmentItems />));
+
+            // Let the mount-time deep-link scroll no-op land, then clear so
+            // the post-switch assertion isolates the switch-triggered scroll.
+            await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+            scrollIntoView.mockClear();
+
+            fireEvent.click(screen.getByTestId('version-gated-switch'));
+
+            // Notice gone; the item now matches the active version and renders
+            expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
+            expect(screen.getByTestId('item-potion-of-healing-2024')).toBeInTheDocument();
+            await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('potion-of-healing-2024'));
+            // Version persisted as the raw-string key through the context setter
+            expect(localStorageModule.setLocalStorageString).toHaveBeenCalledWith('ruleVersion', '2024');
+        });
+
+        it('symmetrically: a 5e-only item under 2024 gets 5e wording and a switch-to-5e action', () => {
+            localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.RULE_VERSION] = '2024';
+            seedIndex('potion-of-healing-5e');
+
+            render(wrap(<EquipmentItems />));
+
+            const notice = screen.getByTestId('version-gated-content-notice');
+            expect(notice).toHaveTextContent('5e rules');
+            expect(screen.getByTestId('version-gated-switch')).toHaveTextContent('Switch to 5e');
+
+            fireEvent.click(screen.getByTestId('version-gated-switch'));
+
+            expect(screen.getByTestId('item-potion-of-healing-5e')).toBeInTheDocument();
+            expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
+        });
+
+        it('version notice wins over the filter-reset notice when both would apply', () => {
+            // The target fails BOTH the user name filter and the version gate:
+            // only the version notice may render — a filter Reveal cannot
+            // uncover a version-gated item, so the filter notice would stick.
+            const store = localStorageModule.__getMockStore();
+            store[LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER] = {
+                category: 'All', bookmarked: 'All', name: 'zzz-no-match', property: 'All', range: 'All',
+            };
+            getLocalStorageItem.mockImplementation((key) => store[key] ?? null);
+            seedIndex('potion-of-healing-2024');
+
+            render(wrap(<EquipmentItems />));
+
+            expect(screen.getByTestId('version-gated-content-notice')).toBeInTheDocument();
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            // The version switch is NOT a filter reset — the zero-match empty
+            // state still renders alongside it: EmptyFilterState suppression is
+            // keyed to the hidden-target notice showing, not to any notice.
+            expect(screen.getByText('No equipment items match your filters')).toBeInTheDocument();
+        });
+    });
  });

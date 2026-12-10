@@ -27,14 +27,36 @@ describe('NameInput', () => {
         expect(screen.getByLabelText('Name')).toHaveAttribute('name', 'name');
      });
 
-    it('renders the name input with maxLength 50', () => {
+    // Boundary alignment (2026-12-10 QA): the alert fires at length >= 50,
+    // so the input's maxLength is MAX_NAME_LENGTH (49) — typing can never
+    // produce the alert state.
+    it('renders the name input with maxLength aligned to the validation bound (49)', () => {
         render(<NameInput {...defaultProps} />);
-        expect(screen.getByLabelText('Name')).toHaveAttribute('maxlength', '50');
+        expect(screen.getByLabelText('Name')).toHaveAttribute('maxlength', '49');
+    });
+
+    it('shows no validation error at the maximum typeable length (49 chars)', () => {
+        render(<NameInput {...{ ...defaultProps, filter: { name: 'a'.repeat(49) } }} />);
+        expect(screen.queryByText('Name should be less than 50 characters')).not.toBeInTheDocument();
+    });
+
+    it('renders the name input with a pattern covering monster-name characters', () => {
+        render(<NameInput {...defaultProps} />);
+        expect(screen.getByLabelText('Name')).toHaveAttribute('pattern', String.raw`[A-Za-z0-9 \(\)\/'\-]+`);
      });
 
-    it('renders the name input with correct pattern', () => {
-        render(<NameInput {...defaultProps} />);
-        expect(screen.getByLabelText('Name')).toHaveAttribute('pattern', '[A-Za-z ]+');
+    it.each([
+        ["Will-o'-Wisp", 'apostrophe and hyphen'],
+        ['Yuan-ti Malison (Type 1)', 'parens and digits'],
+        ['Lizard King/Queen', 'slash'],
+    ])('treats the monster name %s (%s) as valid', (name) => {
+        render(<NameInput {...{ ...defaultProps, filter: { name } }} />);
+        expect(screen.getByLabelText('Name').validity.valid).toBe(true);
+     });
+
+    it('marks names with characters outside monster-name data invalid', () => {
+        render(<NameInput {...{ ...defaultProps, filter: { name: '!!!' } }} />);
+        expect(screen.getByLabelText('Name').validity.valid).toBe(false);
      });
 
     it('renders input with filter name value', () => {

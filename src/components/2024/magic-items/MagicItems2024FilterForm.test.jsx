@@ -1,6 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import MagicItems2024FilterForm from './MagicItems2024FilterForm';
+
+// Same data-read pattern as MagicItemCard.smoke.test.jsx: the Type dropdown's
+// vocabulary must track the real data file, not a hand-maintained list.
+const DATA_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', 'public', 'data');
+const readItems = () => JSON.parse(readFileSync(resolve(DATA_ROOT, 'magic-items.json'), 'utf8'));
 
 describe('MagicItems2024FilterForm', () => {
     const createFilter = (overrides = {}) => ({
@@ -52,6 +60,32 @@ describe('MagicItems2024FilterForm', () => {
             />
         );
         expect(screen.getByText('Name should be less than 50 characters')).toBeInTheDocument();
+    });
+
+    // Boundary alignment (2026-12-10 QA): the alert fires at length >= 50,
+    // so the input's maxLength is MAX_NAME_LENGTH (49) — typing can never
+    // produce the alert state.
+    it('renders the name input with maxLength aligned to the validation bound (49)', () => {
+        render(
+            <MagicItems2024FilterForm
+                filter={createFilter()}
+                setFilter={mockSetFilter}
+                onFilterChange={mockOnFilterChange}
+            />
+        );
+        expect(screen.getByLabelText('Name')).toHaveAttribute('maxlength', '49');
+    });
+
+    it('shows no validation error at the maximum typeable length (49 chars)', () => {
+        render(
+            <MagicItems2024FilterForm
+                filter={createFilter({ name: 'a'.repeat(49) })}
+                setFilter={mockSetFilter}
+                onFilterChange={mockOnFilterChange}
+            />
+        );
+        expect(screen.getByLabelText('Name')).toHaveValue('a'.repeat(49));
+        expect(screen.queryByText('Name should be less than 50 characters')).not.toBeInTheDocument();
     });
 
     it('calls setFilter and onFilterChange when name changes', () => {
@@ -122,6 +156,34 @@ describe('MagicItems2024FilterForm', () => {
         expect(mockOnFilterChange).toHaveBeenCalled();
     });
 
+    // Regression: bug-magic-items-type-filter-vocabulary — the hardcoded Type
+    // option list had drifted from magic-items.json: Potion (28 items) and
+    // Shield (5 items) had no option (33 items unreachable through the Type
+    // axis), while Artifact was offered — but artifact is a RARITY (covered by
+    // the Rarity dropdown), not a type, so that option always returned 0 cards.
+    // The dropdown's option values must equal the unique `type` values in the
+    // data file, in both directions.
+    it('type select options match the unique type values in magic-items.json', () => {
+        const { container } = render(
+            <MagicItems2024FilterForm
+                filter={createFilter()}
+                setFilter={mockSetFilter}
+                onFilterChange={mockOnFilterChange}
+            />
+        );
+        const typeSelect = container.querySelector('select[name="type"]');
+        const dataTypes = [...new Set(readItems().map((item) => item.type))];
+        const optionValues = Array.from(typeSelect.options).map((o) => o.value);
+        // First option is the "All" sentinel; the rest are exactly the data types
+        expect(optionValues[0]).toBe('All');
+        expect(optionValues.slice(1).sort()).toEqual([...dataTypes].sort());
+        // The documented drift, locked explicitly: Potion/Shield reachable,
+        // the dead Artifact option gone
+        expect(optionValues).toContain('Potion');
+        expect(optionValues).toContain('Shield');
+        expect(optionValues).not.toContain('Artifact');
+    });
+
     it('renders attunement select with correct options', () => {
         render(
             <MagicItems2024FilterForm
@@ -149,7 +211,7 @@ describe('MagicItems2024FilterForm', () => {
         expect(mockOnFilterChange).toHaveBeenCalled();
     });
 
-    it('renders bookmarked select with correct options', () => {
+    it('renders bookmarked select with the monster lane\'s three options', () => {
         render(
             <MagicItems2024FilterForm
                 filter={createFilter()}
@@ -158,7 +220,30 @@ describe('MagicItems2024FilterForm', () => {
             />
         );
         expect(screen.getByText('Bookmarked', { selector: 'label' })).toBeInTheDocument();
-        expect(screen.getByText('Bookmarked', { selector: 'option' })).toBeInTheDocument();
+        const bookmarkedSelect = screen.getByText('Bookmarked', { selector: 'label' }).closest('label').nextElementSibling;
+        expect(bookmarkedSelect).toHaveValue('All');
+        expect(Array.from(bookmarkedSelect.options).map((o) => o.value)).toEqual(['All', 'true', 'false']);
+        expect(Array.from(bookmarkedSelect.options).map((o) => o.textContent)).toEqual(['All', 'Bookmarked Only', 'Not Bookmarked']);
+    });
+
+    it("legacy 'Bookmarked' value displays as Bookmarked Only ('true'), not 'All'", () => {
+        // The pre-parity UI persisted the literal 'Bookmarked'. Lanes
+        // normalize it to 'true' on load, and the form's display-level
+        // normalize is defense-in-depth, so the select reads back 'true'
+        // (Bookmarked Only displayed) instead of falling back to index 0
+        // ("All") and contradicting the list. No option carries the raw
+        // legacy value.
+        const { container } = render(
+            <MagicItems2024FilterForm
+                filter={createFilter({ bookmarked: 'Bookmarked' })}
+                setFilter={mockSetFilter}
+                onFilterChange={mockOnFilterChange}
+            />
+        );
+        const bookmarkedSelect = container.querySelector('select[name="bookmarked"]');
+        expect(Array.from(bookmarkedSelect.options).map((o) => o.value)).not.toContain('Bookmarked');
+        expect(bookmarkedSelect).toHaveValue('true');
+        expect(bookmarkedSelect.options[bookmarkedSelect.selectedIndex].textContent).toBe('Bookmarked Only');
     });
 
     it('calls setFilter and onFilterChange when bookmarked changes', () => {
@@ -170,8 +255,46 @@ describe('MagicItems2024FilterForm', () => {
             />
         );
         const bookmarkedSelect = screen.getByText('Bookmarked', { selector: 'label' }).closest('label').nextElementSibling;
-        fireEvent.change(bookmarkedSelect, { target: { value: 'Bookmarked' } });
-        expect(mockSetFilter).toHaveBeenCalled();
-        expect(mockOnFilterChange).toHaveBeenCalled();
+        fireEvent.change(bookmarkedSelect, { target: { value: 'false' } });
+        expect(mockSetFilter).toHaveBeenCalledWith(expect.objectContaining({ bookmarked: 'false' }));
+        expect(mockOnFilterChange).toHaveBeenCalledWith(expect.objectContaining({ bookmarked: 'false' }));
+    });
+
+    it('keeps the name pattern in sync with characters that appear in magic item names', () => {
+        render(
+            <MagicItems2024FilterForm
+                filter={createFilter({ name: "Daern's Instant Fortress" })}
+                setFilter={mockSetFilter}
+                onFilterChange={mockOnFilterChange}
+            />
+        );
+        const input = screen.getByLabelText('Name');
+        expect(input).toHaveAttribute('pattern', String.raw`[A-Za-z0-9 \(\)',+'\-]+`);
+        expect(input.validity.valid).toBe(true);
+    });
+
+    it('marks names with characters outside magic-item-name data invalid', () => {
+        render(
+            <MagicItems2024FilterForm
+                filter={createFilter({ name: '!!!' })}
+                setFilter={mockSetFilter}
+                onFilterChange={mockOnFilterChange}
+            />
+        );
+        expect(screen.getByLabelText('Name').validity.valid).toBe(false);
+    });
+
+    it('prevents implicit form submission so Enter never reloads the SPA', () => {
+        render(
+            <MagicItems2024FilterForm
+                filter={createFilter()}
+                setFilter={mockSetFilter}
+                onFilterChange={mockOnFilterChange}
+            />
+        );
+        const form = document.querySelector('form');
+        const submitEvent = new Event('submit', { bubbles: true, cancelable: true });
+        form.dispatchEvent(submitEvent);
+        expect(submitEvent.defaultPrevented).toBe(true);
     });
 });

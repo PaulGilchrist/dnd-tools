@@ -8,6 +8,7 @@ import MonsterActions from './MonsterActions';
 import MonsterReactions from './MonsterReactions';
 import MonsterLegendaryActions from './MonsterLegendaryActions';
 import MonsterRegionalEffects from './MonsterRegionalEffects';
+import MonsterProse from './MonsterProse';
 import './Cover.css';
 import './MonsterCard.css';
 
@@ -34,7 +35,6 @@ function MonsterCard({ cardType = 'outer', expand, monster, onExpand, onBookmark
      // Update local state when prop changes
      useEffect(() => {
         if (expand !== expandRef.current) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect
             setIsExpanded(expand);
             expandRef.current = expand;
          }
@@ -78,6 +78,11 @@ function MonsterCard({ cardType = 'outer', expand, monster, onExpand, onBookmark
                  <div className="cover-overlay" onClick={() => setImageActive(false)}>
                      {monsterImage && (
                          <img src={monsterImage} alt={monster.name} />
+                     )}
+                     {monster.artist && (
+                         <div className="cover-credit">
+                             <i>Artist: {monster.artist}</i>
+                         </div>
                      )}
                  </div>
              )}
@@ -173,13 +178,11 @@ function MonsterCard({ cardType = 'outer', expand, monster, onExpand, onBookmark
                                              <span dangerouslySetInnerHTML={renderHtmlContent(monster.lairActions.summary)} />
                                          )}
                                          <br />
-                                         <ul>
-                                              {monster.lairActions.actions.map((action) => (
-                                                  <li key={action}>
-                                                      <span dangerouslySetInnerHTML={renderHtmlContent(action)} />
-                                                  </li>
-                                              ))}
-                                         </ul>
+                                         {/* Bug B7: these used to be flattened to bare description
+                                          strings, discarding damage dice, dc_success (57), zone
+                                          (26) and rescue_check (2). Plain strings (the legacy
+                                          shape) still render as prose. */}
+                                          <MonsterActions monster={monster} sectionType="lairActions" />
                                          {monster.lairActions.usage && (
                                              <div>
                                                  <span dangerouslySetInnerHTML={renderHtmlContent(monster.lairActions.usage)} />
@@ -195,26 +198,7 @@ function MonsterCard({ cardType = 'outer', expand, monster, onExpand, onBookmark
                                      <MonsterRegionalEffects monster={monster} />
                                  </div>
                              )}
-                             {monster.description && (
-                                                               <div>
-                                                                   <hr />
-                                                                   <h5>Description</h5>
-                                                                   <div dangerouslySetInnerHTML={renderHtmlContent(monster.description)} />
-                                                                   <br/>
-                                                                   {monster.page && (
-                                                                       <div>{monster.book} (page {monster.page})</div>
-                                                                   )}
-                                                               </div>
-                                                           )}
-                             {monster.combatStrategy && (
-                                 <div>
-                                     <hr />
-                                     <div className="monster-card-combat-strategy">
-                                         <h5><i className="fa-solid fa-chess"></i>Combat Strategy</h5>
-                                         <div dangerouslySetInnerHTML={renderHtmlContent(monster.combatStrategy)} />
-                                     </div>
-                                 </div>
-                             )}
+                              <MonsterProse monster={monster} />
                          </div>
                      </div>
                  )}

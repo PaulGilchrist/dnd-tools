@@ -48,6 +48,65 @@ export function flattenRules(rules, ruleVersion) {
 }
 
 /**
+ * Build a short snippet of description text around the first match
+ * @param {string} descText - Tag-stripped, lowercased description text
+ * @param {string} searchLower - Lowercased search text
+ * @param {number} radius - Characters of context to keep on each side
+ * @returns {string} Snippet (with ellipses when truncated), or '' if not found
+ */
+function buildMatchSnippet(descText, searchLower, radius = 40) {
+    const pos = descText.indexOf(searchLower);
+    if (pos === -1) return '';
+    const start = Math.max(0, pos - radius);
+    const end = Math.min(descText.length, pos + searchLower.length + radius);
+    return (start > 0 ? '…' : '') +
+        descText.slice(start, end) +
+        (end < descText.length ? '…' : '');
+}
+
+/**
+ * Find all search matches in a flattened rules list.
+ * One match per rule/subsection item: an item whose name AND description
+ * both contain the query is counted once, not twice (no duplicate
+ * ▲▼ navigation stops on the same element).
+ * @param {Array} flatRules - Flattened list from flattenRules()
+ * @param {string} searchText - Raw search text (trimmed here)
+ * @returns {Array} Matches, each { index, type, ruleIndex, matchText }
+ */
+export function findRuleMatches(flatRules, searchText) {
+    const trimmedSearch = (searchText || '').trim();
+    if (!trimmedSearch) return [];
+
+    const searchLower = trimmedSearch.toLowerCase();
+    const matches = [];
+
+    flatRules.forEach((item, idx) => {
+        // Check name
+        const nameHit = !!(item.name && item.name.toLowerCase().includes(searchLower));
+
+        // Check desc - strip HTML tags for searching
+        let descHit = false;
+        let descText = '';
+        if (item.description) {
+            descText = item.description.replace(/<[^>]*>/g, '').toLowerCase();
+            descHit = descText.includes(searchLower);
+        }
+
+        // Single push per item — a name+desc overlap must not double-count
+        if (!nameHit && !descHit) return;
+
+        matches.push({
+            index: idx,
+            type: item.type,
+            ruleIndex: item.index,
+            matchText: nameHit ? item.name : buildMatchSnippet(descText, searchLower)
+        });
+    });
+
+    return matches;
+}
+
+/**
  * Utility function to escape special regex characters
  */
 export function escapeRegExp(string) {

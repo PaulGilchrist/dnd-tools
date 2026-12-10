@@ -1,4 +1,5 @@
-import { dataCache, loadingPromises, sort } from './dataServiceUtils.js';
+import { dataCache, loadingPromises } from './dataServiceUtils.js';
+// No per-key sorting here: every synced file is an array of { name } entries, so `sort()` covers it.
 // Fetch data with caching - never re-fetches once loaded or loading
 export async function fetchAndCache(key, url) {
     // Return cached data if already loaded
@@ -19,11 +20,6 @@ export async function fetchAndCache(key, url) {
                 throw new Error(`HTTP error! status: ${response.status}`);
             }
             const jsonData = await response.json();
-
-            // Special handling for names - sort by name
-            if (key === 'names') {
-                sort(jsonData, 'name');
-            }
 
             dataCache[key] = jsonData;
             return jsonData;

@@ -100,3 +100,89 @@ describe('PlayerClass2024CoreTraits', () => {
         expect(screen.getByText(/Leather armor/)).toBeInTheDocument();
     });
 });
+
+describe('PlayerClass2024CoreTraits — plan 02 fields', () => {
+    it('renders languages', () => {
+        render(<PlayerClass2024CoreTraits playerClass={{ languages: ['Druidic'] }} />);
+        expect(document.body.textContent).toContain('Languages:');
+        expect(document.body.textContent).toContain('Druidic');
+    });
+
+    it('skips an empty languages array', () => {
+        const { container } = render(<PlayerClass2024CoreTraits playerClass={{ languages: [] }} />);
+        expect(container.textContent).not.toContain('Languages');
+    });
+
+    it('renders language choices', () => {
+        render(
+            <PlayerClass2024CoreTraits
+                playerClass={{ language_choices: { choose: 1, from: ['Celestial', 'Draconic'] } }}
+            />
+        );
+        expect(document.body.textContent).toContain('Choose 1 from Celestial, Draconic');
+    });
+
+    // All three key spellings collapse into a single "Skill Proficiencies" row (see the user
+    // decision recorded in the plan README); the first key present wins.
+    it('renders skill_proficiencies_choices under the shared label', () => {
+        render(
+            <PlayerClass2024CoreTraits
+                playerClass={{ skill_proficiencies_choices: 'Choose 2 from History, Insight' }}
+            />
+        );
+        expect(document.body.textContent).toContain('Skill Proficiencies:');
+        expect(document.body.textContent).toContain('Choose 2 from History, Insight');
+    });
+
+    it('renders skill_proficiencies (the third spelling) under the shared label', () => {
+        render(
+            <PlayerClass2024CoreTraits
+                playerClass={{ skill_proficiencies: 'Choose 2: Acrobatics, Stealth' }}
+            />
+        );
+        expect(document.body.textContent).toContain('Skill Proficiencies:');
+        expect(document.body.textContent).toContain('Choose 2: Acrobatics, Stealth');
+    });
+
+    it('prefers skill_proficiency_choices when more than one key is present', () => {
+        render(
+            <PlayerClass2024CoreTraits
+                playerClass={{
+                    skill_proficiency_choices: 'Choose any 2 from Nature',
+                    skill_proficiencies: 'Choose 2: Stealth',
+                }}
+            />
+        );
+        expect(document.body.textContent).toContain('Choose any 2 from Nature');
+        expect(document.body.textContent).not.toContain('Choose 2: Stealth');
+    });
+
+    it('shows spellcasting ability only where the class casts', () => {
+        const { unmount } = render(
+            <PlayerClass2024CoreTraits
+                playerClass={{
+                    spell_casting_ability: 'Intelligence',
+                    class_levels: [{ level: 1, spellcasting: { spellCastingAbility: 'Intelligence' } }],
+                }}
+            />
+        );
+        expect(document.body.textContent).toContain('Spellcasting Ability');
+        unmount();
+
+        render(
+            <PlayerClass2024CoreTraits
+                playerClass={{
+                    spell_casting_ability: 'Intelligence',
+                    class_levels: [{ level: 1 }],
+                    majors: [],
+                }}
+            />
+        );
+        expect(document.body.textContent).not.toContain('Spellcasting Ability');
+    });
+
+    it('skips an empty tool_proficiencies string', () => {
+        const { container } = render(<PlayerClass2024CoreTraits playerClass={{ tool_proficiencies: '' }} />);
+        expect(container.textContent).not.toContain('Tool Proficiencies');
+    });
+});

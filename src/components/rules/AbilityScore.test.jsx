@@ -57,4 +57,20 @@ describe('AbilityScore', () => {
     render(<AbilityScore abilityScore={mockAbilityScore} expand={true} />);
     expect(renderHtmlContent).toHaveBeenCalledWith('<p>Strength measures bodily power.</p>');
   });
+
+  it('carries the ability score index as its DOM id — the card IS the id element', () => {
+    // The list wrapper's id was dropped (AbilityScores.jsx, d83b305 pattern);
+    // the id moved onto this card so getElementById(index) returns the element
+    // that toggles .active — lane-uniform with the other expandable lanes.
+    const { container } = render(<AbilityScore abilityScore={mockAbilityScore} />);
+    expect(container.querySelector('.card').id).toBe('str');
+    expect(document.getElementById('str')).toBe(container.querySelector('.card'));
+  });
+
+  it('the id-bearing card is the element that carries .active when expanded', () => {
+    const { container } = render(<AbilityScore abilityScore={mockAbilityScore} expand={true} />);
+    const card = document.getElementById('str');
+    expect(card).toBe(container.querySelector('.card'));
+    expect(card).toHaveClass('active');
+  });
 });

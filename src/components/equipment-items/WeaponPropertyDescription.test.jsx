@@ -110,9 +110,11 @@ describe('WeaponPropertyDescription', () => {
      });
 
     describe('all weapon properties', () => {
+        // Every property in the current vocabulary (equipment.json carries 11
+        // unique `properties` values — locked in EquipmentFilterForm.test.jsx)
         const weaponProperties = [
          'Ammunition', 'Finesse', 'Heavy', 'Light', 'Loading',
-         'Monk', 'Reach', 'Thrown', 'Two-Handed', 'Versatile',
+         'Monk', 'Reach', 'Special', 'Thrown', 'Two-Handed', 'Versatile',
         ];
 
         weaponProperties.forEach((prop) => {

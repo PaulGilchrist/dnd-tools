@@ -1,3 +1,5 @@
+import RangeEffects from '../common/RangeEffects';
+
 function Feat({ feat, expand, onExpand }) {
     const isExpanded = !!expand;
 
@@ -34,6 +36,7 @@ function Feat({ feat, expand, onExpand }) {
                                 ))}
                             </ul>
                         )}
+                        <RangeEffects rangeEffects={feat.rangeEffects} />
                     </div>
                 </div>
             )}

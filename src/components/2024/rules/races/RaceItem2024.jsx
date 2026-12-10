@@ -1,8 +1,19 @@
 import { renderHtmlContent } from '../../../../utils/htmlUtils';
+import { slugifyRaceName, getLanguages } from '../../../../utils/raceUtils';
 import '../../../common/index.css';
-import { getAbilityBonuses, getLanguages } from '../../../../utils/raceUtils';
-import { RaceTraits, RaceSubraces, RaceLineages } from './RaceComponents2024';
+import { RaceTraits, RaceSubraces } from './RaceComponents2024';
 
+/**
+ * The 2024 race card.
+ *
+ * `2024/races.json` has no `index` on any race (0 of 10), so cards are keyed on the slugified name —
+ * the same approach `Feats.jsx` already uses for 2024 feats. Flagged upstream: `index` should be
+ * added so both rule versions behave the same.
+ *
+ * The old version also read `age`, `alignment`, `book`, `page` and called `getAbilityBonuses`; none
+ * of those keys exist in the 2024 data (2024 races genuinely have no ability scores), so those
+ * branches were dead and have been removed.
+ */
 function RaceItem2024({ race, expand, onExpand }) {
     const toggleDetails = () => {
         onExpand(!expand);
@@ -12,13 +23,19 @@ function RaceItem2024({ race, expand, onExpand }) {
         return null;
     }
 
+    const raceId = slugifyRaceName(race.name);
+    const languages = getLanguages(race);
+
     return (
-        <div className={`card w-100 ${expand ? 'active' : ''}`} id={race.index}>
+        <div className={`card w-100 ${expand ? 'active' : ''}`} id={raceId}>
             <div className="card-header clickable" onClick={toggleDetails}>
                 <div>
                     <div className="card-title">{race.name}</div>
                     <div>
-                        <i><b>Size:</b> {race.size}, <b>Speed:</b> {race.speed} feet</i>
+                        <i>
+                            {race.creature_type && <><b>Creature Type:</b> {race.creature_type}, </>}
+                            <b>Size:</b> {race.size}, <b>Speed:</b> {race.speed} feet
+                        </i>
                     </div>
                 </div>
             </div>
@@ -31,51 +48,22 @@ function RaceItem2024({ race, expand, onExpand }) {
                         </div>
                     )}
 
-                    <div>
-                        {getAbilityBonuses(race) && (
-                            <div className="raceItem2024-ability-bonus">
-                                <b>Ability Bonuses:</b>&nbsp;{getAbilityBonuses(race)}<br />
-                            </div>
-                        )}
-
-                        <div className="raceItem2024-speed">
-                            <b>Speed:</b>&nbsp;{race.speed} feet<br />
+                    {/* Size already appears in the header line; repeating it here doubled a
+                        100-character sentence on the Aasimar card. */}
+                    {race.damage_resistance && (
+                        <div className="raceItem2024-damage-resistance">
+                            <b>Damage Resistance:</b>&nbsp;{race.damage_resistance}<br />
                         </div>
+                    )}
 
-                        {race.size && (
-                            <div className="raceItem2024-size">
-                                <b>Size:</b>&nbsp;{race.size}<br />
-                            </div>
-                        )}
-
-                        {race.age && (
-                            <div className="raceItem2024-age">
-                                <b>Age:</b>&nbsp;{race.age}<br />
-                            </div>
-                        )}
-
-                        {race.alignment && (
-                            <div className="raceItem2024-alignment">
-                                <b>Alignment:</b>&nbsp;{race.alignment}<br />
-                            </div>
-                        )}
-                    </div>
-
-                    {getLanguages(race) && (
+                    {languages && (
                         <div className="raceItem2024-languages">
-                            <b>Languages:</b>&nbsp;{getLanguages(race)}<br />
+                            <b>Languages:</b>&nbsp;{languages}<br />
                         </div>
                     )}
 
                     <RaceTraits race={race} />
                     <RaceSubraces race={race} />
-                    <RaceLineages race={race} />
-
-                    {race.book && (
-                        <div className="book-reference">
-                            <b>Source:</b>&nbsp;{race.book} (page {race.page})
-                        </div>
-                    )}
                 </div>
             )}
         </div>

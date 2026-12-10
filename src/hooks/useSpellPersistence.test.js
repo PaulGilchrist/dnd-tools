@@ -2,20 +2,28 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
 // Mock the module with vi.mock
-vi.mock('../utils/localStorage', () => ({
-   LOCAL_STORAGE_KEYS: {
-      SPELLS_KNOWN: 'spellsKnown',
-      SPELLS_PREPARED: 'spellsPrepared',
-   },
-   getLocalStorageItem: vi.fn(() => null),
-   setLocalStorageItem: vi.fn(),
-   getVersionedStorageKey: vi.fn((baseKey, ruleVersion) => {
-      if (ruleVersion === '2024') {
-         return `${baseKey}2024`;
-      }
-      return baseKey;
-   }),
-}));
+vi.mock('../utils/localStorage', () => {
+   const mockGetLocalStorageItem = vi.fn(() => null);
+   return {
+      LOCAL_STORAGE_KEYS: {
+         SPELLS_KNOWN: 'spellsKnown',
+         SPELLS_PREPARED: 'spellsPrepared',
+      },
+      getLocalStorageItem: mockGetLocalStorageItem,
+      // Mirrors the real implementation: array passthrough, wrong-type -> []
+      getLocalStorageList: vi.fn((key) => {
+         const value = mockGetLocalStorageItem(key);
+         return Array.isArray(value) ? value : [];
+      }),
+      setLocalStorageItem: vi.fn(),
+      getVersionedStorageKey: vi.fn((baseKey, ruleVersion) => {
+         if (ruleVersion === '2024') {
+            return `${baseKey}2024`;
+         }
+         return baseKey;
+      }),
+   };
+});
 
 import { useSpellPersistence } from './useSpellPersistence';
 import { getLocalStorageItem, setLocalStorageItem } from '../utils/localStorage';
@@ -279,6 +287,141 @@ describe('useSpellPersistence', () => {
          });
 
          expect(result.current.preparedSpells).not.toContain('fireball');
+      });
+   });
+
+   // Regression: bug-localstorage-list-corruption-no-array-guard — a wrong-type
+   // stored value (bare JSON string, hand-edited or foreign-app-written) must be
+   // rejected at read time, never character-spread into the list on first mutation.
+   describe('wrong-type localStorage values', () => {
+      it('initializes with an empty array when the stored known spells value is a bare string', () => {
+         getLocalStorageItem
+            .mockReturnValueOnce('fire-bolt')   // useState - known (wrong-type value)
+            .mockReturnValueOnce(null);          // useState - prepared
+
+         const { result } = renderHook(() => useSpellPersistence());
+         expect(result.current.knownSpells).toEqual([]);
+      });
+
+      it('initializes with an empty array when the stored prepared spells value is a bare string', () => {
+         getLocalStorageItem
+            .mockReturnValueOnce(null)           // useState - known
+            .mockReturnValueOnce('fire-bolt');   // useState - prepared (wrong-type value)
+
+         const { result } = renderHook(() => useSpellPersistence());
+         expect(result.current.preparedSpells).toEqual([]);
+      });
+
+      it('addKnown after a wrong-type boot writes a clean array, not character-spread garbage', () => {
+         getLocalStorageItem
+            .mockReturnValueOnce('fire-bolt')    // useState - known (wrong-type value)
+            .mockReturnValueOnce(null);           // useState - prepared
+
+         const { result } = renderHook(() => useSpellPersistence());
+
+         act(() => {
+            result.current.addKnown('acid-splash');
+         });
+
+         expect(result.current.knownSpells).toEqual(['acid-splash']);
+         expect(setLocalStorageItem).toHaveBeenCalledWith('spellsKnown', ['acid-splash']);
+      });
+
+      it('addPrepared after a wrong-type boot writes a clean array, not character-spread garbage', () => {
+         getLocalStorageItem
+            .mockReturnValueOnce(null)           // useState - known
+            .mockReturnValueOnce('fire-bolt');   // useState - prepared (wrong-type value)
+
+         const { result } = renderHook(() => useSpellPersistence());
+
+         act(() => {
+            result.current.addPrepared('acid-splash');
+         });
+
+         expect(result.current.preparedSpells).toEqual(['acid-splash']);
+         expect(setLocalStorageItem).toHaveBeenCalledWith('spellsPrepared', ['acid-splash']);
+      });
+   });
+
+   // Regression: bug-version-toggle-spells-state-bleed — toggling the rule
+   // version mid-session must reload known/prepared from the newly-active
+   // version's keys. Before the fix, state was initialized once at mount and
+   // a toggle left the previous version's lists in state; the next mutation
+   // wrote them across into the other version's key (demonstrated data loss:
+   // spellsKnown2024 went ["fire-bolt"] -> ["acid-splash"] after an
+   // unrelated 5e edit).
+   describe('rule-version toggle reloads versioned lists', () => {
+      it('reloads known and prepared lists from the new version keys when ruleVersion changes', () => {
+         getLocalStorageItem.mockImplementation((key) => {
+            if (key === 'spellsKnown2024') return ['fire-bolt'];
+            if (key === 'spellsPrepared2024') return ['fire-bolt'];
+            if (key === 'spellsKnown') return ['acid-splash'];
+            if (key === 'spellsPrepared') return ['shield'];
+            return null;
+         });
+
+         const { result, rerender } = renderHook(({ ruleVersion }) => useSpellPersistence({ ruleVersion }), {
+            initialProps: { ruleVersion: '2024' },
+         });
+         expect(result.current.knownSpells).toEqual(['fire-bolt']);
+         expect(result.current.preparedSpells).toEqual(['fire-bolt']);
+
+         rerender({ ruleVersion: '5e' });
+         expect(result.current.knownSpells).toEqual(['acid-splash']);
+         expect(result.current.preparedSpells).toEqual(['shield']);
+      });
+
+      it('after toggling, mutations write only the active version key', () => {
+         getLocalStorageItem.mockImplementation(() => null);
+
+         const { result, rerender } = renderHook(({ ruleVersion }) => useSpellPersistence({ ruleVersion }), {
+            initialProps: { ruleVersion: '2024' },
+         });
+
+         act(() => {
+            result.current.addKnown('fire-bolt');
+         });
+         expect(setLocalStorageItem).toHaveBeenCalledWith('spellsKnown2024', ['fire-bolt']);
+
+         rerender({ ruleVersion: '5e' });
+
+         act(() => {
+            result.current.addKnown('acid-splash');
+         });
+         expect(setLocalStorageItem).toHaveBeenCalledWith('spellsKnown', ['acid-splash']);
+
+         const writesTo2024KnownKey = setLocalStorageItem.mock.calls.filter(
+            ([key]) => key === 'spellsKnown2024'
+         );
+         expect(writesTo2024KnownKey).toHaveLength(1);
+      });
+
+      it('removing a spell under 5e after a 2024->5e toggle does not touch the 2024 known key', () => {
+         // Mirrors the data-loss repro: fire-bolt is known under 2024; the
+         // toggle to 5e must NOT carry fire-bolt into the 5e state, and
+         // removeKnown under 5e must write only spellsKnown (5e).
+         getLocalStorageItem.mockImplementation((key) => {
+            if (key === 'spellsKnown2024') return ['fire-bolt'];
+            if (key === 'spellsPrepared2024') return ['fire-bolt'];
+            return null;
+         });
+
+         const { result, rerender } = renderHook(({ ruleVersion }) => useSpellPersistence({ ruleVersion }), {
+            initialProps: { ruleVersion: '2024' },
+         });
+
+         rerender({ ruleVersion: '5e' });
+         expect(result.current.knownSpells).toEqual([]);
+
+         act(() => {
+            result.current.removeKnown('fire-bolt');
+         });
+
+         expect(setLocalStorageItem).toHaveBeenCalledWith('spellsKnown', []);
+         const writesTo2024KnownKey = setLocalStorageItem.mock.calls.filter(
+            ([key]) => key === 'spellsKnown2024'
+         );
+         expect(writesTo2024KnownKey).toHaveLength(0);
       });
    });
 });

@@ -1,0 +1,15 @@
+/* 5e-content notice — built on Bootstrap's alert utilities,
+   scoped to this component to avoid global bleed (pattern: Only2024ContentNotice.css).
+   The classes link keeps Bootstrap's default link ink, legible on the fixed
+   cream alert-warning background in both themes — no extra CSS needed. */
+.only-5e-content-notice {
+    align-items: center;
+    display: flex;
+    gap: 0.75rem;
+    margin: 0.75rem auto;
+    max-width: 1000px;
+}
+
+.only-5e-content-notice-text {
+    flex: 1;
+}

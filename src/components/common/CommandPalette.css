@@ -1,0 +1,66 @@
+/* Global search / command palette (Plan 03, item 3) */
+.command-palette-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    justify-content: center;
+    padding-top: 10vh;
+    background-color: var(--background-color-overlay);
+}
+
+.command-palette {
+    display: flex;
+    flex-direction: column;
+    width: min(560px, 92vw);
+    max-height: 70vh;
+    background-color: var(--background-color-modal);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px var(--shadow-color);
+}
+
+.command-palette-input {
+    margin: 10px;
+}
+
+.command-palette-list {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 10px 0;
+    overflow-y: auto;
+}
+
+.command-palette-item {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 12px;
+    text-align: left;
+    background-color: transparent;
+    border: none;
+    color: var(--color-body);
+    cursor: pointer;
+}
+
+.command-palette-item.active {
+    background-color: var(--background-color-card-hover);
+}
+
+.command-palette-type {
+    min-width: 84px;
+    color: var(--color-header);
+    font-weight: 600;
+}
+
+.command-palette-empty {
+    padding: 10px 12px;
+    color: var(--color-text-muted);
+}
+
+/* Overflow hint: shown only when the displayed slice is truncated */
+.command-palette-result-count {
+    padding: 8px 12px;
+    border-top: 1px solid var(--border-color);
+    color: var(--color-text-muted);
+}

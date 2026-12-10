@@ -1,60 +1,37 @@
 import { renderHtmlContent } from '../../utils/htmlUtils';
-import '../common/index.css';
+import { formatAbilityPairs } from '../../utils/raceUtils';
+import { ChoiceInfo } from '../common/FieldInfoVariants';
 import Subraces from './Subraces';
+
+/**
+ * One 5e racial trait: name, description and any proficiency choice.
+ *
+ * `traits[].proficiency_choices` duplicates the race-level `starting_proficiency_options` on Dwarf
+ * and Half-Elf; both render, and the duplication is flagged upstream.
+ */
+function RaceTrait({ trait }) {
+    if (!trait) return null;
+
+    return (
+        <div className="trait-container">
+            <b>{trait.name || 'Trait'}</b>
+            {trait.description && (
+                <div className="trait-description-md">
+                    <div dangerouslySetInnerHTML={renderHtmlContent(trait.description)} />
+                </div>
+            )}
+            {trait.proficiency_choices && (
+                <ChoiceInfo
+                    source={trait}
+                    config={{ field: 'proficiency_choices', label: 'Proficiency Choices' }}
+                />
+            )}
+        </div>
+    );
+}
 
 function RaceItem({ race, expand, onExpand }) {
     const isExpanded = expand;
-
-    const getAbilityBonuses = () => {
-        if (!race.ability_bonuses || race.ability_bonuses.length === 0) {
-            return null;
-        }
-        const bonuses = race.ability_bonuses.map(bonus => 
-            `${bonus.ability_score} +${bonus.bonus}`
-        ).join(', ');
-        return bonuses;
-    };
-
-    const getLanguages = () => {
-        if (!race.languages || race.languages.length === 0) {
-            return null;
-        }
-        if (race.language_desc) {
-            return race.language_desc;
-        }
-        return race.languages.join(', ');
-    };
-
-    const getTraits = () => {
-        if (!race.traits || race.traits.length === 0) {
-            return null;
-        }
-
-        // Separate traits with details from those without
-        const traitsWithoutDetails = [];
-        race.traits.forEach(trait => {
-            traitsWithoutDetails.push(trait);
-        });
-
-        // Build content for traits without details (text only)
-        const traitsWithoutDetailsContent = traitsWithoutDetails.map(trait => {
-                        const traitName = trait.name || 'Trait';
-        const traitDesc = trait.description || '';
-        return (
-             <div key={trait.index} className="trait-container">
-                <b>{traitName}</b>
-                {traitDesc && (
-                     <div className="trait-description-md">
-                        <div dangerouslySetInnerHTML={renderHtmlContent(traitDesc)} />
-                    </div>
-                )}
-            </div>
-        );
-    });
-
-    // Combine all traits
-    return [...traitsWithoutDetailsContent];
-};
 
     if (!race) {
         return null;
@@ -63,6 +40,14 @@ function RaceItem({ race, expand, onExpand }) {
     const toggleDetails = () => {
         onExpand(!isExpanded);
     };
+
+    const abilityBonuses = formatAbilityPairs(race.ability_bonuses);
+
+    const languages = race.languages && race.languages.length > 0
+        ? (race.language_desc || race.languages.join(', '))
+        : null;
+
+    const hasTraits = Array.isArray(race.traits) && race.traits.length > 0;
 
     return (
         <div className={`card w-100 ${isExpanded ? 'active' : ''}`} id={race.index}>
@@ -79,37 +64,80 @@ function RaceItem({ race, expand, onExpand }) {
                 <div className="card-body">
                     {/* Basic Information */}
                     <div>
-                        {getAbilityBonuses() && (
+                        {abilityBonuses && (
                             <div>
-                                <b>Ability Bonuses:</b>&nbsp;{getAbilityBonuses()}<br />
+                                <b>Ability Bonuses:</b>&nbsp;{abilityBonuses}<br />
                             </div>
                         )}
-                        
-                        <b>Age:</b>&nbsp;{race.age}<br />
+
+                        {race.age && (
+                            <div>
+                                <b>Age:</b>&nbsp;{race.age}<br />
+                            </div>
+                        )}
                         {race.alignment && (
                             <div>
                                 <b>Alignment:</b>&nbsp;{race.alignment}<br />
                             </div>
                         )}
-                        
-                        <b>Size:</b>&nbsp;{race.size_description}<br />
+
+                        {race.size_description && (
+                            <div>
+                                <b>Size:</b>&nbsp;{race.size_description}<br />
+                            </div>
+                        )}
+
+                        {/* String, not array, on both Dwarf ("Poison") and Tiefling ("Fire"). */}
+                        {race.damage_resistance && (
+                            <div>
+                                <b>Damage Resistance:</b>&nbsp;{race.damage_resistance}<br />
+                            </div>
+                        )}
+
+                        {race.starting_proficiencies && race.starting_proficiencies.length > 0 && (
+                            <div>
+                                <b>Starting Proficiencies:</b>&nbsp;{race.starting_proficiencies.join(', ')}<br />
+                            </div>
+                        )}
+
+                        {race.starting_proficiency_options && (
+                            <ChoiceInfo
+                                source={race}
+                                config={{ field: 'starting_proficiency_options', label: 'Starting Proficiencies' }}
+                            />
+                        )}
+
+                        {race.ability_bonus_options && (
+                            <div>
+                                <b>Ability Bonus Options:</b>&nbsp;
+                                Choose {race.ability_bonus_options.choose} from&nbsp;
+                                {formatAbilityPairs(race.ability_bonus_options.from)}
+                            </div>
+                        )}
+
+                        {race.language_options && (
+                            <ChoiceInfo
+                                source={race}
+                                config={{ field: 'language_options', label: 'Language Options' }}
+                            />
+                        )}
                     </div>
 
                     {/* Languages */}
-                    {getLanguages() && (
-                         <div className="section-divider">
+                    {languages && (
+                        <div className="section-divider">
                             <hr />
                             <h5>Languages</h5>
-                            {getLanguages()}
+                            {languages}
                         </div>
                     )}
 
                     {/* Traits */}
-                    {getTraits() && (
-                         <div className="section-divider">
+                    {hasTraits && (
+                        <div className="section-divider">
                             <hr />
                             <h5>Racial Traits</h5>
-                            {getTraits()}
+                            {race.traits.map((trait) => <RaceTrait key={trait.name} trait={trait} />)}
                         </div>
                     )}
 
@@ -120,7 +148,7 @@ function RaceItem({ race, expand, onExpand }) {
 
                     {/* Book Reference */}
                     {race.book && (
-                         <div className="book-reference">
+                        <div className="book-reference">
                             <b>Source:</b>&nbsp;{race.book} (page {race.page})
                         </div>
                     )}
@@ -131,3 +159,4 @@ function RaceItem({ race, expand, onExpand }) {
 }
 
 export default RaceItem;
+export { RaceTrait };

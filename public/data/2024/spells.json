@@ -1475,6 +1475,9 @@
         "description": [
             "<p>One creature that you can see within range must succeed on a Constitution saving throw, or it has the Blinded or Deafened condition (your choice) for the duration. At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.</p>"
         ],
+        "higher_level": [
+            "You can target one additional creature for each spell slot level above 2."
+        ],
         "range": "120 feet",
         "components": [
             "V"
@@ -1509,6 +1512,16 @@
             "saveDc": "spell_save_dc",
             "saveType": "CON",
             "range": "120 feet"
+        },
+        "upcast_at_slot_level": {
+            "2": "1 target",
+            "3": "2 targets",
+            "4": "3 targets",
+            "5": "4 targets",
+            "6": "5 targets",
+            "7": "6 targets",
+            "8": "7 targets",
+            "9": "8 targets"
         }
     },
     {
@@ -3762,6 +3775,7 @@
             }
         },
         "school": "Conjuration",
+        "travel_mode": "teleport",
         "classes": [
             "Bard",
             "Sorcerer",
@@ -4758,6 +4772,7 @@
         "attack_type": null,
         "damage": null,
         "school": "Conjuration",
+        "travel_mode": "ethereal",
         "classes": [
             "Bard",
             "Cleric",
@@ -4958,7 +4973,7 @@
         "index": "false-life",
         "name": "False Life",
         "description": [
-            "<p>You gain 2d4 + 4 Temporary Hit Points. Using a Higher-Level Spell Slot. You gain 5 additional Temporay Hit Points for each spell slot level above 1.</p>"
+            "<p>You gain 2d4 + 4 Temporary Hit Points. Using a Higher-Level Spell Slot. You gain 5 additional Temporary Hit Points for each spell slot level above 1.</p>"
         ],
         "range": "Self",
         "components": [
@@ -5269,7 +5284,7 @@
                 }
             ],
             "noConcentration": true
-          }
+        }
     },
     {
         "index": "find-traps",
@@ -6073,6 +6088,7 @@
         "attack_type": null,
         "damage": null,
         "school": "Conjuration",
+        "travel_mode": "planar",
         "classes": [
             "Cleric",
             "Sorcerer",
@@ -6440,18 +6456,28 @@
             "dc_type": "DEX",
             "dc_success": "none"
         },
-        "automation": {
-            "type": "save_only",
-            "saveType": "DEX",
-            "effects": {
-                "fail": [
-                    {
-                        "type": "prone",
-                        "condition": "prone"
-                    }
-                ]
+        "automation": [
+            {
+                "type": "save_only",
+                "saveType": "DEX",
+                "effects": {
+                    "fail": [
+                        {
+                            "type": "prone",
+                            "condition": "prone"
+                        }
+                    ]
+                }
+            },
+            {
+                "type": "grease_area_save",
+                "saveType": "DEX",
+                "shape": "square",
+                "size": "10-foot",
+                "conditionInflicted": "Prone",
+                "duration": "1_minute"
             }
-        }
+        ]
     },
     {
         "index": "greater-invisibility",
@@ -7076,7 +7102,7 @@
         ],
         "material": "a gem-encrusted bowl worth 1,000+ GP, which the spell consumes",
         "ritual": false,
-        "duration": "Instantaneous",
+        "duration": "24_hours",
         "concentration": false,
         "casting_time": "10 minutes",
         "level": 6,
@@ -8510,6 +8536,9 @@
         "description": [
             "<p>You create three glowing darts of magical force. Each dart strikes a creature of your choice that you can see within range. A dart deals 1d4 + 1 Force damage to its target. The darts all strike simultaneously, and you can direct them to hit one creature or several.</p>"
         ],
+        "higher_level": [
+            "When you cast this spell using a spell slot of 2nd level or higher, the spell creates one more dart for each slot level above 1st."
+        ],
         "range": "120 feet",
         "components": [
             "V",
@@ -8524,15 +8553,15 @@
         "damage": {
             "damage_type": "Force",
             "damage_at_slot_level": {
-                "1": "1d4 + 1",
-                "2": "1d4 + 1",
-                "3": "1d4 + 1",
-                "4": "1d4 + 1",
-                "5": "1d4 + 1",
-                "6": "1d4 + 1",
-                "7": "1d4 + 1",
-                "8": "1d4 + 1",
-                "9": "1d4 + 1"
+                "1": "3d4 + 3",
+                "2": "4d4 + 4",
+                "3": "5d4 + 5",
+                "4": "6d4 + 6",
+                "5": "7d4 + 7",
+                "6": "8d4 + 8",
+                "7": "9d4 + 9",
+                "8": "10d4 + 10",
+                "9": "11d4 + 11"
             }
         },
         "school": "Evocation",
@@ -9175,6 +9204,7 @@
         "attack_type": null,
         "damage": null,
         "school": "Conjuration",
+        "travel_mode": "teleport",
         "classes": [
             "Sorcerer",
             "Warlock",
@@ -9655,13 +9685,13 @@
             "dc_type": "CON",
             "dc_success": "half"
         },
-  "automation": {
-    "type": "freezing_sphere",
-    "saveType": "CON",
-    "saveDc": "spell_save_dc",
-    "range": "300 feet",
-    "casting_time": "1 action"
-  }
+        "automation": {
+            "type": "freezing_sphere",
+            "saveType": "CON",
+            "saveDc": "spell_save_dc",
+            "range": "300 feet",
+            "casting_time": "1 action"
+        }
     },
     {
         "index": "otilukes-resilient-sphere",
@@ -10008,6 +10038,7 @@
         "attack_type": null,
         "damage": null,
         "school": "Conjuration",
+        "travel_mode": "planar",
         "classes": [
             "Cleric",
             "Druid",
@@ -12829,6 +12860,37 @@
         }
     },
     {
+        "index": "summon-dragon",
+        "name": "Summon Dragon",
+        "description": [
+            "<p>You call forth a Dragon spirit. It manifests in an unoccupied space that you can see within range and uses the Draconic Spirit stat block. When you cast the spell, choose a damage type: Acid, Cold, Fire, Lightning, or Poison. The creature resembles a dragon of the chosen damage type, which determines certain details in its stat block. The creature disappears when it drops to 0 Hit Points or when the spell ends.</p><p>The creature is an ally to you and your allies. In combat, it shares your Initiative count, but it takes its turn immediately after yours. It obeys your verbal commands (no action required from you). If you don't issue any, it takes the Dodge action and uses its movement to avoid danger.</p>"
+        ],
+        "range": "60 feet",
+        "components": [
+            "V",
+            "S",
+            "M"
+        ],
+        "material": "an object with the image of a dragon engraved on it worth 500+ GP",
+        "ritual": false,
+        "duration": "Concentration, up to 1 hour",
+        "concentration": true,
+        "casting_time": "Action",
+        "level": 5,
+        "attack_type": null,
+        "damage": null,
+        "school": "Conjuration",
+        "classes": [
+            "Druid",
+            "Ranger",
+            "Sorcerer",
+            "Wizard"
+        ],
+        "subclasses": [],
+        "area_of_effect": null,
+        "status_effects": []
+    },
+    {
         "index": "summon-elemental",
         "name": "Summon Elemental",
         "description": [
@@ -13303,7 +13365,7 @@
         "status_effects": []
     },
     {
-        "index": "tashas-hIDEOUS-LAUGHTER",
+        "index": "tashas-hideous-laughter",
         "name": "Tasha's Hideous Laughter",
         "description": [
             "<p>One creature of your choice that you can see within range makes a Wisdom saving throw. On a failed save, it has the Prone and Incapacitated conditions for the duration. During that time, it laughs uncontrollably if it's capable of laughter, and it can't end the Prone condition on itself.</p><p>At the end of each of its turns and each time it takes damage, it makes another Wisdom saving throw. The target has Advantage on the save if the save is triggered by damage. On a successful save, the spell ends.</p><p><strong>Using a Higher-Level Spell Slot.</strong> You can target one additional creature for each spell slot level above 1.</p>"
@@ -13431,6 +13493,7 @@
         "attack_type": null,
         "damage": null,
         "school": "Conjuration",
+        "travel_mode": "teleport",
         "classes": [
             "Bard",
             "Sorcerer",
@@ -13515,7 +13578,7 @@
         "level": 0,
         "attack_type": null,
         "damage": null,
-        "school": "Transn1utation",
+        "school": "Transmutation",
         "classes": [
             "Cleric"
         ],
@@ -14608,7 +14671,24 @@
         "area_of_effect": null,
         "status_effects": [
             "Stunned"
-        ]
+        ],
+        "automation": {
+            "type": "wind_walk",
+            "target": "multi_willing_creature",
+            "maxTargets": 10,
+            "form": "gaseous",
+            "flySpeed": 300,
+            "hover": true,
+            "resistanceTypes": [
+                "Bludgeoning",
+                "Piercing",
+                "Slashing"
+            ],
+            "conditionWhileReverting": "stunned",
+            "revertRounds": 10,
+            "actionRestriction": "dash_or_revert",
+            "descentOnEnd": "60ft_per_round_10_rounds"
+        }
     },
     {
         "index": "wish",
@@ -14741,6 +14821,7 @@
         "attack_type": null,
         "damage": null,
         "school": "Conjuration",
+        "travel_mode": "teleport",
         "classes": [
             "Cleric"
         ],

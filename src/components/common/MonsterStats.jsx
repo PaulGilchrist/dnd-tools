@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { getMonsterImageUrl } from '../../utils/monsterUtils';
 
 /**
@@ -7,6 +8,13 @@ import { getMonsterImageUrl } from '../../utils/monsterUtils';
  * @param {function} handleImageClick - Callback to open image modal
  */
 function MonsterStats({ monster, handleImageClick }) {
+    // 7 of the 636 monsters have no public/images/<index>.jpg art yet (e.g.
+    // fey-spirit-trickster, rhinoceros). Degrade gracefully: drop the whole image
+    // box (thumbnail + artist credit) on load failure instead of showing a
+    // broken-image icon and a dead fullscreen overlay. Cards are keyed by monster
+    // index upstream, so this state resets per monster.
+    const [imageFailed, setImageFailed] = useState(false);
+
     if (!monster) {
         return null;
     }
@@ -15,11 +23,19 @@ function MonsterStats({ monster, handleImageClick }) {
         <div className="stats">
             <div>
                 <b>Armor Class:</b>&nbsp;{monster.armorClass}
-                {monster.armorClassDetails && <span>({monster.armorClassDetails})</span>}<br />
+                {monster.armorClassDetails && <span>({monster.armorClassDetails})</span>}
+                {/* boolean on 6 monsters — a spell slot can raise the AC */}
+                {monster.armorClassScalesWithSlot && (
+                    <span> (scales with spell slot)</span>
+                )}<br />
                 <b>Hit Points:</b>&nbsp;{monster.hitPoints}&nbsp;({monster.hitDice})<br />
-                {monster.initiativeDetails && (
+                {/* `initiative` is the raw number (488 monsters); `initiative_details` is the
+                    printed string (420). Prefer the string, fall back to the number. */}
+                {(monster.initiativeDetails || monster.initiative !== undefined && monster.initiative !== null) && (
                     <>
-                        <b>Initiative:</b>&nbsp;{monster.initiativeDetails}<br />
+                        <b>Initiative:</b>&nbsp;
+                        {monster.initiativeDetails
+                            || `${monster.initiative >= 0 ? '+' : ''}${monster.initiative}`}<br />
                     </>
                 )}
                 <b>Speed:</b>&nbsp;{monster.speed?.walk ? monster.speed.walk : '0 ft.'}
@@ -42,14 +58,24 @@ function MonsterStats({ monster, handleImageClick }) {
                     <span>, {monster.speed.other.join(', ')}</span>
                 )}<br />
             </div>
-            <div className="monster-image">
-                <img
-                    className="monster-thumbnail"
-                    src={getMonsterImageUrl(monster.index)}
-                    alt={monster.name}
-                    onClick={handleImageClick}
-                />
-            </div>
+            {!imageFailed && (
+                <div className="monster-image">
+                    <img
+                        className="monster-thumbnail"
+                        src={getMonsterImageUrl(monster.index)}
+                        alt={monster.name}
+                        onClick={handleImageClick}
+                        onError={() => setImageFailed(true)}
+                    />
+                    {/* Image attribution — 368 of 636 monsters carry an `artist`. Shown on the card and
+                        repeated in the full-size overlay. */}
+                    {monster.artist && (
+                        <div className="monster-image-credit">
+                            <i>Artist: {monster.artist}</i>
+                        </div>
+                    )}
+                </div>
+            )}
         </div>
     );
 }

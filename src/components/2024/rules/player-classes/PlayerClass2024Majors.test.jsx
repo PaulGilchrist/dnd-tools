@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen } from '@testing-library/react';
 import PlayerClass2024Majors from './PlayerClass2024Majors';
 
 vi.mock('../../../../data/utils', () => ({
@@ -99,51 +98,227 @@ describe('PlayerClass2024Majors', () => {
         expect(screen.getByText('Totem Warrior')).toBeInTheDocument();
     });
 
-    it('displays major description when expanded', async () => {
-        const user = userEvent.setup();
+    // The component is controlled by `shownMajor` (issue S2): clicking notifies the parent, and the
+    // parent decides what is expanded. These tests assert the contract, not internal state.
+    it('displays major description when it is the shown major', () => {
         render(
             <PlayerClass2024Majors
                 playerClass={mockPlayerClass}
-                shownMajor=""
+                shownMajor="Path of the Berserker"
+                shownLevel={3}
                 onShowMajor={onShowMajor}
-                majorFeatures={[]}
             />
         );
-        const header = screen.getByText('Path of the Berserker').closest('.card-header');
-        await user.click(header);
-        await waitFor(() => {
-            expect(screen.getByText(/A furious warrior/)).toBeInTheDocument();
-        });
+        expect(screen.getByText(/A furious warrior/)).toBeInTheDocument();
     });
 
-    it('displays major features when expanded', async () => {
-        const user = userEvent.setup();
+    it('displays major features when it is the shown major', () => {
         render(
             <PlayerClass2024Majors
                 playerClass={mockPlayerClass}
-                shownMajor=""
+                shownMajor="Path of the Berserker"
+                shownLevel={3}
                 onShowMajor={onShowMajor}
-                majorFeatures={[]}
             />
         );
-        const header = screen.getByText('Path of the Berserker').closest('.card-header');
-        await user.click(header);
-        await waitFor(() => {
-            expect(screen.getByText(/Frenzy/)).toBeInTheDocument();
-        });
+        expect(screen.getByText(/Frenzy/)).toBeInTheDocument();
     });
 
-    it('calls onShowMajor when major header is clicked', () => {
+    it('hides major features gained above the shown level', () => {
+        render(
+            <PlayerClass2024Majors
+                playerClass={mockPlayerClass}
+                shownMajor="Path of the Berserker"
+                shownLevel={2}
+                onShowMajor={onShowMajor}
+            />
+        );
+        expect(screen.getByText(/A furious warrior/)).toBeInTheDocument();
+        expect(screen.queryByText(/Frenzy/)).not.toBeInTheDocument();
+    });
+
+    it('calls onShowMajor with the major name when a closed major is clicked', () => {
         render(
             <PlayerClass2024Majors
                 playerClass={mockPlayerClass}
                 shownMajor=""
                 onShowMajor={onShowMajor}
-                majorFeatures={[]}
             />
         );
         const header = screen.getByText('Path of the Berserker').closest('.card-header');
         header.click();
         expect(onShowMajor).toHaveBeenCalledWith('Path of the Berserker');
+    });
+
+    it('calls onShowMajor with an empty string when the shown major is clicked', () => {
+        render(
+            <PlayerClass2024Majors
+                playerClass={mockPlayerClass}
+                shownMajor="Path of the Berserker"
+                shownLevel={3}
+                onShowMajor={onShowMajor}
+            />
+        );
+        const header = screen.getByText('Path of the Berserker').closest('.card-header');
+        header.click();
+        expect(onShowMajor).toHaveBeenCalledWith('');
+    });
+
+    it('renders bonus proficiencies, skill proficiencies and hit points per level', () => {
+        render(
+            <PlayerClass2024Majors
+                playerClass={{
+                    majors: [{
+                        name: 'College of Lore',
+                        bonus_proficiencies: ['Medium Armor', 'Shields'],
+                        bonus_skill_proficiencies: 3,
+                        hit_point_bonus_per_level: 1,
+                        skill_proficiencies_choices: [{ choose: 1, from: ['Skill: Deception', 'Skill: Performance'] }],
+                        spell_casting_ability: 'Charisma',
+                        features: [],
+                        spells: [],
+                    }],
+                }}
+                shownMajor="College of Lore"
+                shownLevel={3}
+                onShowMajor={onShowMajor}
+            />
+        );
+        // NB the label/value separator is `&nbsp;` (U+00A0), so assert on the halves separately.
+        expect(document.body.textContent).toContain('Bonus Proficiencies:');
+        expect(document.body.textContent).toContain('Medium Armor, Shields');
+        expect(document.body.textContent).toContain('Bonus Skill Proficiencies:');
+        expect(document.body.textContent).toContain('3');
+        expect(document.body.textContent).toContain('Hit Points per Level:');
+        expect(document.body.textContent).toContain('+1');
+        expect(document.body.textContent).toContain('Skill Proficiencies:');
+        expect(document.body.textContent).toContain('Choose 1 from Skill: Deception, Skill: Performance');
+        expect(document.body.textContent).toContain('Spellcasting Ability:');
+        expect(document.body.textContent).toContain('Charisma');
+    });
+
+    it('renders the wild magic surge table', () => {
+        render(
+            <PlayerClass2024Majors
+                playerClass={{
+                    majors: [{
+                        name: 'Wild Magic Sorcery',
+                        wild_magic_surge_table: [
+                            { min: 1, max: 1, effect: 'Burst of chaotic energy' },
+                            { min: 2, max: 4, effect: 'Your magic transforms you' },
+                        ],
+                        features: [],
+                        spells: [],
+                    }],
+                }}
+                shownMajor="Wild Magic Sorcery"
+                shownLevel={3}
+                onShowMajor={onShowMajor}
+            />
+        );
+        expect(screen.getByText('Wild Magic Surge')).toBeInTheDocument();
+        expect(screen.getByText('Burst of chaotic energy')).toBeInTheDocument();
+        expect(document.body.textContent).toContain('2-4');
+    });
+
+    it('groups Circle of the Land spells by land type', () => {
+        render(
+            <PlayerClass2024Majors
+                playerClass={{
+                    majors: [{
+                        name: 'Circle of the Land',
+                        spells: [
+                            { name: 'Blur', level: 3, landType: 'arid' },
+                            { name: 'Ice Storm', level: 5, landType: 'polar' },
+                            { name: 'Barkskin', level: 2 },
+                        ],
+                        features: [],
+                    }],
+                }}
+                shownMajor="Circle of the Land"
+                shownLevel={5}
+                onShowMajor={onShowMajor}
+            />
+        );
+        expect(screen.getByText('Arid:')).toBeInTheDocument();
+        expect(screen.getByText('Polar:')).toBeInTheDocument();
+        expect(screen.getByText('Other:')).toBeInTheDocument();
+        expect(screen.getByText('Blur')).toBeInTheDocument();
+    });
+});
+
+describe('PlayerClass2024Majors — all-zero spellcasting (Q3)', () => {
+    it('renders nothing for an all-zero spellcasting block', () => {
+        render(
+            <PlayerClass2024Majors
+                playerClass={{
+                    majors: [{
+                        name: 'Warrior of Mercy',
+                        spell_casting_ability: 'Wisdom',
+                        spellcasting: {
+                            cantrips_known: 0,
+                            prepared_spells: 0,
+                            spell_type: 'known',
+                            spell_slots_level_1: 0,
+                            spell_slots_level_2: 0,
+                        },
+                        bonus_proficiencies: ['Skill: Insight'],
+                        features: [],
+                    }],
+                }}
+                shownMajor="Warrior of Mercy"
+                shownLevel={3}
+                onShowMajor={vi.fn()}
+            />
+        );
+        expect(document.body.textContent).not.toContain('Spells:');
+        expect(document.body.textContent).not.toContain('Spell Slots');
+        // The non-spellcasting fields still render.
+        expect(document.body.textContent).toContain('Skill: Insight');
+        expect(document.body.textContent).toContain('Wisdom');
+    });
+
+    it('renders a spellcasting block that has real data', () => {
+        render(
+            <PlayerClass2024Majors
+                playerClass={{
+                    majors: [{
+                        name: 'Divine Soul',
+                        spellcasting: { spell_slots_level_1: 2, spell_type: 'prepared' },
+                        features: [],
+                    }],
+                }}
+                shownMajor="Divine Soul"
+                shownLevel={3}
+                onShowMajor={vi.fn()}
+            />
+        );
+        expect(document.body.textContent).toContain('2 of level 1');
+    });
+
+    it('renders a major feature casting time and proficiency choices', () => {
+        render(
+            <PlayerClass2024Majors
+                playerClass={{
+                    majors: [{
+                        name: 'Circle of the Land',
+                        features: [{
+                            name: "Land's Aid",
+                            level: 3,
+                            casting_time: '1 action',
+                            description: 'You can briefly alter the geography of your current location.',
+                            proficiency_choices: [{ choose: 1, from: ["Tool: Cook's Utensils"] }],
+                        }],
+                    }],
+                }}
+                shownMajor="Circle of the Land"
+                shownLevel={3}
+                onShowMajor={vi.fn()}
+            />
+        );
+        expect(document.body.textContent).toContain("Land's Aid");
+        expect(document.body.textContent).toContain('1 action');
+        expect(document.body.textContent).toContain('Proficiencies:');
+        expect(document.body.textContent).toContain("Choose 1 from Tool: Cook's Utensils");
     });
 });

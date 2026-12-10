@@ -22,6 +22,19 @@ const entityMap = {
 
 const validEntities = Object.keys(entityMap);
 
+/**
+ * Pure config accessor for a versioned entity's cache key + data path —
+ * no hook involved. Used by useVersionGatedDeepLinkTarget to look up the
+ * SIBLING version's dataset (single source of truth: the entityMap above).
+ *
+ * @param {string} entity - Versioned entity name (e.g. 'spells')
+ * @param {string} ruleVersion - '5e' or '2024'
+ * @returns {Object|null} { cacheKey, path } or null for unknown entity/version
+ */
+export function getVersionedDataConfig(entity, ruleVersion) {
+    return entityMap[entity]?.[ruleVersion] || null;
+}
+
 export function useVersionedData(entity) {
     if (!validEntities.includes(entity)) {
         throw new Error(

@@ -4,7 +4,9 @@ function EquipmentItemList({ filteredItems, showEquipmentItem, shownCard, expand
     return (
         <div className="list">
             {filteredItems.map((equipmentItem) => (
-                <div key={equipmentItem.index} id={equipmentItem.index}>
+                /* No id here: the inner EquipmentItem card carries id={equipmentItem.index};
+                   duplicating it on the wrapper is invalid HTML. */
+                <div key={equipmentItem.index}>
                     {showEquipmentItem(equipmentItem) && (
                         <EquipmentItem 
                             equipmentItem={equipmentItem}

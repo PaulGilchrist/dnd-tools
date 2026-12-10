@@ -238,3 +238,105 @@ describe('usePlayerClassLogic', () => {
       });
    });
 });
+
+// ─── Added by plan 01 (data-coverage): getSpells parsing + richer feature summaries ───
+
+describe('usePlayerClassLogic getSpells', () => {
+    const spellsClass = {
+        index: 'cleric',
+        class_levels: [{ level: 1, features: [] }],
+        subclasses: [],
+    };
+
+    const renderSpells = () => renderHook(() => usePlayerClassLogic(spellsClass, 1, ''));
+
+    it('groups spells by level', () => {
+        const { result } = renderSpells();
+        const output = result.current.getSpells([
+            { prerequisites: [{ index: 'cleric-1', type: 'level', name: 'Cleric 1' }], spell: { name: 'Bless' } },
+            { prerequisites: [{ index: 'cleric-1', type: 'level', name: 'Cleric 1' }], spell: { name: 'Bane' } },
+        ]);
+        expect(output).toContain('Level 1: Bless, Bane');
+    });
+
+    it('reads multi-digit levels correctly', () => {
+        const { result } = renderSpells();
+        const output = result.current.getSpells([
+            { prerequisites: [{ index: 'wizard-10', type: 'level', name: 'Wizard 10' }], spell: { name: 'Bigby' } },
+        ]);
+        expect(output).toContain('Level 10: Bigby');
+    });
+
+    it('groups by feature when a second prerequisite is present', () => {
+        const { result } = renderSpells();
+        const output = result.current.getSpells([
+            {
+                prerequisites: [
+                    { index: 'cleric-1', type: 'level', name: 'Cleric 1' },
+                    { index: 'divine-order', type: 'feature', name: 'Divine Order' },
+                ],
+                spell: { name: 'Emboldening Bond' },
+            },
+            {
+                prerequisites: [
+                    { index: 'cleric-1', type: 'level', name: 'Cleric 1' },
+                    { index: 'divine-order', type: 'feature', name: 'Divine Order' },
+                ],
+                spell: { name: 'Healing Word' },
+            },
+        ]);
+        expect(output).toContain('<b>Divine Order</b>');
+        expect(output).toContain('Emboldening Bond, Healing Word');
+    });
+
+    it('does not throw on a spell with no prerequisites', () => {
+        const { result } = renderSpells();
+        expect(() => result.current.getSpells([{ spell: { name: 'Orphan' } }])).not.toThrow();
+    });
+
+    it('returns empty string for no spells', () => {
+        const { result } = renderSpells();
+        expect(result.current.getSpells([])).toBe('');
+        expect(result.current.getSpells(undefined)).toBe('');
+    });
+});
+
+describe('usePlayerClassLogic feature summaries', () => {
+    const classWithExtras = {
+        index: 'cleric',
+        class_levels: [
+            {
+                level: 1,
+                features: [
+                    {
+                        name: 'Divine Order',
+                        level: 1,
+                        description: 'Choose an order.',
+                        feature_specific: { subfeature_options: { choose: 1, from: ['Fighting Style: Protection'] } },
+                    },
+                ],
+            },
+        ],
+        subclasses: [
+            {
+                index: 'life',
+                class_levels: [
+                    { level: 1, features: [{ name: 'Bonus Proficiency', level: 1, description: 'Heavy armor.' }] },
+                ],
+            },
+        ],
+    };
+
+    it('includes the level and feature_specific on aggregated class features', () => {
+        const { result } = renderHook(() => usePlayerClassLogic(classWithExtras, 1, ''));
+        const divine = result.current.classFeatures.find((f) => f.name === 'Divine Order');
+        expect(divine.level).toBe(1);
+        expect(divine.feature_specific).toBeDefined();
+    });
+
+    it('includes level and feature_specific on aggregated subclass features', () => {
+        const { result } = renderHook(() => usePlayerClassLogic(classWithExtras, 1, 'life'));
+        const bonus = result.current.subclassFeatures.find((f) => f.name === 'Bonus Proficiency');
+        expect(bonus.level).toBe(1);
+    });
+});

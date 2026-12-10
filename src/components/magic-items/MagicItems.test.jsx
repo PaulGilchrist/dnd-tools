@@ -17,19 +17,33 @@ vi.mock('../../data/utils', () => ({
     scrollIntoView: (...args) => mockScrollIntoView(...args),
 }));
 
-vi.mock('../../utils/localStorage', () => ({
-    LOCAL_STORAGE_KEYS: {
-        MAGIC_ITEMS_FILTER: 'magicItemsFilter',
-        MAGIC_ITEMS_BOOKMARKED: 'magicItemsBookmarked',
-    },
-    getLocalStorageItem: (...args) => mockGetLocalStorageItem(...args),
-    setLocalStorageItem: (...args) => mockSetLocalStorageItem(...args),
-    sanitizeFilter: vi.fn((defaultFilter, savedFilter) => ({ ...defaultFilter, ...savedFilter })),
-}));
+vi.mock('../../utils/localStorage', async (importOriginal) => {
+    // importOriginal + selective overrides: the REAL sanitizeFilter/keys flow
+    // through so hand-mirrored copies can't go stale; only the storage
+    // functions are replaced, delegating to the module-scope vi.fn instances
+    // the tests drive.
+    const actual = await importOriginal();
+    return {
+        ...actual,
+        getLocalStorageItem: (...args) => mockGetLocalStorageItem(...args),
+        // Delegates to the SAME mocked getLocalStorageItem so the tests'
+        // mockReturnValue overrides flow through — playbook recipe.
+        // Mirrors the real implementation: array passthrough, wrong-type -> []
+        getLocalStorageList: (...args) => {
+            const value = mockGetLocalStorageItem(...args);
+            return Array.isArray(value) ? value : [];
+        },
+        setLocalStorageItem: (...args) => mockSetLocalStorageItem(...args),
+    };
+});
 
 vi.mock('../common/MagicItemCard', () => ({
     default: vi.fn(({ magicItem, expand, onExpand, onBookmarkChange }) => (
-        <div data-testid={`magic-item-card-${magicItem?.index}`}>
+        // id + active class mirror the real MagicItemCard contract: the card
+        // element carries id={magicItem.index} and toggles .active with expand
+        // — the list wrapper must not duplicate the id (id-uniqueness
+        // regression lock, docs/test-setup-playbook.md).
+        <div id={magicItem?.index} className={expand ? 'card active' : 'card'} data-testid={`magic-item-card-${magicItem?.index}`}>
             <span>{magicItem?.name}</span>
             <button
                 data-testid={`bookmark-${magicItem?.index}`}
@@ -52,7 +66,7 @@ vi.mock('../common/MagicItemSections', () => ({
 }));
 
 vi.mock('../adapters/magicItemAdapters', () => ({
-    normalizeMagicItem2024: vi.fn((item) => item),
+    normalizeMagicItem: vi.fn((item) => item),
 }));
 
 vi.mock('../2024/magic-items/MagicItems2024FilterForm', () => ({
@@ -63,6 +77,10 @@ vi.mock('../2024/magic-items/MagicItems2024FilterForm', () => ({
                 value={filter.name}
                 onChange={(e) => setFilter({ ...filter, name: e.target.value })}
             />
+            {/* The real form renders a bookmarked <select> from this value;
+                exposing it lets lane tests assert the loaded/normalized
+                filter value the select would display. */}
+            <span data-testid="bookmarked-value">{filter.bookmarked}</span>
         </div>
     )),
 }));
@@ -120,6 +138,28 @@ describe('MagicItems', () => {
             renderWithRouter(<MagicItems />);
             expect(screen.getByTestId('magic-item-card-item1')).toBeInTheDocument();
             expect(screen.getByTestId('magic-item-card-item2')).toBeInTheDocument();
+        });
+
+        it('renders each item index exactly once as a DOM id (card carries it; wrapper must not duplicate)', () => {
+            renderWithRouter(<MagicItems />);
+            // Regression lock: the list wrapper and the inner MagicItemCard
+            // used to share id=<index> (duplicate nested DOM ids — invalid
+            // HTML; the same class d83b305 cleaned in spells/monsters/
+            // equipment). Only the card carries the id now, so each index
+            // must appear exactly once — re-adding a wrapper id flips the
+            // count to 2 and fails.
+            expect(document.querySelectorAll('#item1')).toHaveLength(1);
+            expect(document.querySelectorAll('#item2')).toHaveLength(1);
+        });
+
+        it('expanding a card makes the id-bearing element the .card.active', () => {
+            renderWithRouter(<MagicItems />);
+            fireEvent.click(screen.getByTestId('expand-item1'));
+            // Cross-lane-safe expansion read (docs/test-setup-playbook.md):
+            // find the expanded card via .card.active and read the id OFF it.
+            const activeCard = document.querySelector('.card.active');
+            expect(activeCard).not.toBeNull();
+            expect(activeCard.id).toBe('item1');
         });
     });
 
@@ -188,6 +228,34 @@ describe('MagicItems', () => {
             renderWithRouter(<MagicItems />);
             expect(mockGetLocalStorageItem).toHaveBeenCalledWith('magicItemsBookmarked');
         });
+
+        // Regression: bug-localstorage-list-corruption-no-array-guard — a
+        // wrong-type stored bookmarks value (bare JSON string) must be
+        // rejected at read time, never character-spread on first mutation.
+        it('ignores a wrong-type bookmarked value (bare string) on init', () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsBookmarked') return 'item1';
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />);
+
+            // item1 must NOT render as bookmarked (String.includes substring match)
+            expect(screen.getByTestId('bookmark-item1')).toHaveTextContent('Bookmark');
+        });
+
+        it('bookmark mutation after a wrong-type boot writes a clean array, not character-spread garbage', () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsBookmarked') return 'item1';
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />);
+
+            fireEvent.click(screen.getByTestId('bookmark-item2'));
+
+            expect(mockSetLocalStorageItem).toHaveBeenCalledWith('magicItemsBookmarked', ['item2']);
+        });
     });
 
     describe('URL index parameter', () => {
@@ -202,6 +270,105 @@ describe('MagicItems', () => {
             await waitFor(() => {
                 expect(mockScrollIntoView).toHaveBeenCalledWith('item1');
             });
+        });
+    });
+
+    // Regression: deep links ignored active filters — a persisted filter that
+    // excluded the ?index= target made the deep link a silent no-op. The lane
+    // must now render a notice with a user-initiated reveal action.
+    describe('deep-link hidden by filters notice', () => {
+        const nameFilter = (name) => ({ bookmarked: 'All', attunement: 'All', name, rarity: 'All', type: 'All' });
+
+        beforeEach(() => {
+            mockMagicItemsState.data = mockMagicItems;
+            mockMagicItemsState.loading = false;
+        });
+
+        it('shows a notice when a persisted filter excludes the ?index= target', () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return nameFilter('potion');
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />, ['/magic-items?index=item1']);
+            const notice = screen.getByTestId('deep-link-hidden-notice');
+            expect(notice).toHaveTextContent('Sword of Sharpness');
+            // The target is NOT rendered while hidden — the notice replaces
+            // the former silent no-op
+            expect(screen.queryByTestId('magic-item-card-item1')).not.toBeInTheDocument();
+        });
+
+        it('renders no notice when the target passes the active filter', () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return nameFilter('sword');
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />, ['/magic-items?index=item1']);
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            expect(screen.getByTestId('magic-item-card-item1')).toBeInTheDocument();
+        });
+
+        it('renders no notice when the target index is absent or unknown', () => {
+            mockGetLocalStorageItem.mockImplementation(() => null);
+
+            renderWithRouter(<MagicItems />, ['/magic-items?index=nonexistent_item']);
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+
+            renderWithRouter(<MagicItems />, ['/magic-items']);
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+        });
+
+        it('reveal resets the filter, scrolls to the target, and persists the reset (user-initiated)', async () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return nameFilter('potion');
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />, ['/magic-items?index=item1']);
+            expect(screen.getByTestId('deep-link-hidden-notice')).toBeInTheDocument();
+
+            // Let the mount-time deep-link scroll no-op land, then clear so
+            // the post-reveal assertion isolates the reveal-triggered scroll.
+            await waitFor(() => expect(mockScrollIntoView).toHaveBeenCalled());
+            mockScrollIntoView.mockClear();
+
+            fireEvent.click(screen.getByTestId('deep-link-reveal'));
+
+            // Notice gone: the target now passes the reset filter and renders
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            expect(screen.getByTestId('magic-item-card-item1')).toBeInTheDocument();
+            await waitFor(() => expect(mockScrollIntoView).toHaveBeenCalledWith('item1'));
+            // The user-initiated reset is what gets persisted — filters were
+            // NOT silently rewritten on load
+            expect(mockSetLocalStorageItem).toHaveBeenCalledWith('magicItemsFilter', expect.objectContaining({ name: '' }));
+        });
+
+        it('suppresses the empty state while the notice shows — the zero-match filter also hides the target', () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return nameFilter('zzqx'); // hides item1 AND matches nothing
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />, ['/magic-items?index=item1']);
+
+            // Exactly one reset affordance: the notice's Reveal (pre-fix,
+            // EmptyFilterState rendered alongside it).
+            expect(screen.getByTestId('deep-link-hidden-notice')).toBeInTheDocument();
+            expect(screen.queryByText('No magic items match your filters')).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /reset filters/i })).not.toBeInTheDocument();
+        });
+
+        it('renders the empty state for a zero-match filter with no deep-link target (suppression is notice-conditional)', () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return nameFilter('zzqx');
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />, ['/magic-items']);
+
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            expect(screen.getByText('No magic items match your filters')).toBeInTheDocument();
         });
     });
 
@@ -238,6 +405,95 @@ describe('MagicItems', () => {
             fireEvent.click(screen.getByTestId('bookmark-item1'));
 
             expect(mockSetLocalStorageItem).toHaveBeenCalledWith('magicItemsBookmarked', expect.any(Array));
+        });
+    });
+
+    // Bookmark-filter option parity (2026-12-09): the lane adopted the
+    // monster lane's All / Bookmarked Only / Not Bookmarked vocabulary.
+    // These tests drive the predicate through a persisted filter (the
+    // filter form is mocked here; the option set itself is locked in
+    // MagicItems2024FilterForm.test.jsx and bookmarkedFilter.test.js).
+    describe('bookmarked filter option parity', () => {
+        const itemFilter = (bookmarked) => ({
+            bookmarked,
+            attunement: 'All',
+            name: '',
+            rarity: 'All',
+            type: 'All',
+        });
+
+        beforeEach(() => {
+            mockMagicItemsState.data = mockMagicItems;
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsBookmarked') return ['item2'];
+                return null;
+            });
+        });
+
+        it("'false' (Not Bookmarked) hides the bookmarked item and shows the rest", () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return itemFilter('false');
+                if (key === 'magicItemsBookmarked') return ['item2'];
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />);
+
+            expect(screen.getByTestId('magic-item-card-item1')).toBeInTheDocument();
+            expect(screen.queryByTestId('magic-item-card-item2')).not.toBeInTheDocument();
+        });
+
+        it("'true' (Bookmarked Only) shows the bookmarked item only", () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return itemFilter('true');
+                if (key === 'magicItemsBookmarked') return ['item2'];
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />);
+
+            expect(screen.queryByTestId('magic-item-card-item1')).not.toBeInTheDocument();
+            expect(screen.getByTestId('magic-item-card-item2')).toBeInTheDocument();
+        });
+
+        it("legacy 'Bookmarked' value loads normalized to 'true' (Bookmarked Only)", () => {
+            // Persisted by the pre-parity UI (<option>Bookmarked</option>).
+            // The lane normalizes it to 'true' on load, so the filter form's
+            // select reads 'true' (Bookmarked Only displayed, not the "All"
+            // fallback), the list still shows only bookmarked items, and the
+            // normalization is persisted by the mount-time filter save.
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return itemFilter('Bookmarked');
+                if (key === 'magicItemsBookmarked') return ['item2'];
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />);
+
+            // Bookmarked Only semantics preserved
+            expect(screen.queryByTestId('magic-item-card-item1')).not.toBeInTheDocument();
+            expect(screen.getByTestId('magic-item-card-item2')).toBeInTheDocument();
+            // The select-facing filter value is the normalized 'true', never
+            // the raw legacy value
+            expect(screen.getByTestId('bookmarked-value')).toHaveTextContent('true');
+            // Normalization persisted
+            expect(mockSetLocalStorageItem).toHaveBeenCalledWith(
+                'magicItemsFilter',
+                expect.objectContaining({ bookmarked: 'true' })
+            );
+        });
+
+        it("'All' shows both bookmarked and unbookmarked items", () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return itemFilter('All');
+                if (key === 'magicItemsBookmarked') return ['item2'];
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />);
+
+            expect(screen.getByTestId('magic-item-card-item1')).toBeInTheDocument();
+            expect(screen.getByTestId('magic-item-card-item2')).toBeInTheDocument();
         });
     });
 

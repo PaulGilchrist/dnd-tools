@@ -1,3 +1,7 @@
+import SelectFilter from '../../monsters/SelectFilter';
+import { BOOKMARKED_FILTER_OPTIONS, normalizeBookmarkedFilterValue } from '../../../utils/bookmarkedFilter';
+import { MAX_NAME_LENGTH } from '../../../utils/filterName';
+
 function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
     const handleNameChange = (e) => {
         const newFilter = { ...filter, name: e.target.value };
@@ -23,17 +27,22 @@ function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
         onFilterChange?.(newFilter);
     };
 
-    const handleBookmarkedChange = (e) => {
-        const newFilter = { ...filter, bookmarked: e.target.value };
+    // SelectFilter passes the option value directly (not the event)
+    const handleBookmarkedChange = (value) => {
+        const newFilter = { ...filter, bookmarked: value };
         setFilter(newFilter);
         onFilterChange?.(newFilter);
     };
 
     return (
-        <form className="filter-form">
+        <form className="filter-form" onSubmit={(e) => e.preventDefault()}>
             {/* Name */}
             <label htmlFor="name" className="col-form-label">Name</label>
-            <div className={`has-error ${filter.name && filter.name.length >= 50 ? 'invalid' : ''}`}>
+            <div className={`has-error ${filter.name && filter.name.length > MAX_NAME_LENGTH ? 'invalid' : ''}`}>
+                {/* Pattern mirrors the characters actually present in magic item names
+                    (letters, digits, space, parens, apostrophe, comma, plus, hyphen);
+                    escaped for u/v regex modes. maxLength shares MAX_NAME_LENGTH with
+                    the validation bound below, so typing can never produce the alert. */}
                 <input 
                     type="text" 
                     className="form-control" 
@@ -41,10 +50,10 @@ function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
                     name="name"
                     value={filter.name ?? ''}
                     onChange={handleNameChange}
-                    pattern="[A-Za-z ]+" 
-                    maxLength="50"
+                    pattern="[A-Za-z0-9 \(\)',+'\-]+" 
+                    maxLength={MAX_NAME_LENGTH}
                 />
-                {filter.name && filter.name.length >= 50 && (
+                {filter.name && filter.name.length > MAX_NAME_LENGTH && (
                     <div className="alert alert-danger">
                         Name should be less than 50 characters
                     </div>
@@ -68,7 +77,11 @@ function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
                 <option value="artifact">Artifact</option>
             </select>
 
-            {/* Type */}
+            {/* Type — options mirror the type vocabulary in magic-items.json
+                (every unique `type` value in the shared dataset, so every item
+                is reachable through this axis). There is no Artifact TYPE:
+                artifact is a rarity, covered by the Rarity dropdown above.
+                MagicItems2024FilterForm.test.jsx locks this list to the data. */}
             <label htmlFor="type" className="col-form-label">Type</label>
             <select 
                 name="type" 
@@ -83,10 +96,11 @@ function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
                 <option value="Wand">Wand</option>
                 <option value="Weapon">Weapon</option>
                 <option value="Armor">Armor</option>
+                <option value="Shield">Shield</option>
+                <option value="Potion">Potion</option>
                 <option value="Scroll">Scroll</option>
                 <option value="Ring">Ring</option>
                 <option value="Amulet">Amulet</option>
-                <option value="Artifact">Artifact</option>
             </select>
 
             {/* Attunement */}
@@ -102,17 +116,19 @@ function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
                 <option>Not Required</option>
             </select>
 
-            {/* Bookmarked */}
-            <label htmlFor="bookmarked" className="col-form-label">Bookmarked</label>
-            <select 
-                name="bookmarked" 
-                className="form-control"
-                value={filter.bookmarked ?? 'All'}
+            {/* Bookmarked — shares the monster lane's option set (All /
+                Bookmarked Only / Not Bookmarked) via the same SelectFilter
+                control. The lane normalizes the legacy persisted 'Bookmarked'
+                value to 'true' on load; the normalize call here is display-
+                level defense-in-depth so the select always shows the option
+                matching the predicate's semantics. */}
+            <SelectFilter
+                label="Bookmarked"
+                name="bookmarked"
+                value={normalizeBookmarkedFilterValue(filter.bookmarked) ?? 'All'}
+                options={BOOKMARKED_FILTER_OPTIONS}
                 onChange={handleBookmarkedChange}
-            >
-                <option>All</option>
-                <option>Bookmarked</option>
-            </select>
+            />
         </form>
     );
 }

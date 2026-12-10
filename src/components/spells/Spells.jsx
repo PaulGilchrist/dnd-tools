@@ -6,40 +6,66 @@ import Spell from './Spell';
 import SpellFilter from './SpellFilter';
 import { filterSpells } from '../../hooks/useSpellFilter';
 import { useSpellPersistence } from '../../hooks/useSpellPersistence';
+import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
+import { useVersionGatedDeepLinkTarget } from '../../hooks/useVersionGatedDeepLinkTarget';
 import { LOCAL_STORAGE_KEYS, getVersionedStorageKey, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import { scrollIntoView } from '../../data/utils';
+import StateMessage from '../common/StateMessage';
+import EmptyFilterState from '../common/EmptyFilterState';
+import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
+import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
+import { useBookmarks } from '../../hooks/useBookmarks';
+import { useCopyLink } from '../../hooks/useCopyLink';
+import { paramsToFilter } from '../../utils/filterUrl';
+import { clampFilterName } from '../../utils/filterName';
+import './Spells.css';
+
+const DEFAULT_SPELL_FILTER = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All' };
+
+// Load the filter for a versioned storage key: URL params take precedence,
+// then the version's saved filter, then defaults.
+function loadSpellFilter(filterKey, searchParams) {
+    const fromUrl = paramsToFilter(searchParams, DEFAULT_SPELL_FILTER);
+    if (fromUrl) {
+        return fromUrl; // paramsToFilter already clamps the name
+    }
+    const savedFilter = getLocalStorageItem(filterKey);
+    if (!savedFilter) {
+        return { ...DEFAULT_SPELL_FILTER };
+    }
+    const sanitized = sanitizeFilter(DEFAULT_SPELL_FILTER, savedFilter);
+    // Persisted names bypass the input's maxLength (hand-edited storage or
+    // pre-clamp writes) — clamp so the length alert can't survive a reload.
+    return { ...sanitized, name: clampFilterName(sanitized.name) };
+}
 
 function Spells() {
-    const { ruleVersion } = useRuleVersion();
+    const { ruleVersion, setRuleVersion } = useRuleVersion();
     const [searchParams, setSearchParams] = useSearchParams();
 
     // Version-aware storage key for filter
     const filterKey = getVersionedStorageKey(LOCAL_STORAGE_KEYS.SPELL_FILTER, ruleVersion);
 
     // Version-aware data fetching
-    const { data: spellsData, loading: spellsLoading } = useVersionedData('spells');
+    const { data: spellsData, loading: spellsLoading, error: spellsError, retry: retrySpellsData } = useVersionedData('spells');
 
     // Filter state with default value and localStorage initialization
-    const [filter, setFilter] = useState(() => {
-        const savedFilter = getLocalStorageItem(filterKey);
-        if (savedFilter) {
-            const spellsDefaultFilter = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All' };
-            return sanitizeFilter(spellsDefaultFilter, savedFilter);
-        }
-        return {
-            castingTime: 'All',
-            class: 'All',
-            levelMin: 0,
-            levelMax: 9,
-            name: '',
-            status: 'All'
-        };
-    });
+    const [filter, setFilter] = useState(() => loadSpellFilter(filterKey, searchParams));
+
+    // A rule version toggle swaps the versioned filter key: swap in the new
+    // version's saved filter during render (React's "adjusting state when a
+    // prop changes" pattern) so the save effect below never persists the
+    // previous version's filter into the newly-active version's key.
+    const [filterKeyLoaded, setFilterKeyLoaded] = useState(filterKey);
+    if (filterKeyLoaded !== filterKey) {
+        setFilterKeyLoaded(filterKey);
+        setFilter(loadSpellFilter(filterKey, searchParams));
+    }
 
     // Save filter to versioned localStorage whenever it changes
     useEffect(() => {
         setLocalStorageItem(filterKey, filter);
-    }, [filter]);
+    }, [filterKey, filter]);
 
     // Derive shownCard from URL params (normalize spaces to hyphens to match card indices)
     const shownCard = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
@@ -53,13 +79,39 @@ function Spells() {
 
     // Use extracted hooks with versioning
     const { knownSpells, preparedSpells, addKnown, removeKnown, addPrepared, removePrepared } = useSpellPersistence({ ruleVersion });
+    const { bookmarked, toggle: toggleBookmark } = useBookmarks(
+        getVersionedStorageKey(LOCAL_STORAGE_KEYS.SPELLS_BOOKMARKED, ruleVersion)
+    );
 
     // Derive enhanced spells from data + persistence state
     const spells = spellsData && spellsData.length > 0 ? spellsData.map(spell => ({
         ...spell,
         known: knownSpells.includes(spell.index),
-        prepared: preparedSpells.includes(spell.index)
+        prepared: preparedSpells.includes(spell.index),
+        bookmarked: bookmarked.includes(spell.index)
     })) : [];
+
+    // Deep-link notices, both user-initiated (nothing changes on load): a target
+    // gated out by the ACTIVE rule version gets a version-aware notice — the
+    // filter-reset Reveal cannot uncover it — otherwise DeepLinkHiddenNotice.
+    const versionGatedTarget = useVersionGatedDeepLinkTarget(shownCard, spells, ruleVersion, 'spells');
+    const hiddenTarget = useHiddenDeepLinkTarget(shownCard, spells, (spell) => filterSpells(filter, spell));
+    // The hidden notice's own condition: while it shows, EmptyFilterState is suppressed — its Reveal already resets the filters (one reset affordance per screen).
+    const showHiddenTargetNotice = !versionGatedTarget && Boolean(hiddenTarget);
+
+    const revealHiddenTarget = () => {
+        setFilter({ ...DEFAULT_SPELL_FILTER });
+        requestAnimationFrame(() => scrollIntoView(shownCard));
+    };
+    const switchToContentVersion = () => {
+        setRuleVersion(versionGatedTarget.contentVersion);
+        requestAnimationFrame(() => scrollIntoView(shownCard));
+    };
+
+    // Share-row copy state extracted to useCopyLink (component sits at the
+    // max-lines-per-function cap): "Link copied" status (2s) plus the
+    // manual-copy fallback URL when a clipboard write is denied.
+    const { copied, copyFailedUrl, copyLink } = useCopyLink(filter);
 
     const expandCard = (index, expanded) => {
         if (expanded) {
@@ -93,8 +145,26 @@ function Spells() {
         }
     };
 
+    const handleBookmarkChange = (index, isBookmarked) => {
+        toggleBookmark(index, isBookmarked);
+    };
+
     if (spellsLoading) {
-        return <div className="list"><div>Loading spells...</div></div>;
+        return <div className="list"><StateMessage type="loading" title="Loading spells..." /></div>;
+    }
+
+    // A failed data fetch is NOT a filter-empty result — distinct error state
+    // + retry action (bug-data-fetch-failure-silent-empty-state).
+    if (spellsError) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load spells" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retrySpellsData}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
     }
 
     const filteredSpells = spells.filter((spell) => filterSpells(filter, spell));
@@ -103,16 +173,55 @@ function Spells() {
         <>
             <SpellFilter filter={filter} onFilterChange={setFilter} />
 
+            <div className="spell-share no-print">
+                <button type="button" className="btn btn-sm btn-outline-primary" onClick={copyLink}>
+                    <i className="fa-solid fa-link" aria-hidden="true"></i> Copy link
+                </button>
+                {copied && <span className="spell-share-copied" role="status">Link copied</span>}
+                {copyFailedUrl && (
+                    <div className="spell-share-fallback">
+                        <span className="spell-share-failed" role="status">
+                            Couldn&apos;t copy the link — copy it manually:
+                        </span>
+                        <input
+                            type="text"
+                            readOnly
+                            className="form-control form-control-sm spell-share-fallback-input"
+                            value={copyFailedUrl}
+                            aria-label="Link to copy manually"
+                            onFocus={(e) => e.target.select()}
+                        />
+                    </div>
+                )}
+            </div>
+
+            {versionGatedTarget ? (
+                <VersionGatedContentNotice
+                    targetName={versionGatedTarget.target.name}
+                    contentVersion={versionGatedTarget.contentVersion}
+                    currentVersion={ruleVersion}
+                    onSwitchVersion={switchToContentVersion}
+                />
+            ) : showHiddenTargetNotice && (
+                <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />
+            )}
+
             {/* Spells List */}
             <div className="list">
+                {filteredSpells.length === 0 && !showHiddenTargetNotice && (
+                    <EmptyFilterState subject="spells" onReset={() => setFilter({ ...DEFAULT_SPELL_FILTER })} />
+                )}
                 {filteredSpells.map((spell) => (
-                    <div key={spell.index} id={spell.index}>
+                    /* No id here: the inner SpellCard carries id={spell.index};
+                       duplicating it on the wrapper is invalid HTML. */
+                    <div key={spell.index}>
                         <Spell
                             spell={spell}
                             expand={shownCard === spell.index}
                             onExpand={(expanded) => expandCard(spell.index, expanded)}
                             onKnownChange={handleKnownChange}
                             onPreparedChange={handlePreparedChange}
+                            onBookmarkChange={handleBookmarkChange}
                         />
                     </div>
                 ))}

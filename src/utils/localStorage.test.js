@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
    LOCAL_STORAGE_KEYS,
    getLocalStorageItem,
+   getLocalStorageList,
+   sanitizeFilter,
    setLocalStorageItem,
    removeLocalStorageItem,
    setLocalStorageString,
@@ -73,6 +75,126 @@ describe('localStorage utilities', () => {
             throw new Error('Storage error');
          });
          expect(getLocalStorageItem('test')).toBeNull();
+      });
+   });
+
+   describe('getLocalStorageList', () => {
+      it('returns empty array when key does not exist', () => {
+         expect(getLocalStorageList('nonexistent')).toEqual([]);
+      });
+
+      it('returns the stored array unchanged', () => {
+         localStorage.setItem('test', JSON.stringify(['fire-bolt', 'acid-splash']));
+         expect(getLocalStorageList('test')).toEqual(['fire-bolt', 'acid-splash']);
+      });
+
+      it('returns empty array for a bare JSON string value and warns', () => {
+         vi.spyOn(console, 'warn').mockImplementation(() => {});
+         localStorage.setItem('test', JSON.stringify('fire-bolt'));
+         expect(getLocalStorageList('test')).toEqual([]);
+         expect(console.warn).toHaveBeenCalledWith(
+            expect.stringContaining('does not hold an array')
+         );
+      });
+
+      it('returns empty array for a number value and warns', () => {
+         vi.spyOn(console, 'warn').mockImplementation(() => {});
+         localStorage.setItem('test', '42');
+         expect(getLocalStorageList('test')).toEqual([]);
+         expect(console.warn).toHaveBeenCalled();
+      });
+
+      it('returns empty array for an object value and warns', () => {
+         vi.spyOn(console, 'warn').mockImplementation(() => {});
+         localStorage.setItem('test', JSON.stringify({ 0: 'fire-bolt', length: 1 }));
+         expect(getLocalStorageList('test')).toEqual([]);
+         expect(console.warn).toHaveBeenCalled();
+      });
+
+      it('returns empty array when JSON parse fails', () => {
+         localStorage.setItem('test', 'invalid json');
+         expect(getLocalStorageList('test')).toEqual([]);
+      });
+   });
+
+   describe('sanitizeFilter', () => {
+      const DEFAULTS = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All' };
+
+      beforeEach(() => {
+         vi.spyOn(console, 'warn').mockImplementation(() => {});
+      });
+
+      it('returns defaults when saved is null or undefined', () => {
+         expect(sanitizeFilter(DEFAULTS, null)).toEqual(DEFAULTS);
+         expect(sanitizeFilter(DEFAULTS, undefined)).toEqual(DEFAULTS);
+      });
+
+      it('copies type-correct saved values and fills missing/null fields with defaults', () => {
+         const saved = { castingTime: 'Action', class: null, levelMin: 2, name: 'fire' };
+         expect(sanitizeFilter(DEFAULTS, saved)).toEqual({
+            castingTime: 'Action',
+            class: 'All',
+            levelMin: 2,
+            levelMax: 9,
+            name: 'fire',
+            status: 'All',
+         });
+      });
+
+      it('drops stale keys that are not in defaults', () => {
+         const saved = { ...DEFAULTS, environment: 'Underground' };
+         const result = sanitizeFilter(DEFAULTS, saved);
+         expect(result).not.toHaveProperty('environment');
+      });
+
+      // Regression (2026-12-10): wrong-typed fields (hand-edited or foreign-app
+      // writes on the shared origin) used to pass through unchecked — lane
+      // predicates called .toLowerCase()/.includes() on numbers/objects and
+      // threw TypeErrors into the ErrorBoundary, stickily ("Try again" reloaded
+      // the same corrupt value). See
+      // .opencode/plans/resolved/bug-corrupt-filter-field-types-crash-lanes.md.
+      it('repairs wrong-typed values to their type-appropriate defaults', () => {
+         const saved = { castingTime: 'All', class: 'All', levelMin: 'abc', levelMax: {}, name: 123, status: 'All' };
+         expect(sanitizeFilter(DEFAULTS, saved)).toEqual(DEFAULTS);
+      });
+
+      it('repairs wrong-typed values per key, keeping the type-correct ones', () => {
+         const saved = { castingTime: 42, class: 'All', levelMin: 'abc', levelMax: 9, name: '', status: ['Known'] };
+         expect(sanitizeFilter(DEFAULTS, saved)).toEqual({
+            castingTime: 'All', // number against a string default
+            class: 'All',
+            levelMin: 0, // non-numeric string against a number default
+            levelMax: 9,
+            name: '',
+            status: 'All', // array against a string default
+         });
+      });
+
+      it('rejects non-finite numbers (NaN/Infinity) for number defaults', () => {
+         // NaN is reachable without JSON: paramsToFilter does Number('abc')
+         expect(sanitizeFilter(DEFAULTS, { ...DEFAULTS, levelMin: NaN })).toEqual(DEFAULTS);
+         expect(sanitizeFilter(DEFAULTS, { ...DEFAULTS, levelMax: Infinity })).toEqual(DEFAULTS);
+      });
+
+      it("keeps '' for number defaults — the cleared-numeric-input sentinel", () => {
+         // The monster CR/XP inputs persist '' when the field is cleared (the
+         // 2026-12-09 parseInt fix) and consumers map '' to their default;
+         // sanitizeFilter must not clobber that sentinel.
+         const monsterDefaults = { challengeRatingMin: 0, xpMax: 150000, name: '' };
+         const result = sanitizeFilter(monsterDefaults, { challengeRatingMin: '', xpMax: '', name: '' });
+         expect(result.challengeRatingMin).toBe('');
+         expect(result.xpMax).toBe('');
+      });
+
+      it('warns once listing the repaired keys, and stays silent for a clean filter', () => {
+         sanitizeFilter(DEFAULTS, { ...DEFAULTS, name: 123, levelMin: 'abc' });
+         expect(console.warn).toHaveBeenCalledTimes(1);
+         expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('name'));
+         expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('levelMin'));
+
+         console.warn.mockClear();
+         sanitizeFilter(DEFAULTS, { ...DEFAULTS, name: 'fire' });
+         expect(console.warn).not.toHaveBeenCalled();
       });
    });
 

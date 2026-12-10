@@ -36,13 +36,18 @@ export function normalizeMonster2024(monster) {
         alignment: monster.alignment,
         image: monster.image,
         bookmarked: monster.bookmarked,
+        artist: monster.artist,
+        flavorText: monster.flavor_text,
 
         // Stats
         armorClass: monster.armor_class,
         armorClassDetails: monster.armor_class_details,
+        armorClassScalesWithSlot: monster.armor_class_scales_with_slot,
         hitPoints: monster.hit_points,
         hitDice: monster.hit_dice,
+        initiative: monster.initiative,
         initiativeDetails: monster.initiative_details,
+        proficiencyBonus: monster.proficiency_bonus,
         speed: speed,
 
         // Abilities
@@ -90,35 +95,70 @@ export function normalizeMonster2024(monster) {
 
 // ─── Helper Functions ───────────────────────────────────────────────
 
-function normalizeActionsList2024(actions) {
-    return (actions || []).map(action => ({
-        name: action.name,
-        description: action.description,
-        recharge: action.recharge,
-        attackBonus: action.attack_bonus,
-        damageDice: action.damage_dice,
-        damage: action.damage,
-        saveDc: action.save_dc,
-        saveType: action.save_type,
-        saveEffect: action.save_effect,
-        renderDescription: () => renderHtmlContent(action.description)
-    }));
+/**
+ * Normalise one action-shaped object.
+ *
+ * The previous implementation cherry-picked a fixed list of keys, which is how bug B1 happened: it
+ * read `action.damage_dice` and `action.damage`, **neither of which exists** in monsters.json (0 of
+ * 1639 actions), so every attack rendered the literal text "Atk: +4 (melee) — damage". Rather than
+ * enumerate the ~60 real keys, the whole action is carried through and `automation` is stripped —
+ * the renderer decides what to show, so a field upstream adds can never be silently dropped.
+ *
+ * The camelCase aliases are kept because MonsterActions / MonsterReactions /
+ * MonsterLegendaryActions already read them.
+ *
+ * @param {object} action
+ * @returns {object}
+ */
+function normalizeAction(action) {
+    if (!action || typeof action !== 'object' || Array.isArray(action)) return action;
+
+    // eslint-disable-next-line no-unused-vars
+    const { automation, ...rest } = action;
+
+    return {
+        ...rest,
+        attackBonus: rest.attack_bonus,
+        saveDc: rest.save_dc,
+        saveType: rest.save_type,
+        saveEffect: rest.save_effect,
+        renderDescription: () => renderHtmlContent(rest.description),
+    };
 }
 
+function normalizeActionsList2024(actions) {
+    return (actions || []).map(normalizeAction);
+}
+
+/**
+ * Lair actions arrive in three shapes:
+ *   - an array of strings (legacy prose)
+ *   - an array of objects (2024 structured: damage dice, dc_success, zone, rescue_check, …)
+ *   - an object `{ summary, actions, usage }`
+ *
+ * Bug B7: the object branch used to flatten each entry down to `action.description || ''`,
+ * discarding `damage_dice_primary`, `dc_success` (57), `zone` (26) and `rescue_check` (2) before
+ * MonsterCard ever saw them. Structured entries are now normalised like any other action; plain
+ * strings are passed through untouched so legacy monsters do not regress.
+ *
+ * @param {*} lairActions
+ * @returns {object}
+ */
 function normalizeLairActions2024(lairActions) {
     const result = {};
     if (lairActions) {
         if (Array.isArray(lairActions)) {
             result.summary = null;
-            result.actions = lairActions.map(action => {
+            result.actions = lairActions.map((action) => {
                 if (typeof action === 'string') return action;
-                if (action && typeof action === 'object') return action.description || '';
-                return '';
+                return normalizeAction(action);
             });
             result.usage = null;
         } else if (typeof lairActions === 'object') {
             result.summary = lairActions.summary || null;
-            result.actions = lairActions.actions || [];
+            result.actions = (lairActions.actions || []).map((action) => (
+                typeof action === 'string' ? action : normalizeAction(action)
+            ));
             result.usage = lairActions.usage || null;
         } else {
             result.summary = null;

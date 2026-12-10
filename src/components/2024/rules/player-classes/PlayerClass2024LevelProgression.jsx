@@ -1,10 +1,12 @@
 import React from 'react';
 import { renderHtmlContent } from '../../../../utils/htmlUtils';
+import FeatureSpecificInfo from '../../../rules/player-classes/FeatureSpecificInfo';
 import {
     Feats2024,
     ExtraAttacks,
     EnergyInfo,
     SpellcastingInfo,
+    ClassSpecificInfo,
     BarbarianInfo,
     BardicInfo,
     ChannelDivinity,
@@ -17,6 +19,21 @@ import {
     WarlockInfo
 } from './ClassLevelRenderers';
 import './PlayerClass2024LevelProgression.css';
+
+// One info renderer per class. Rendering all of them for every class (as this component used to)
+// duplicated any field declared in two configs — `weapon_mastery` printed twice on Fighter.
+const classInfoByIndex = {
+    barbarian: BarbarianInfo,
+    bard: BardicInfo,
+    cleric: ChannelDivinity,
+    druid: DruidInfo,
+    fighter: FighterInfo,
+    monk: MonkInfo,
+    ranger: RangerInfo,
+    rogue: RogueInfo,
+    sorcerer: SorcererInfo,
+    warlock: WarlockInfo,
+};
 
 /**
  * Component to display the level progression with a selector
@@ -75,17 +92,16 @@ function SelectedLevelView({ playerClass, shownLevel, shownMajor }) {
         }
     }
 
-    // Check if energy should be shown (only if required_major matches shownMajor or has no required_major)
-    const shouldShowEnergy = selectedLevel.energy && (
-        !selectedLevel.energy.required_major ||
-        selectedLevel.energy.required_major === shownMajor
-    );
+    // Energy and spellcasting are gated behind a major (`required_major`). When the gate is not
+    // met, say so instead of hiding the row silently — that is what makes the gate legible.
+    const energyMajor = selectedLevel.energy ? selectedLevel.energy.required_major : undefined;
+    const shouldShowEnergy = !!selectedLevel.energy && (!energyMajor || energyMajor === shownMajor);
 
-    // Check if spellcasting should be shown (only if required_major matches shownMajor or has no required_major)
-    const shouldShowSpellcasting = selectedLevel.spellcasting && (
-        !selectedLevel.spellcasting.required_major ||
-        selectedLevel.spellcasting.required_major === shownMajor
-    );
+    const spellcastingMajor = selectedLevel.spellcasting ? selectedLevel.spellcasting.required_major : undefined;
+    const shouldShowSpellcasting = !!selectedLevel.spellcasting
+        && (!spellcastingMajor || spellcastingMajor === shownMajor);
+
+    const ClassInfoRenderer = classInfoByIndex[playerClass.index];
 
     return (
         <div className="selected-level-features">
@@ -94,30 +110,22 @@ function SelectedLevelView({ playerClass, shownLevel, shownMajor }) {
              <Feats2024 level={selectedLevel.level} />
             {/* Extra Attacks */}
              <ExtraAttacks level={selectedLevel} />
-            {/* Barbarian Info - Rages, Rage Damage, Weapon Mastery */}
-             <BarbarianInfo level={selectedLevel} className={playerClass.name} />
-            {/* Bard Info - Bardic Die */}
-             <BardicInfo level={selectedLevel} />
-            {/* Cleric Info - Channel Divinity */}
-             <ChannelDivinity level={selectedLevel} />
-            {/* Druid Info - Wild Shape, Beast Forms, Max CR, Fly Speed */}
-             <DruidInfo level={selectedLevel} />
-            {/* Fighter Info - Second Wind, Weapon Mastery */}
-             <FighterInfo level={selectedLevel} className={playerClass.name} />
-            {/* Monk Info - Martial Arts Die, Focus Points, Unarmored Movement Increase */}
-             <MonkInfo level={selectedLevel} />
-            {/* Ranger Info - Favored Enemy */}
-             <RangerInfo level={selectedLevel} />
-            {/* Rogue Info - Sneak Attack */}
-             <RogueInfo level={selectedLevel} />
-            {/* Sorcerer Info - Sorcery Points */}
-             <SorcererInfo level={selectedLevel} />
-            {/* Warlock Info - Eldritch Invocations */}
-             <WarlockInfo level={selectedLevel} />
-            {/* Energy Info - only show if required_major matches shownMajor or has no required_major */}
+            {/* Per-class stats - exactly one renderer, selected by class index */}
+             {ClassInfoRenderer && <ClassInfoRenderer level={selectedLevel} />}
+            {/* class_specific: arcane recovery / magical secrets */}
+             <ClassSpecificInfo level={selectedLevel} />
+            {/* Level-level choice counts (Fighting Styles) */}
+             <FeatureSpecificInfo featureSpecific={selectedLevel.feature_specific} />
+            {/* Energy Info - gated behind its required major */}
+             {!shouldShowEnergy && energyMajor && (
+                 <div><b>Requires:</b>&nbsp;{energyMajor}<br /></div>
+             )}
              {shouldShowEnergy && <EnergyInfo energy={selectedLevel.energy} />}
-            {/* Spellcasting Info - only show if required_major matches shownMajor or has no required_major */}
-             <br />
+            {/* Spellcasting Info - gated behind its required major */}
+             {!shouldShowSpellcasting && spellcastingMajor && (
+                 <div><b>Requires:</b>&nbsp;{spellcastingMajor}<br /></div>
+             )}
+              <br />
              {shouldShowSpellcasting && <SpellcastingInfo spellcasting={selectedLevel.spellcasting} />}
             {allFeatures.map((feature) => (
                 <div key={`${feature.name}-${feature.sourceLevel}`} className="feature-item class2024-feature-item">

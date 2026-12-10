@@ -49,7 +49,8 @@ describe('MagicItemCard', () => {
             />
           );
       expect(screen.getByText('Ring of Protection')).toBeInTheDocument();
-      expect(screen.getByText(/Ring, Rare/)).toBeInTheDocument();
+      expect(screen.getByText('Ring')).toBeInTheDocument();
+      expect(screen.getByText('Rare')).toBeInTheDocument();
          });
 
    it('displays requires attunement when applicable', () => {
@@ -62,7 +63,7 @@ describe('MagicItemCard', () => {
             onBookmarkChange={mockOnBookmarkChange}
             />
           );
-      expect(screen.getByText(/Requires Attunement/)).toBeInTheDocument();
+      expect(screen.getByText(/Attunement/)).toBeInTheDocument();
          });
 
    it('does not display requires attunement when not required', () => {
@@ -75,7 +76,7 @@ describe('MagicItemCard', () => {
             onBookmarkChange={mockOnBookmarkChange}
             />
           );
-      expect(screen.queryByText(/Requires Attunement/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Attunement/)).not.toBeInTheDocument();
          });
 
    it('displays subtype when present', () => {

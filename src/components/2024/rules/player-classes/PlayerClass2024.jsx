@@ -31,32 +31,14 @@ function PlayerClass2024({ playerClass, expand, onExpand }) {
         }
     };
 
-    const getMajorFeatures = () => {
-        if (!shownMajor || !playerClass.majors) return [];
-        
-        const major = playerClass.majors.find((m) => m.name === shownMajor);
-        if (!major || !major.features) return [];
-
-        const majorFeatures = [];
-        const majorLevels = playerClass.class_levels.filter((classLevel) => classLevel.level <= shownLevel);
-        
-        majorFeatures.features = major.features.filter((feature) => {
-            return majorLevels.some((level) => level.level >= feature.level);
-        });
-        
-        return majorFeatures;
-    };
-
     const handleToggle = () => {
+        // toggleDetails() already forwards to onExpand; calling it again fired onExpand twice.
         toggleDetails();
-        onExpand(!isExpanded);
     };
 
     if (!playerClass) {
         return null;
     }
-
-    const majorFeatures = getMajorFeatures();
 
     return (
         <div className={`outer card w-100 ${isExpanded ? 'active' : ''}`} id={playerClass.index}>
@@ -74,18 +56,18 @@ function PlayerClass2024({ playerClass, expand, onExpand }) {
                     )}
 
                     {/* Core Traits */}
-                                         {(playerClass.primary_ability || playerClass.hit_point_die || playerClass.saving_throw_proficiencies || playerClass.skill_proficiency_choices || playerClass.weapon_proficiencies || playerClass.armor_training || playerClass.tool_proficiencies || playerClass.starting_equipment) && (
-                                             <PlayerClass2024CoreTraits playerClass={playerClass} />
-                                         )}
+                     {(playerClass.primary_ability || playerClass.hit_point_die || playerClass.saving_throw_proficiencies || playerClass.skill_proficiency_choices || playerClass.skill_proficiencies_choices || playerClass.skill_proficiencies || playerClass.weapon_proficiencies || playerClass.armor_training || playerClass.tool_proficiencies || playerClass.languages || playerClass.language_choices || playerClass.spell_casting_ability || playerClass.starting_equipment) && (
+                         <PlayerClass2024CoreTraits playerClass={playerClass} />
+                     )}
 
                     {/* Major Options (Subclasses) */}
                     {playerClass.majors && playerClass.majors.length > 0 && (
                         <div>
-                            <PlayerClass2024Majors 
+                            <PlayerClass2024Majors
                                 playerClass={playerClass}
                                 shownMajor={shownMajor}
+                                shownLevel={shownLevel}
                                 onShowMajor={showMajor}
-                                majorFeatures={majorFeatures}
                             />
                         </div>
                     )}
@@ -102,14 +84,6 @@ function PlayerClass2024({ playerClass, expand, onExpand }) {
 
                     {/* Multiclassing Info */}
                     <PlayerClass2024Multiclassing multiclassing={playerClass.multiclassing} />
-
-                    {/* Source Reference */}
-                    <div>
-                        <br />
-                        {playerClass.page && (
-                            <div>{playerClass.book} (page {playerClass.page})</div>
-                        )}
-                    </div>
                 </div>
             )}
         </div>

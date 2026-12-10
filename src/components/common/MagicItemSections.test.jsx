@@ -11,8 +11,6 @@ import {
    ResistancesImmunities,
    Curse,
    Sentience,
-   ItemSlot,
-   UsageLimit,
    Duration,
    ActionTypes,
    Properties,
@@ -400,36 +398,6 @@ describe('MagicItemSections', () => {
               });
       });
 
-   describe('ItemSlot', () => {
-      it('returns null when itemSlot is not provided', () => {
-         const magicItem = createMagicItem();
-         const { container } = render(<ItemSlot magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-             });
-
-      it('displays item slot', () => {
-         const magicItem = createMagicItem({ itemSlot: 'Ring' });
-         const { container } = render(<ItemSlot magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Item Slot:');
-         expect(stripHtml(container.innerHTML)).toContain('Ring');
-              });
-      });
-
-   describe('UsageLimit', () => {
-      it('returns null when usageLimit is not provided', () => {
-         const magicItem = createMagicItem();
-         const { container } = render(<UsageLimit magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('displays usage limit', () => {
-         const magicItem = createMagicItem({ usageLimit: '3 times per day' });
-         const { container } = render(<UsageLimit magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Usage Limit:');
-         expect(stripHtml(container.innerHTML)).toContain('3 times per day');
-              });
-      });
-
    describe('Duration', () => {
       it('returns null when duration is not provided', () => {
          const magicItem = createMagicItem();
@@ -501,4 +469,43 @@ describe('MagicItemSections', () => {
          expect(screen.getByText(/Requires attunement by a wizard/)).toBeInTheDocument();
     });
       });
+});
+
+describe('MagicItemSections — plan 06 fixes', () => {
+   const createItem = (overrides = {}) => ({ index: 'x', name: 'X', ...overrides });
+
+   describe('SavingThrows', () => {
+      it('renders the skill alongside the ability', () => {
+         // Bag of Devouring: { ability: 'Strength', skill: 'Athletics' }
+         const { container } = render(
+            <SavingThrows magicItem={createItem({
+               savingThrows: [{ dc: 15, ability: 'Strength', skill: 'Athletics', effect_on_fail: '' }],
+            })} />
+         );
+         expect(stripHtml(container.innerHTML)).toContain('DC 15 Strength (Athletics)');
+      });
+
+      // Scroll of Protection carries only an effect_on_success; the old code printed
+      // "DC 15 Charisma: undefined".
+      it('omits the fail clause when there is no effect_on_fail', () => {
+         const { container } = render(
+            <SavingThrows magicItem={createItem({
+               savingThrows: [{ dc: 15, ability: 'Charisma', effect_on_success: 'ceases to be affected' }],
+            })} />
+         );
+         const text = stripHtml(container.innerHTML);
+         expect(text).toContain('DC 15 Charisma');
+         expect(text).not.toContain('undefined');
+         expect(text).toContain('ceases to be affected');
+      });
+   });
+
+   describe('Sentience', () => {
+      it('renders darkvision', () => {
+         const { container } = render(
+            <Sentience magicItem={createItem({ sentience: { alignment: 'Chaotic Neutral', darkvision: 120 } })} />
+         );
+         expect(stripHtml(container.innerHTML)).toContain('Darkvision: 120 ft.');
+      });
+   });
 });

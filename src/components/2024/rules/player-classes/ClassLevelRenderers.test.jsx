@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { Feats2024, ExtraAttacks, EnergyInfo, SpellcastingInfo, BarbarianInfo, BardicInfo, ChannelDivinity, DruidInfo, FighterInfo, MonkInfo, RangerInfo, RogueInfo, SorcererInfo, WarlockInfo } from './ClassLevelRenderers';
+import { MemoryRouter } from 'react-router-dom';
+import { Feats2024, ExtraAttacks, EnergyInfo, SpellcastingInfo, ClassSpecificInfo, BarbarianInfo, BardicInfo, ChannelDivinity, DruidInfo, FighterInfo, MonkInfo, RangerInfo, RogueInfo, SorcererInfo, WarlockInfo } from './ClassLevelRenderers';
+import { SpellSlotsInfo } from '../../../common/FieldInfo';
 
 describe('Feats2024', () => {
     it('returns null when level is not provided', () => {
@@ -79,9 +81,34 @@ describe('EnergyInfo', () => {
 });
 
 describe('SpellcastingInfo', () => {
+    // The old SpellSlotsInfo always rendered an empty wrapper div; the generic SpellSlotsInfo in
+    // src/components/common/FieldInfo.jsx returns null when there is nothing to show. This test's
+    // title always described the null case — its assertion was the thing that was wrong.
     it('returns null when no spellcasting info', () => {
         const { container } = render(<SpellcastingInfo spellcasting={{}} />);
-        expect(container.firstChild).not.toBeNull();
+        expect(container.firstChild).toBeNull();
+    });
+
+    it('returns null when spellcasting is undefined', () => {
+        const { container } = render(<SpellcastingInfo spellcasting={undefined} />);
+        expect(container.firstChild).toBeNull();
+    });
+
+    it('renders spells known when present', () => {
+        render(<SpellcastingInfo spellcasting={{ spells_known: 4 }} />);
+        expect(screen.getByText(/Spells Known/)).toBeInTheDocument();
+        expect(screen.getByText(/4/)).toBeInTheDocument();
+    });
+
+    it('hides spells known when showSpellsKnown is false', () => {
+        const { container } = render(
+            <SpellSlotsInfo
+                source={{ spells_known: 4, cantrips_known: 2 }}
+                config={{ maxLevel: 9, showSpellsKnown: false }}
+            />
+        );
+        expect(container.textContent).not.toContain('Spells Known');
+        expect(container.textContent).toContain('Cantrips Known');
     });
 
     it('displays cantrips known', () => {
@@ -234,5 +261,86 @@ describe('WarlockInfo', () => {
         render(<WarlockInfo level={{ eldritch_invocations: 2 }} />);
         expect(screen.getByText(/Eldritch Invocations/)).toBeInTheDocument();
         expect(screen.getByText(/2/)).toBeInTheDocument();
+    });
+});
+
+describe('WarlockInfo pact magic', () => {
+    it('renders pact magic slot level', () => {
+        render(<WarlockInfo level={{ eldritch_invocations: 2, pact_slot_levels: 5 }} />);
+        expect(screen.getByText(/Eldritch Invocations/)).toBeInTheDocument();
+        expect(document.body.textContent).toContain('Pact Magic Slot Level');
+        expect(document.body.textContent).toContain('5');
+    });
+
+    it('hides a zero pact slot level', () => {
+        const { container } = render(<WarlockInfo level={{ pact_slot_levels: 0 }} />);
+        expect(container.textContent).not.toContain('Pact Magic Slot Level');
+    });
+});
+
+describe('FighterInfo superiority dice', () => {
+    // Wrapped in a router because the field now links to the Maneuvers page.
+    it('renders superiority dice from level 3', () => {
+        render(<MemoryRouter><FighterInfo level={{ superiority_dice: 4 }} /></MemoryRouter>);
+        expect(screen.getByText(/Superiority Dice/)).toBeInTheDocument();
+        expect(document.body.textContent).toContain('4');
+    });
+
+    it('links superiority dice to the maneuvers page', () => {
+        render(<MemoryRouter><FighterInfo level={{ superiority_dice: 4 }} /></MemoryRouter>);
+        const link = document.querySelector('a[href="/2024/maneuvers"]');
+        expect(link).toBeInTheDocument();
+        expect(link.textContent).toContain('4');
+    });
+
+    it('hides superiority dice at level 1-2 (value 0)', () => {
+        const { container } = render(<FighterInfo level={{ superiority_dice: 0 }} />);
+        expect(container.textContent).not.toContain('Superiority Dice');
+    });
+});
+
+describe('weapon mastery label', () => {
+    it('is pluralised on the barbarian config', () => {
+        render(<BarbarianInfo level={{ weapon_mastery: 3 }} />);
+        expect(document.body.textContent).toContain('Weapon Masteries');
+        expect(document.body.textContent).not.toContain('Weapon Mastery:');
+    });
+
+    it('appears exactly once on the fighter card (bug B23 regression)', () => {
+        render(<FighterInfo level={{ weapon_mastery: 3 }} />);
+        const matches = document.body.textContent.match(/Weapon Masteries/g) || [];
+        expect(matches).toHaveLength(1);
+    });
+});
+
+describe('ClassSpecificInfo', () => {
+    // The data nests these under `class_specific`; the caller passes the whole level object.
+    it('renders arcane recovery levels', () => {
+        render(<ClassSpecificInfo level={{ class_specific: { arcane_recovery_levels: 5 } }} />);
+        expect(screen.getByText(/Arcane Recovery Levels/)).toBeInTheDocument();
+        expect(document.body.textContent).toContain('5');
+    });
+
+    it('renders magical secrets', () => {
+        render(<ClassSpecificInfo level={{ class_specific: { magical_secrets: 2 } }} />);
+        expect(screen.getByText(/Magical Secrets/)).toBeInTheDocument();
+        expect(document.body.textContent).toContain('2');
+    });
+
+    it('returns null when the level has no class_specific block', () => {
+        const { container } = render(<ClassSpecificInfo level={{ other: 1 }} />);
+        expect(container.firstChild).toBeNull();
+    });
+
+    it('returns null when class_specific has neither key', () => {
+        const { container } = render(<ClassSpecificInfo level={{ class_specific: { other: 1 } }} />);
+        expect(container.firstChild).toBeNull();
+    });
+
+    it('hides a zero arcane recovery level', () => {
+        const { container } = render(
+            <ClassSpecificInfo level={{ class_specific: { arcane_recovery_levels: 0 } }} />
+        );
+        expect(container.textContent).not.toContain('Arcane Recovery');
     });
 });

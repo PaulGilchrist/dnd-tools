@@ -8,18 +8,28 @@ export function usePlayerClassLogic(playerClass, initialShownLevel = 0, initialS
     const [isExpanded, setIsExpanded] = useState(() => !!initialShownLevel);
     const [shownSubclass, setShownSubclass] = useState(initialShownSubclass);
 
+    // Spell prerequisites carry `{ index: "cleric-1", type: "level", name: "Cleric 1" }`.
+    // The old code sliced the index with substring(levelIndex + 1, 2), which only worked while
+    // levels stayed under 100 and silently broke on a missing prerequisite.
+    const getSpellLevel = (prerequisite) => {
+        if (!prerequisite) return '';
+        const fromIndex = String(prerequisite.index || '').match(/-(\d+)$/);
+        if (fromIndex) return fromIndex[1];
+        const fromName = String(prerequisite.name || '').match(/(\d+)\s*$/);
+        return fromName ? fromName[1] : '';
+    };
+
     const getSpells = (spells) => {
         if (!spells || spells.length === 0) return '';
         let spellNames = '';
         let lastFeature = '';
         let lastLevel = '';
         spells.forEach((spell) => {
-            let level = spell.prerequisites[0].index;
-            const levelIndex = level.indexOf('-');
-            level = level.substring(levelIndex + 1, 2);
+            const prerequisites = spell.prerequisites || [];
+            const level = getSpellLevel(prerequisites[0]);
             let feature = '';
-            if (spell.prerequisites[1]) {
-                feature = spell.prerequisites[1].name;
+            if (prerequisites[1]) {
+                feature = prerequisites[1].name;
                 if (feature !== lastFeature) {
                     if (lastFeature !== '') {
                         spellNames += `<br/><br/>`;
@@ -53,7 +63,9 @@ export function usePlayerClassLogic(playerClass, initialShownLevel = 0, initialS
                     const featureSummary = {
                         name: feature.name,
                         description: feature.description,
-                        details: feature.details
+                        details: feature.details,
+                        level: feature.level,
+                        feature_specific: feature.feature_specific
                      };
                     if (!classFeatures.some((classFeature) => classFeature.name === feature.name)) {
                         classFeatures.push(featureSummary);
@@ -78,7 +90,9 @@ export function usePlayerClassLogic(playerClass, initialShownLevel = 0, initialS
                     const featureSummary = {
                         name: feature.name,
                         description: feature.description,
-                        details: feature.details
+                        details: feature.details,
+                        level: feature.level,
+                        feature_specific: feature.feature_specific
                     };
                     if (!subclassFeatures.some((subclassFeature) => subclassFeature.name === feature.name)) {
                         subclassFeatures.push(featureSummary);

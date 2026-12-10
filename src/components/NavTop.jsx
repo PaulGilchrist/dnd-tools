@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useRuleVersion } from '../context/RuleVersionContext';
+import { useTheme } from '../context/ThemeContext';
 import { LOCAL_STORAGE_KEYS, getLocalStorageString, setLocalStorageString, removeLocalStorageItem } from '../utils/localStorage';
 import useRouteInfo from '../hooks/useRouteInfo';
 import './NavTop.css';
 
-function NavTop() {
+function NavTop({ onOpenSearch }) {
     const { ruleVersion, setRuleVersion } = useRuleVersion();
+    const { theme, toggleTheme } = useTheme();
     const { navRoutes, setSelected, showDropdown, handleSetSelected, isDropdownActive } = useRouteInfo(ruleVersion);
 
     useEffect(() => {
@@ -16,14 +18,13 @@ function NavTop() {
         }
     }, []);
 
-    const handleRuleChange = (e) => {
-        const newVersion = e.target.value;
+    const setRuleVersionValue = (newVersion) => {
         setLocalStorageString(LOCAL_STORAGE_KEYS.RULE_VERSION, newVersion);
         setRuleVersion(newVersion);
     };
 
     return (
-        <nav className="navbar navbar-dark bg-dark navbar-expand-md fixed-top">
+        <nav className="navbar navbar-dark navbar-expand-md fixed-top">
             <NavLink 
                 to="/" 
                 className="navbar-brand ms-2"
@@ -49,7 +50,7 @@ function NavTop() {
                                         to={item.path} 
                                         className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}
                                     >
-                                        {item.label}
+                                        {item.icon && <i className={`fa-solid ${item.icon}`} aria-hidden="true"></i>} {item.label}
                                     </NavLink>
                                 </li>
                             );
@@ -70,7 +71,7 @@ function NavTop() {
                                             handleSetSelected(item.key); 
                                         }}
                                     >
-                                        {item.label}
+                                        {item.icon && <i className={`fa-solid ${item.icon}`} aria-hidden="true"></i>} {item.label}
                                     </a>
                                     <ul 
                                         className={`dropdown-menu ${showDropdown(item.key) ? 'show' : ''}`}
@@ -83,7 +84,7 @@ function NavTop() {
                                                     className={({ isActive }) => `dropdown-item ${isActive ? 'active' : ''}`}
                                                     onClick={() => setSelected('')}
                                                 >
-                                                    {dropdownItem.label}
+                                                    {dropdownItem.icon && <i className={`fa-solid ${dropdownItem.icon}`} aria-hidden="true"></i>} {dropdownItem.label}
                                                 </NavLink>
                                             </li>
                                         ))}
@@ -96,15 +97,42 @@ function NavTop() {
                     })}
                 </ul>
                 <div className="navTop-dropdown-spell-version">
-                    <select 
-                        className="form-select form-select-sm"
-                        value={ruleVersion}
-                        onChange={handleRuleChange}
-                        aria-label="Select rule version"
+                    <div className="navTop-version-toggle" role="group" aria-label="Select rule version">
+                        <button
+                            type="button"
+                            className={`navTop-version-btn${ruleVersion === '5e' ? ' active' : ''}`}
+                            aria-pressed={ruleVersion === '5e'}
+                            onClick={() => setRuleVersionValue('5e')}
+                        >
+                            5e
+                        </button>
+                        <button
+                            type="button"
+                            className={`navTop-version-btn${ruleVersion === '2024' ? ' active' : ''}`}
+                            aria-pressed={ruleVersion === '2024'}
+                            onClick={() => setRuleVersionValue('2024')}
+                        >
+                            2024
+                        </button>
+                    </div>
+                    <button
+                        type="button"
+                        className="navTop-search-toggle"
+                        onClick={onOpenSearch}
+                        aria-label="Search"
+                        title="Search (Ctrl/Cmd-K)"
                     >
-                        <option value="5e">5e</option>
-                        <option value="2024">2024</option>
-                    </select>
+                        <i className="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    </button>
+                    <button
+                        type="button"
+                        className="navTop-theme-toggle"
+                        onClick={toggleTheme}
+                        aria-label="Toggle theme"
+                        title="Toggle theme"
+                    >
+                        <i className={`fa-solid ${theme === 'dark' ? 'fa-sun' : 'fa-moon'}`} aria-hidden="true"></i>
+                    </button>
                 </div>
             </div>
         </nav>

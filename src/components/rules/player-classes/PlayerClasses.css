@@ -1,0 +1,46 @@
+/*
+ * Player-class card spacing helpers.
+ *
+ * These class names were referenced in JSX but defined in no stylesheet, so they had no effect at
+ * all. Scoped under .player-class-page so nothing bleeds into other routes (project rule: no
+ * global CSS bleed). No inline styles, no !important.
+ *
+ * `playerClass-btn-subclass` and `btn-level` are intentionally absent: they only carry the
+ * Bootstrap `active` state, which `src/index.css` already styles.
+ */
+
+.player-class-page .playerClass-subtext {
+    margin-top: 0.5rem;
+}
+
+.player-class-page .playerClass-feature {
+    margin-bottom: 0.5rem;
+}
+
+.player-class-page .playerClass-margin-bottom-small {
+    margin-bottom: 0.5rem;
+}
+
+.player-class-page .playerClass-spell-list {
+    margin-top: 0.25rem;
+}
+
+.player-class-page .playerClass-inner {
+    margin-top: 0.5rem;
+}
+
+.player-class-page .playerClass-subclass-group,
+.player-class-page .level-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.player-class-page .level-group {
+    margin-bottom: 0.5rem;
+}
+
+.player-class-page .subtext {
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}

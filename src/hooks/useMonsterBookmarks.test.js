@@ -9,6 +9,11 @@ vi.mock('../utils/localStorage', () => ({
       MONSTERS_BOOKMARKED: 'monstersBookmarked',
    },
    getLocalStorageItem: () => mockGetLocalStorageItem(),
+   // Mirrors the real implementation: array passthrough, wrong-type -> []
+   getLocalStorageList: (key) => {
+      const value = mockGetLocalStorageItem(key);
+      return Array.isArray(value) ? value : [];
+   },
    setLocalStorageItem: (...args) => mockSetLocalStorageItem(...args),
    getVersionedStorageKey: (baseKey, ruleVersion) => {
       if (ruleVersion === '2024') {
@@ -151,6 +156,32 @@ describe('useMonsterBookmarks', () => {
          expect(mockSetLocalStorageItem).toHaveBeenCalledWith(
             'monstersBookmarked',
             ['existing', 'goblin']
+         );
+      });
+   });
+
+   // Regression: bug-localstorage-list-corruption-no-array-guard — a wrong-type
+   // stored value (bare JSON string) must be rejected at read time, never
+   // character-spread into the bookmarks list on first mutation.
+   describe('wrong-type localStorage values', () => {
+      it('initializes with an empty array when the stored bookmarks value is a bare string', () => {
+         mockGetLocalStorageItem.mockReturnValueOnce('goblin');
+         const { result } = renderHook(() => useMonsterBookmarks());
+         expect(result.current.monstersBookmarked).toEqual([]);
+      });
+
+      it('handleBookmarkChange after a wrong-type boot writes a clean array, not character-spread garbage', () => {
+         mockGetLocalStorageItem.mockReturnValueOnce('goblin');
+         const { result } = renderHook(() => useMonsterBookmarks());
+
+         act(() => {
+            result.current.handleBookmarkChange('orc', true);
+         });
+
+         expect(result.current.monstersBookmarked).toEqual(['orc']);
+         expect(mockSetLocalStorageItem).toHaveBeenCalledWith(
+            'monstersBookmarked',
+            ['orc']
          );
       });
    });

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useReducer } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { flattenRules } from './ruleSearchUtils';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { flattenRules, findRuleMatches } from './ruleSearchUtils';
 import RuleSearchItem from './RuleSearchItem';
 import './RulesSearch.css';
 
@@ -23,86 +23,71 @@ function searchReducer(state, action) {
     }
 }
 
+// Scroll the rule with the given index into view, below the sticky search header
+function scrollToRuleElement(ruleIndex) {
+    // Scroll to the element with the rule index
+    const element = document.getElementById(ruleIndex);
+    if (!element) return;
+
+    // Get the sticky header height
+    const header = document.querySelector('.rules-search-container');
+    const headerHeight = header ? header.offsetHeight : 80;
+
+    // Calculate the element's position relative to the document
+    const elementTop = element.getBoundingClientRect().top + window.pageYOffset;
+
+    // Calculate the target scroll position
+    // We want the element to appear just below the sticky header
+    // The sticky header is at 61px from top (accounting for fixed NavTop)
+    // and is headerHeight tall, so the element must clear 61 + headerHeight
+    const targetScroll = elementTop - 61 - headerHeight;
+
+    // Scroll to the target position
+    window.scrollTo({
+        top: Math.max(0, targetScroll),
+        behavior: 'smooth'
+    });
+}
+
 function RulesSearch({ rules, ruleVersion }) {
     const navigate = useNavigate();
     const [searchText, setSearchText] = useState('');
     const [searchState, dispatch] = useReducer(searchReducer, { matches: [], highlightIndex: -1 });
     const { matches, highlightIndex } = searchState;
     const containerRef = useRef(null);
+    const inputRef = useRef(null);
+
+    // Derive the linked rule from URL params (normalize spaces to hyphens to match rule indices)
+    const [searchParams] = useSearchParams();
+    const shownRule = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
 
     // Get flattened rules - memoized to prevent infinite loop
     const flatRules = useMemo(() => flattenRules(rules || [], ruleVersion), [rules, ruleVersion]);
 
     // Find all matches in the flattened rules and update state via reducer
+    // (findRuleMatches dedupes: an item matching by both name and description
+    // counts once, so the counter and ▲▼ nav never double-stop on one element)
     useEffect(() => {
-        const trimmedSearch = searchText.trim();
-        
-        if (flatRules.length === 0 || !trimmedSearch) {
-            dispatch({ type: 'SET_MATCHES', matches: [] });
-            return;
-        }
-
-        const searchLower = trimmedSearch.toLowerCase();
-        const allMatches = [];
-        
-        flatRules.forEach((item, idx) => {
-            // Check name
-            if (item.name && item.name.toLowerCase().includes(searchLower)) {
-                allMatches.push({ 
-                    index: idx, 
-                    type: item.type,
-                    ruleIndex: item.index,
-                    matchText: item.name
-                });
-            }
-            
-            // Check desc - strip HTML tags for searching
-            if (item.description) {
-                const descText = item.description.replace(/<[^>]*>/g, '').toLowerCase();
-                if (descText.includes(searchLower)) {
-                    allMatches.push({ 
-                        index: idx, 
-                        type: item.type,
-                        ruleIndex: item.index,
-                        matchText: item.desc
-                    });
-                }
-            }
-        });
-
-        dispatch({ type: 'SET_MATCHES', matches: allMatches });
+        dispatch({ type: 'SET_MATCHES', matches: findRuleMatches(flatRules, searchText) });
     }, [flatRules, searchText]);
 
     // Scroll to match
     const scrollToMatch = useCallback((index) => {
         if (index < 0 || index >= matches.length) return;
-        
+
         const match = matches[index];
         if (!match) return;
-        
-        // Scroll to the element with the rule index
-        const element = document.getElementById(match.ruleIndex);
-        if (element) {
-            // Get the sticky header height
-            const header = document.querySelector('.rules-search-container');
-            const headerHeight = header ? header.offsetHeight : 80;
-            
-            // Calculate the element's position relative to the document
-            const elementTop = element.getBoundingClientRect().top + window.pageYOffset;
-            
-            // Calculate the target scroll position
-            // We want the element to appear just below the sticky header
-            // The sticky header is at 61px from top (accounting for fixed NavTop)
-            // So we need: elementTop - headerHeight
-            const targetScroll = elementTop - headerHeight;
-            
-            // Scroll to the target position
-            window.scrollTo({
-                top: Math.max(0, targetScroll),
-                behavior: 'smooth'
-            });
-        }
+
+        scrollToRuleElement(match.ruleIndex);
     }, [matches]);
+
+    // Deep link / click-to-anchor: scroll to the rule named by ?index=
+    // Runs on cold load and whenever handleRuleClick changes the param
+    useEffect(() => {
+        if (shownRule) {
+            requestAnimationFrame(() => scrollToRuleElement(shownRule));
+        }
+    }, [shownRule]);
 
     // Removed auto-scroll on every keystroke - only scroll when user explicitly navigates
 
@@ -118,27 +103,35 @@ function RulesSearch({ rules, ruleVersion }) {
         scrollToMatch(newIndex);
     }, [highlightIndex, matches.length, scrollToMatch, dispatch]);
 
-    // Handle keyboard navigation
+    // Handle keyboard navigation.
+    // The shortcuts work while the search input is focused (it is autoFocus-ed
+    // and single-line, so ArrowUp/Down have no native meaning worth preserving)
+    // and while no field is focused at all. Keystrokes aimed at OTHER fields
+    // (e.g. the command palette input) are left untouched. preventDefault also
+    // stops Alt+J/Alt+K from typing a stray character into the query — on macOS
+    // Option+J produces the dead-key '∆', so match on e.code as well as e.key.
     useEffect(() => {
         const handleKeyDown = (e) => {
-            // Only handle if search input is not focused
-            if (document.activeElement && (document.activeElement.tagName === 'INPUT' || 
-                document.activeElement.tagName === 'TEXTAREA' ||
-                document.activeElement.tagName === 'SELECT')) {
+            const target = e.target;
+            const isOtherField = target && (target.tagName === 'INPUT' ||
+                target.tagName === 'TEXTAREA' ||
+                target.tagName === 'SELECT');
+            if (isOtherField && target !== inputRef.current) {
                 return;
             }
-            
-            if (e.key === 'ArrowDown' || (e.altKey && e.key === 'j')) {
+
+            if (e.key === 'ArrowDown' || (e.altKey && (e.key === 'j' || e.code === 'KeyJ'))) {
                 e.preventDefault();
                 navigateToMatch(1);
-            } else if (e.key === 'ArrowUp' || (e.altKey && e.key === 'k')) {
+            } else if (e.key === 'ArrowUp' || (e.altKey && (e.key === 'k' || e.code === 'KeyK'))) {
                 e.preventDefault();
                 navigateToMatch(-1);
             } else if (e.key === 'Escape') {
                 // Clear search
                 setSearchText('');
-                const input = document.querySelector('.rules-search-input');
-                if (input) input.blur();
+                if (target === inputRef.current && inputRef.current) {
+                    inputRef.current.blur();
+                }
             }
         }; 
         
@@ -157,10 +150,11 @@ function RulesSearch({ rules, ruleVersion }) {
 
     return (
         <div className="rules-search-wrapper">
-            <div className="rules-search-container">
+            <div className="rules-search-container no-print">
                 <div className="search-input-wrapper">
                     <input
                         type="text"
+                        ref={inputRef}
                         className="form-control rules-search-input"
                         placeholder="Search all rules..."
                         value={searchText}
@@ -180,7 +174,7 @@ function RulesSearch({ rules, ruleVersion }) {
                         <button
                             className="btn btn-secondary btn-sm"
                             onClick={() => navigateToMatch(-1)}
-                            title="Previous match (Alt+Up)"
+                            title="Previous match (ArrowUp / Alt+K)"
                         >
                             ▲
                         </button>
@@ -190,7 +184,7 @@ function RulesSearch({ rules, ruleVersion }) {
                         <button
                             className="btn btn-secondary btn-sm"
                             onClick={() => navigateToMatch(1)}
-                            title="Next match (Alt+Down)"
+                            title="Next match (ArrowDown / Alt+J)"
                         >
                             ▼
                         </button>

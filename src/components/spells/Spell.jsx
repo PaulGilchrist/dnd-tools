@@ -9,7 +9,7 @@ import { normalizeSpell5e } from '../adapters/spellAdapters';
  * @param {function} onKnownChange - Callback when known status changes
  * @param {function} onPreparedChange - Callback when prepared status changes
  */
-function Spell({ spell, expand, onExpand, onKnownChange, onPreparedChange }) {
+function Spell({ spell, expand, onExpand, onKnownChange, onPreparedChange, onBookmarkChange }) {
     if (!spell) {
         return null;
         }
@@ -24,6 +24,7 @@ function Spell({ spell, expand, onExpand, onKnownChange, onPreparedChange }) {
                onExpand={onExpand}
                onKnownChange={onKnownChange}
                onPreparedChange={onPreparedChange}
+               onBookmarkChange={onBookmarkChange}
             />
         );
 }

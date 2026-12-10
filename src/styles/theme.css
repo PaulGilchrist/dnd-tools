@@ -1,0 +1,361 @@
+/*
+ * theme.css — design tokens ported verbatim from dnd-campaign-suite/src/index.css
+ * (:root dark defaults, [data-theme="light"], and the system-light fallback),
+ * plus dnd-tools-specific tokens and the card-header hover alias.
+ * Imported in main.jsx BEFORE index.css so tokens resolve first.
+ */
+
+:root {
+    /* ===== Base Theme Colors (Dark Mode Default) ===== */
+
+    /* Backgrounds */
+    --background-color-main: #000;
+    --background-color-body: #111;
+    --background-color-header: #232;
+    --background-color-header-inner: #202320;
+    --background-color-card: #222;
+    --background-color-card-hover: #2a2a2a;
+    --background-color-input: #222;
+    --background-color-input-error: #3a1a1a;
+    --background-color-surface: #1a1a1a;
+    --background-color-overlay: rgba(0, 0, 0, 0.9);
+    --background-color-modal: #111;
+    --background-color-tag: #333;
+    --background-color-badge: #444;
+    --background-color-selected: #1a4a1a;
+    --background-color-selected-hover: #1a3a1a;
+    --background-color-error: #4a1a1a;
+    --background-color-error-hover: #6a1a1a;
+    --background-color-success: #1a4a1a;
+    --background-color-success-hover: #1a6a1a;
+    --background-color-warning: #4a3a1a;
+    --background-color-warning-hover: #6a5a1a;
+    --background-color-disabled: #222;
+    --background-color-button: #1e1e1e;
+    --background-color-button-secondary: #333;
+    --background-color-button-secondary-hover: #444;
+    --background-color-button-cancel: #555;
+    --background-color-button-cancel-hover: #666;
+    --background-color-button-disabled: #555;
+    --background-color-point-cost: #333;
+    --background-color-level-count: #1a4a1a;
+    --background-color-level-count-exceeded: #4a1a1a;
+    --background-color-item-tag-more: #665500;
+    --background-color-checkbox: #333;
+
+    /* Text */
+    --color-main: #ddd;
+    --color-body: #eee;
+    --color-header: #48A948;
+    --color-header-inner: #fff;
+    --color-section-heading: #6fd66f;
+    /* Band ink for the .sectionHeader family (see the [data-theme="light"]
+       block for the two-token law). Dark face unchanged from the audit-era
+       #6fd66f on the #0c481a band. */
+    --color-band-heading: #6fd66f;
+    --color-text: #eee;
+    --color-text-secondary: #aaa;
+    --color-text-muted: #666;
+    --color-text-inverse: #fff;
+    /* Disabled/ghost control family (Item 7, audit F9/F21): ink + border for
+       disabled inputs/selects and dashed ghost add-buttons. Light mode needs
+       a REAL mid-gray on the near-white card/input faces — the old pattern
+       (white-translucent borders + opacity ghosts) vanished on white. */
+    --color-disabled-text: #8a8a8a;
+    --color-disabled-border: #6f6f6f;
+    --color-link: #48A948;
+    --color-link-hover: #747bff;
+
+    /* Borders */
+    --border-color: #444;
+    --border-color-light: #555;
+    --border-color-input: #444;
+    --border-color-error: #6a1a1a;
+    --border-color-success: #1a6a1a;
+    --border-color-warning: #6a5a1a;
+    --border-color-focus: #4CAF50;
+
+    /* Accent Colors */
+    --color-primary: #4CAF50;
+    --color-primary-hover: #45a049;
+    --color-primary-dark: #2e7d32;
+    --color-primary-light: rgba(76, 175, 80, 0.3);
+    --color-primary-lighter: rgba(76, 175, 80, 0.2);
+    --color-primary-glow: rgba(76, 175, 80, 0.5);
+    --color-error: red;
+    --color-error-light: #ff6b6b;
+    --color-error-border: #f44336;
+    --color-warning: orange;
+    --color-success: #4CAF50;
+    --color-success-light: #2e7d32;
+    --color-hover: #646cff;
+    --color-info: #007bff;
+    --color-info-hover: #0056b3;
+
+    /* Component-specific backgrounds */
+    --background-color-header: #0c481a;
+    --background-color-table-header: #022209;
+    --background-color-spell-level-cantrip: #6c757d;
+    --background-color-spell-level-low: #28a745;
+    --background-color-spell-level-mid: #ffc107;
+    --background-color-spell-level-high: #dc3545;
+    --background-color-feat-type: #6c757d;
+    --background-color-magic-item-type: #8b9bb4;
+    --background-color-magic-item-rarity: #a67c52;
+    --background-color-magic-item-attunement: #6f42c1;
+    --background-color-item-tag: #e9ecef;
+    --background-color-item-tag-more: #ffc107;
+    --background-color-category-filter: #333;
+    --background-color-category-filter-hover: #444;
+    --background-color-category-filter-active: #4CAF50;
+
+    /* Shadows */
+    --shadow-color: rgba(0, 0, 0, 0.3);
+    --shadow-focus: rgba(76, 175, 80, 0.5);
+    --shadow_selected: rgba(76, 175, 80, 0.4);
+
+    color-scheme: light dark;
+    font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    font-synthesis: none;
+    font-weight: 400;
+    line-height: 1.5;
+    text-rendering: optimizeLegibility;
+     -webkit-font-smoothing: antialiased;
+     -moz-osx-font-smoothing: grayscale;
+}
+
+/* ===== dnd-tools specific tokens (not present in campaign-suite) ===== */
+:root {
+    /* Offset for the fixed top navbar (dnd-tools has no campaign-suite equivalent). */
+    --nav-padding-top: 61px;
+
+    /* Card-header hover/active highlight. Aliased onto campaign-suite's
+       card-hover tokens so the expanded state rides the shared design
+       language. Because these are var() references they resolve per theme. */
+    --background-color-header-expanded: var(--background-color-card-hover);
+    --color-header-expanded: var(--color-header);
+}
+
+[data-theme="light"] {
+    /* Backgrounds */
+    --background-color-main: #fff;
+    --background-color-button: #f9f9f9;
+    --background-color-body: #eee;
+    --background-color-header: #093613;
+    --background-color-table-header: #073311;
+    --background-color-header-inner: #ddd;
+    --background-color-card: #f9f9f9;
+    --background-color-card-hover: #f0f7f0;
+    --background-color-input: #fff;
+    --background-color-input-error: #fff5f5;
+    --background-color-surface: #fff;
+    --background-color-overlay: rgba(0, 0, 0, 0.7);
+    --background-color-modal: #fff;
+    --background-color-tag: #e9ecef;
+    --background-color-badge: #f0f0f0;
+    --background-color-selected: #e8f5e9;
+    --background-color-selected-hover: #f0fff0;
+    --background-color-error: #ffebee;
+    --background-color-error-hover: #ef9a9a;
+    --background-color-success: #e8f5e9;
+    --background-color-success-hover: #a5d6a7;
+    --background-color-warning: #fff3e0;
+    --background-color-warning-hover: #ffe0b2;
+    --background-color-disabled: #f5f5f5;
+    --background-color-button-secondary: #f0f0f0;
+    --background-color-button-secondary-hover: #e0e0e0;
+    --background-color-button-cancel: #6c757d;
+    --background-color-button-cancel-hover: #5a6268;
+    --background-color-button-disabled: #ccc;
+    --background-color-point-cost: #f0f0f0;
+    --background-color-level-count: #e8f5e9;
+    --background-color-level-count-exceeded: #ffebee;
+    --background-color-item-tag-more: #ffc107;
+    --background-color-checkbox: #f5f5f5;
+
+    /* Text */
+    --color-main: #222;
+    --color-body: #000;
+    --color-header: rgb(123, 200, 123);
+    --color-header-inner: #070;
+    /* F1 fix (visual audit 2026-11-25). Two heading tokens, two surfaces:
+       - --color-band-heading = ink ON the deep-green band
+         (--background-color-header #093613, which stays a DARK surface in
+         this theme): pale green matching the app's standard band pairing
+         thead/GM party table already ride (~6.7:1 on the band).
+       - --color-section-heading = section-heading ink on the PAGE surface
+         (Chronicle session headers): deep green on white (~9:1), matching
+         the Chronicle/Handout print-face vocabulary (#14532d).
+       One color cannot clear AA on BOTH surfaces (the band and the page
+       sit on opposite ends of the luminance range in light mode), so the
+       band family got its own token. Previously the light theme left the
+       heading token undefined AND a dead `--color-section-heading-light`
+       media rule (now removed) made .sectionHeader inherit body ink #222 —
+       1.3:1, unreadable. */
+    --color-band-heading: rgb(123, 200, 123);
+    --color-section-heading: #14532d;
+    --color-text: #222;
+    --color-text-secondary: #444;
+    --color-text-muted: #555;
+    --color-text-inverse: #fff;
+    /* F9 light face: gray ink ~4.8:1 on the #f9f9f9 card/input surfaces,
+       visible gray border on the same faces (contract-pinned AA pairs). */
+    --color-disabled-text: #6b7280;
+    --color-disabled-border: #7d858c;
+    --color-link: #070;
+    --color-link-hover: #747bff;
+
+    /* Borders */
+    --border-color: #aaa;
+    --border-color-light: #bbb;
+    --border-color-input: #bbb;
+    --border-color-error: #ef9a9a;
+    --border-color-success: #a5d6a7;
+    --border-color-warning: #ffe0b2;
+    --border-color-focus: #4CAF50;
+
+    /* Accent Colors */
+    --color-primary: #4CAF50;
+    --color-primary-hover: #45a049;
+    --color-primary-dark: #2e7d32;
+    --color-primary-light: rgba(76, 175, 80, 0.3);
+    --color-primary-lighter: rgba(76, 175, 80, 0.2);
+    --color-primary-glow: rgba(76, 175, 80, 0.3);
+    --color-error: red;
+    --color-error-light: #c62828;
+    --color-error-border: #f44336;
+    --color-warning: orange;
+    --color-success: #2e7d32;
+    --color-success-light: #2e7d32;
+    --color-hover: #646cff;
+    --color-info: #007bff;
+    --color-info-hover: #0056b3;
+
+    /* Component-specific backgrounds */
+    --background-color-spell-level-cantrip: #6c757d;
+    --background-color-spell-level-low: #28a745;
+    --background-color-spell-level-mid: #ffc107;
+    --background-color-spell-level-high: #dc3545;
+    --background-color-feat-type: #6c757d;
+    --background-color-magic-item-type: #8b758d;
+    --background-color-magic-item-rarity: #8b5a2b;
+    --background-color-magic-item-attunement: #9b59b6;
+    --background-color-item-tag: #e9ecef;
+    --background-color-item-tag-more: #ffc107;
+    --background-color-category-filter: #e9ecef;
+    --background-color-category-filter-hover: #dee2e6;
+    --background-color-category-filter-active: #007bff;
+
+    /* Shadows */
+    --shadow-color: rgba(0, 0, 0, 0.3);
+    --shadow-focus: rgba(76, 175, 80, 0.3);
+    --shadow-selected: rgba(76, 175, 80, 0.4);
+}
+@media (prefers-color-scheme: light) {
+    body:not([data-theme]) {
+        /* Backgrounds */
+        --background-color-main: #fff;
+        --background-color-button: #f9f9f9;
+        --background-color-body: #eee;
+        --background-color-header: #bbb;
+        --background-color-header-inner: #ddd;
+        --background-color-card: #f9f9f9;
+        --background-color-card-hover: #f0f7f0;
+        --background-color-input: #fff;
+        --background-color-input-error: #fff5f5;
+        --background-color-surface: #fff;
+        --background-color-overlay: rgba(0, 0, 0, 0.7);
+        --background-color-modal: #fff;
+        --background-color-tag: #e9ecef;
+        --background-color-badge: #f0f0f0;
+        --background-color-selected: #e8f5e9;
+        --background-color-selected-hover: #f0fff0;
+        --background-color-error: #ffebee;
+        --background-color-error-hover: #ef9a9a;
+        --background-color-success: #e8f5e9;
+        --background-color-success-hover: #a5d6a7;
+        --background-color-warning: #fff3e0;
+        --background-color-warning-hover: #ffe0b2;
+        --background-color-disabled: #f5f5f5;
+        --background-color-button-secondary: #f0f0f0;
+        --background-color-button-secondary-hover: #e0e0e0;
+        --background-color-button-cancel: #6c757d;
+        --background-color-button-cancel-hover: #5a6268;
+        --background-color-button-disabled: #ccc;
+        --background-color-point-cost: #f0f0f0;
+        --background-color-level-count: #e8f5e9;
+        --background-color-level-count-exceeded: #ffebee;
+        --background-color-item-tag-more: #ffc107;
+        --background-color-checkbox: #f5f5f5;
+
+        /* Text */
+        --color-main: #222;
+        --color-body: #000;
+        --color-header: #070;
+        --color-header-inner: #070;
+        --color-section-heading: #040;
+        --color-band-heading: #040;
+        --color-text: #222;
+        --color-text-secondary: #444;
+        --color-text-muted: #555;
+        --color-text-inverse: #fff;
+        --color-disabled-text: #6b7280;
+        --color-disabled-border: #7d858c;
+        --color-link: #070;
+        --color-link-hover: #747bff;
+
+        /* Borders */
+        --border-color: #aaa;
+        --border-color-light: #bbb;
+        --border-color-input: #bbb;
+        --border-color-error: #ef9a9a;
+        --border-color-success: #a5d6a7;
+        --border-color-warning: #ffe0b2;
+        --border-color-focus: #4CAF50;
+
+        /* Accent Colors */
+        --color-primary: #4CAF50;
+        --color-primary-hover: #45a049;
+        --color-primary-dark: #2e7d32;
+        --color-primary-light: rgba(76, 175, 80, 0.3);
+        --color-primary-lighter: rgba(76, 175, 80, 0.2);
+        --color-primary-glow: rgba(76, 175, 80, 0.3);
+        --color-error: red;
+        --color-error-light: #c62828;
+        --color-error-border: #f44336;
+        --color-warning: orange;
+        --color-success: #2e7d32;
+        --color-success-light: #2e7d32;
+        --color-hover: #646cff;
+        --color-info: #007bff;
+        --color-info-hover: #0056b3;
+
+        /* Component-specific backgrounds */
+        --background-color-spell-level-cantrip: #6c757d;
+        --background-color-spell-level-low: #28a745;
+        --background-color-spell-level-mid: #ffc107;
+        --background-color-spell-level-high: #dc3545;
+        --background-color-feat-type: #6c757d;
+        --background-color-magic-item-type: #8b758d;
+        --background-color-magic-item-rarity: #8b5a2b;
+        --background-color-item-tag: #e9ecef;
+        --background-color-item-tag-more: #ffc107;
+        --background-color-category-filter: #e9ecef;
+        --background-color-category-filter-hover: #dee2e6;
+        --background-color-category-filter-active: #007bff;
+
+        /* Shadows */
+        --shadow-color: rgba(0, 0, 0, 0.3);
+        --shadow-focus: rgba(76, 175, 80, 0.3);
+        --shadow-selected: rgba(76, 175, 80, 0.4);
+    }
+
+    body:not([data-theme]) a:hover {
+        color: var(--color-link-hover);
+    }
+
+    body:not([data-theme]) button {
+        background-color: #f9f9f9;
+    }
+}

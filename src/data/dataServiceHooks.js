@@ -7,7 +7,9 @@ export function useDataCache(key, url) {
     const [cached, setCached] = useState(() => dataCache[key]);
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(!cached);
-    const [error] = useState(null);
+    const [error, setError] = useState(null);
+    // Bumped by retry() to re-run the fetch effect after a failure.
+    const [attempt, setAttempt] = useState(0);
 
     // Always call useEffect (required by Rules of Hooks)
     useEffect(() => {
@@ -27,22 +29,35 @@ export function useDataCache(key, url) {
                 if (!cancelled) {
                     setData(result);
                     setLoading(false);
+                    setError(null);
                 }
-            } catch {
+            } catch (err) {
                 if (!cancelled) {
+                    setError(err);
                     setLoading(false);
                 }
             }
         })();
         return () => { cancelled = true; };
-    }, [key, url]);
+        // `attempt` is read nowhere in the body — it exists solely to re-run
+        // this effect when retry() bumps it after a failed fetch.
+    }, [key, url, attempt]);
+
+    // Retry after a failure: fetchAndCache never caches a rejected result
+    // (its in-flight entry is cleared in `finally`), so re-running the effect
+    // genuinely refetches instead of returning a cached failure.
+    const retry = () => {
+        setError(null);
+        setLoading(true);
+        setAttempt((n) => n + 1);
+    };
 
     // Early return for cached data (after all hooks)
     if (cached) {
-        return { data: cached, loading: false, error: null };
+        return { data: cached, loading: false, error: null, retry };
     }
 
-    return { data, loading, error };
+    return { data, loading, error, retry };
 }
 
 // Individual hooks for each data type
@@ -80,10 +95,6 @@ export function useMonsterTypes() {
 
 export function useMonsterSubtypes() {
     return useDataCache('monsterSubtypes', getBaseUrl() + 'data/monster-subtypes.json');
-}
-
-export function useNames() {
-    return useDataCache('names', getBaseUrl() + 'data/names.json');
 }
 
 export function usePlayerClasses() {
@@ -128,4 +139,16 @@ export function use2024Feats() {
 
 export function useWeaponMastery2024() {
     return useDataCache('weaponMastery2024', getBaseUrl() + 'data/2024/weapon-mastery.json');
+}
+
+export function use2024Maneuvers() {
+    return useDataCache('maneuvers2024', getBaseUrl() + 'data/2024/maneuvers.json');
+}
+
+export function useFightingStyles() {
+    return useDataCache('fightingStyles', getBaseUrl() + 'data/fighting-styles.json');
+}
+
+export function useWildMagicSurge() {
+    return useDataCache('wildMagicSurge', getBaseUrl() + 'data/wild-magic-surge.json');
 }

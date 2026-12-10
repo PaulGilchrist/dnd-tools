@@ -1,5 +1,5 @@
 /* Shared subrace/subspecies card styles */
-/* Used by: RaceItem, Subraces, RaceItem2024, Subrace2024 */
+/* Used by: RaceItem, Subraces, RaceItem2024 */
 
 /* Subrace container base */
 .subrace-card {
@@ -58,25 +58,25 @@
 
 /* Subrace section wrapper */
 .subrace-section {
-    background-color: #2c3034;
+    background-color: var(--background-color-surface);
     border-radius: 5px;
 }
 
 .subrace-section .subrace-card {
-    background-color: #343a40;
+    background-color: var(--background-color-card);
 }
 
 .subrace-section .subrace-card b {
-    color: #fff;
+    color: var(--color-body);
 }
 
 .subrace-section .subrace-card span,
 .subrace-section .subrace-card div {
-    color: #fff;
+    color: var(--color-body);
 }
 
 .subrace-section hr {
-    border-top-color: #6c757d;
+    border-top-color: var(--border-color);
 }
 
 /* Subrace item (for 2024 format) */

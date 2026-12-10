@@ -4,7 +4,7 @@
 export { dataCache, loadingPromises } from './dataServiceUtils.js';
 export { fetchAndCache } from './dataServiceCore.js';
 
-// Hooks (core + 18 individual)
+// Hooks (core + 23 individual)
 export {
     useDataCache,
     useAbilityScores,
@@ -16,7 +16,6 @@ export {
     useMonsters,
     useMonsterTypes,
     useMonsterSubtypes,
-    useNames,
     usePlayerClasses,
     useRaces,
     useRules,
@@ -28,6 +27,9 @@ export {
     use2024Backgrounds,
     use2024Feats,
     useWeaponMastery2024,
+    use2024Maneuvers,
+    useFightingStyles,
+    useWildMagicSurge,
 } from './dataServiceHooks.js';
 
 // Utilities + test helpers

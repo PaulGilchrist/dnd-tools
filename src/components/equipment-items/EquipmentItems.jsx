@@ -3,18 +3,28 @@ import { useSearchParams } from 'react-router-dom';
 import { useEquipment, useWeaponProperties } from '../../data/dataService';
 import { scrollIntoView } from '../../data/utils';
 import { useRuleVersion } from '../../context/RuleVersionContext';
-import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
+import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
+import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
+import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
+import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
+import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
+import EmptyFilterState from '../common/EmptyFilterState';
+import StateMessage from '../common/StateMessage';
 import EquipmentItem from './EquipmentItem';
 import EquipmentFilterForm from './EquipmentFilterForm';
 import WeaponPropertyDescription from './WeaponPropertyDescription';
 import EquipmentItemList from './EquipmentItemList';
 import './EquipmentItems.css';
 
+const DEFAULT_EQUIPMENT_FILTER = { category: 'All', bookmarked: 'All', name: '', property: 'All', range: 'All' };
+
 // Extracted: Equipment item filtering logic
 function showEquipmentItem(equipmentItem, filter) {
     if (!filter) return true;
-    // Bookmarked filter
-    if ((filter.bookmarked || 'All') !== 'All' && !equipmentItem.bookmarked) {
+    // Bookmarked filter — shared All / Bookmarked Only / Not Bookmarked
+    // semantics (mirrors useMonsterFilter.showMonster; the legacy persisted
+    // 'Bookmarked' value keeps its Bookmarked Only meaning)
+    if (!matchesBookmarkedFilter(equipmentItem.bookmarked, filter.bookmarked || 'All')) {
         return false;
     }
     // Category filter
@@ -57,30 +67,24 @@ function filterByRuleVersion(equipmentItem, ruleVersion) {
 }
 
 function EquipmentItems() {
-    const { ruleVersion } = useRuleVersion();
+    const { ruleVersion, setRuleVersion } = useRuleVersion();
     const [filter, setFilter] = useState(() => {
         const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER);
         if (savedFilter) {
-            const equipDefaultFilter = { category: 'All', bookmarked: 'All', name: '', property: 'All', range: 'All' };
-            return sanitizeFilter ? sanitizeFilter(equipDefaultFilter, savedFilter) : savedFilter;
+            const sanitized = sanitizeFilter ? sanitizeFilter(DEFAULT_EQUIPMENT_FILTER, savedFilter) : savedFilter;
+            // Normalize the legacy pre-refactor 'Bookmarked' value to 'true'
+            // (same Bookmarked Only meaning) so the select and the predicate
+            // agree; the mount-time effect below persists the normalized value.
+            return { ...sanitized, bookmarked: normalizeBookmarkedFilterValue(sanitized.bookmarked) };
         }
-        return {
-            category: 'All',
-            bookmarked: 'All',
-            name: '',
-            property: 'All',
-            range: 'All'
-        };
+        return { ...DEFAULT_EQUIPMENT_FILTER };
     });
-    const [bookmarkedIndexes, setBookmarkedIndexes] = useState(() => {
-        const saved = getLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED);
-        return saved || [];
-    });
+    const [bookmarkedIndexes, setBookmarkedIndexes] = useState(() => getLocalStorageList(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED));
     const [shownCard, setShownCard] = useState('');
     const [searchParams, setSearchParams] = useSearchParams();
 
     // Fetch data
-    const { data: equipmentData, loading: equipmentLoading } = useEquipment();
+    const { data: equipmentData, loading: equipmentLoading, error: equipmentError, retry: retryEquipmentData } = useEquipment();
     const { data: weaponPropertiesData, loading: wpLoading } = useWeaponProperties();
 
     const expandCard = (index, expanded) => {
@@ -121,29 +125,87 @@ function EquipmentItems() {
                 }
             } else {
                 const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER);
-                if (!savedFilter) {
+                // Persist the filter on mount when nothing is stored, or when
+                // load-time normalization changed the saved value (legacy
+                // bookmarked 'Bookmarked' -> 'true'), so storage and the
+                // <select> agree after the next reload.
+                if (!savedFilter || savedFilter.bookmarked !== filter.bookmarked) {
                     setLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER, filter);
                 }
             }
         }
-    }, [equipmentData, filter]);
-
-    if (equipmentLoading || wpLoading) {
-        return <div className="list"><div>Loading equipment...</div></div>;
-    }
+    }, [equipmentData, filter, searchParams]);
 
     const safeEquipmentData = equipmentData || [];
 
-    const equipmentItemsBookmarked = bookmarkedIndexes;
-
     const processedItems = safeEquipmentData.map(item => ({
         ...item,
-        bookmarked: equipmentItemsBookmarked.includes(item.index)
+        bookmarked: bookmarkedIndexes.includes(item.index)
     }));
 
     const filteredItems = processedItems
         .filter(item => showEquipmentItem(item, filter))
         .filter(item => filterByRuleVersion(item, ruleVersion));
+
+    const shownCardIndex = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
+
+    // Deep-link target hidden by the active filter(s): surface a notice with
+    // a user-initiated reveal instead of a silent no-op. Filters are never
+    // changed on load — only when the user clicks Reveal.
+    const hiddenTarget = useHiddenDeepLinkTarget(shownCardIndex, processedItems, (item) => showEquipmentItem(item, filter));
+
+    // Deep-link target gated out by the ACTIVE rule version (single shared
+    // dataset, `rules` field): version notice wins over the filter-reset
+    // notice — revealing filters cannot uncover a version-gated item.
+    // Shape matches useVersionGatedDeepLinkTarget: { target, contentVersion }.
+    const gatedItem = shownCardIndex
+        ? processedItems.find((item) => item.index === shownCardIndex && !filterByRuleVersion(item, ruleVersion)) || null
+        : null;
+    const versionGatedTarget = gatedItem ? { target: gatedItem, contentVersion: gatedItem.rules } : null;
+
+    // The hidden notice's own condition (the version notice wins over it): while
+    // IT shows, EmptyFilterState is suppressed — the notice's Reveal already
+    // resets the filters, so a second reset affordance would compete with it.
+    const showHiddenTargetNotice = !versionGatedTarget && Boolean(hiddenTarget);
+
+    // Canonical-defaults reset (deep-link Reveal + filter-empty Reset button).
+    const resetFilters = () => {
+        const nextFilter = { ...DEFAULT_EQUIPMENT_FILTER };
+        setFilter(nextFilter);
+        // This lane persists filters through onFilterChange (not an effect),
+        // so the user-initiated reset must write through explicitly.
+        filterChanged(nextFilter);
+    };
+
+    const revealHiddenTarget = () => {
+        resetFilters();
+        requestAnimationFrame(() => scrollIntoView(shownCardIndex));
+    };
+
+    const switchToContentVersion = () => {
+        setRuleVersion(versionGatedTarget.contentVersion);
+        requestAnimationFrame(() => scrollIntoView(shownCardIndex));
+    };
+
+    if (equipmentLoading || wpLoading) {
+        return <div className="list"><div>Loading equipment...</div></div>;
+    }
+
+    // A failed data fetch is NOT a filter-empty result — distinct error state
+    // + retry action (same pattern as spells/monsters/magic-items; the hook
+    // has carried error/retry since bug-data-fetch-failure-silent-empty-state,
+    // this lane was the deferred follow-up).
+    if (equipmentError) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load equipment items" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retryEquipmentData}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
+    }
 
     const handleBookmarkChange = (index, isBookmarked) => {
         let updatedIndexes;
@@ -169,6 +231,27 @@ function EquipmentItems() {
                 property={filter.property}
                 getWeaponPropertyDescription={getWeaponPropertyDescription}
             />
+
+            {versionGatedTarget ? (
+                <VersionGatedContentNotice
+                    targetName={versionGatedTarget.target.name}
+                    contentVersion={versionGatedTarget.contentVersion}
+                    currentVersion={ruleVersion}
+                    onSwitchVersion={switchToContentVersion}
+                />
+            ) : showHiddenTargetNotice && (
+                <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />
+            )}
+
+            {/* Genuine zero-match: same empty-state UX as the spells lane.
+                Renders only after the loading/error early returns, and is
+                suppressed while the hidden-target notice shows (its Reveal is
+                the reset affordance for that situation). */}
+            {filteredItems.length === 0 && !showHiddenTargetNotice && (
+                <div className="list">
+                    <EmptyFilterState subject="equipment items" onReset={resetFilters} />
+                </div>
+            )}
 
             <EquipmentItemList
                 filteredItems={filteredItems}

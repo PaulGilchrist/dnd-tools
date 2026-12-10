@@ -1,12 +1,17 @@
 import { useState, useEffect } from 'react';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../utils/localStorage';
+import { normalizeBookmarkedFilterValue } from '../utils/bookmarkedFilter';
 import { parseChallengeRating } from '../utils/monsterUtils';
 
-const defaultFilter = {
+// Exported so lanes can reset to the canonical defaults — e.g. the
+// deep-link "reveal" action in MonsterSearch.
+// Note: the environment filter UI was removed in commit 33a6b96; stale
+// persisted `environment` keys from that era are dropped by sanitizeFilter
+// on load (it keeps only default keys).
+export const MONSTER_DEFAULT_FILTER = {
     bookmarked: 'All',
     challengeRatingMin: 0,
     challengeRatingMax: 30,
-    environment: 'All',
     name: '',
     size: 'All',
     type: 'All',
@@ -29,13 +34,19 @@ export function useMonsterFilter({ initialFilter } = {}) {
         const savedFilter = getLocalStorageItem(storageKey);
         if (savedFilter) {
             try {
-                return sanitizeFilter(defaultFilter, savedFilter);
+                const sanitized = sanitizeFilter(MONSTER_DEFAULT_FILTER, savedFilter);
+                // Normalize the legacy pre-refactor 'Bookmarked' value to
+                // 'true' (same Bookmarked Only meaning — this lane's pre-
+                // refactor FilterControls persisted the literal) so the
+                // select and showMonster agree; the mount-time save below
+                // persists the normalized value.
+                return { ...sanitized, bookmarked: normalizeBookmarkedFilterValue(sanitized.bookmarked) };
             } catch (e) {
                 console.error('Failed to parse saved filter:', e);
             }
         }
 
-        return { ...defaultFilter, ...initialFilter };
+        return { ...MONSTER_DEFAULT_FILTER, ...initialFilter };
     });
 
     // Save to localStorage whenever filter changes
@@ -45,11 +56,17 @@ export function useMonsterFilter({ initialFilter } = {}) {
 
     /**
      * Predicate that checks if a monster matches the current filter.
-     * Handles both 5e (environments as array) and 2024 (environment as string) monster shapes.
+     * Works against the consolidated monster dataset (5e + 2024 shapes).
      */
     const showMonster = (monster) => {
-        // Bookmarked filter
-        if (filter.bookmarked !== 'All' && !monster.bookmarked) {
+        // Bookmarked filter — 'false' is "Not Bookmarked" (hide bookmarked
+        // monsters); 'true' (Bookmarked Only) and the legacy pre-refactor
+        // value 'Bookmarked' require a bookmark; 'All' is a no-op.
+        if (filter.bookmarked === 'false') {
+            if (monster.bookmarked) {
+                return false;
+            }
+        } else if (filter.bookmarked !== 'All' && !monster.bookmarked) {
             return false;
         }
 
@@ -61,31 +78,19 @@ export function useMonsterFilter({ initialFilter } = {}) {
             return false;
         }
 
-        // Environment filter — handles 5e array and 2024 string
-        if (filter.environment !== 'All') {
-            if (Array.isArray(monster.environments)) {
-                // 5e: environments is an array of strings
-                const envs = monster.environments.map(e => e.toLowerCase());
-                if (!envs.includes(filter.environment.toLowerCase())) {
-                    return false;
-                }
-            } else if (typeof monster.environment === 'string') {
-                // 2024: environment is a single string
-                if (monster.environment.toLowerCase() !== filter.environment.toLowerCase()) {
-                    return false;
-                }
-            }
-            // If no environment data exists, skip this filter (don't hide the monster)
-        }
-
         // Name filter (case-insensitive)
         if (filter.name !== '' && !monster.name.toLowerCase().includes(filter.name.toLowerCase())) {
             return false;
         }
 
-        // Size filter
-        if (filter.size !== 'All' && filter.size !== monster.size) {
-            return false;
+        // Size filter — case-insensitive (Gas Spore stores "large") and
+        // compound-tolerant ("Medium or Small" matches both Medium and Small,
+        // like the 10 stat blocks that allow either size).
+        if (filter.size !== 'All') {
+            const sizes = String(monster.size || '').toLowerCase().split(/\s+or\s+/);
+            if (!sizes.includes(filter.size.toLowerCase())) {
+                return false;
+            }
         }
 
         // Type filter

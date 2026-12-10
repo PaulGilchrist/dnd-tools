@@ -69,6 +69,19 @@ describe('SpellCard', () => {
         expect(screen.getByText(/evocation/)).toBeInTheDocument();
     });
 
+    it('carries the spell index as its DOM id — exactly once (the list wrapper must not duplicate it)', () => {
+        const { container } = render(
+            <SpellCard
+                spell={createSpell()}
+                expand={false}
+                onExpand={mockOnExpand}
+                onKnownChange={mockOnKnownChange}
+                onPreparedChange={mockOnPreparedChange}
+            />
+        );
+        expect(container.querySelectorAll('#fireball')).toHaveLength(1);
+    });
+
     it('displays ritual indicator when spell is ritual', () => {
         const spell = createSpell({ ritual: true });
         render(
@@ -191,8 +204,8 @@ describe('SpellCard', () => {
                 onPreparedChange={mockOnPreparedChange}
             />
         );
-                const clickable = screen.getByText('Fireball').closest('.clickable');
-        fireEvent.click(clickable);
+        const toggle = screen.getByText('Fireball').closest('[role="button"]');
+        fireEvent.click(toggle);
         expect(mockOnExpand).toHaveBeenCalled();
     });
 
@@ -343,7 +356,24 @@ describe('SpellCard', () => {
             />
         );
         expect(screen.getByText(/Area of Effect:/)).toBeInTheDocument();
-        expect(screen.getByText(/20 foot cube/)).toBeInTheDocument();
+        // Bug A3 regression: the old template rendered "20 foot cube" / "5-foot-radius foot".
+        expect(screen.getByText(/20-foot cube/)).toBeInTheDocument();
+    });
+
+    // Bug A3 regression on the 2024 shape, where `size` is already a formatted string.
+    it('formats the 2024 area-of-effect shape without a trailing "foot"', () => {
+        const spell = createSpell({ areaOfEffect: { shape: 'sphere', size: '5-foot-radius' } });
+        render(
+            <SpellCard
+                spell={spell}
+                expand={true}
+                onExpand={mockOnExpand}
+                onKnownChange={mockOnKnownChange}
+                onPreparedChange={mockOnPreparedChange}
+            />
+        );
+        expect(screen.getByText(/5-foot-radius sphere/)).toBeInTheDocument();
+        expect(screen.queryByText(/foot-radius foot/)).not.toBeInTheDocument();
     });
 
     it('does not display area of effect when not present', () => {

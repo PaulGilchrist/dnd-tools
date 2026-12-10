@@ -1,4 +1,5 @@
 import './SpellFilter.css';
+import { MAX_NAME_LENGTH } from '../../utils/filterName';
 
 /**
  * Common SpellFilter component - Filter form for spells
@@ -14,10 +15,14 @@ function SpellFilter({ filter, onFilterChange }) {
        };
 
     return (
-           <form className="filter-form">
+           <form className="filter-form" onSubmit={(e) => e.preventDefault()}>
                {/* Name */}
                <label htmlFor="name" className="col-form-label">Name</label>
-               <div className={`has-error ${filter.name && filter.name.length >= 50 ? 'invalid' : ''}`}>
+               <div className={`has-error ${filter.name && filter.name.length > MAX_NAME_LENGTH ? 'invalid' : ''}`}>
+                   {/* Pattern mirrors the characters actually present in spell names
+                       (letters, space, apostrophe, slash); escaped for u/v regex modes.
+                       maxLength shares MAX_NAME_LENGTH with the validation bound
+                       below, so typing can never produce the alert state. */}
                    <input 
                       type="text" 
                       className="form-control" 
@@ -25,10 +30,10 @@ function SpellFilter({ filter, onFilterChange }) {
                       name="name"
                       value={filter.name ?? ''}
                       onChange={(e) => handleChange('name', e.target.value)}
-                      pattern="[A-Za-z ]+" 
-                      maxLength="50"
+                      pattern="[A-Za-z '\/]+" 
+                      maxLength={MAX_NAME_LENGTH}
                    />
-                   {filter.name && filter.name.length >= 50 && (
+                   {filter.name && filter.name.length > MAX_NAME_LENGTH && (
                        <div className="alert alert-danger">
                           Name should be less than 50 characters
                        </div>

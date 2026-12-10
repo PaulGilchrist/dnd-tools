@@ -4,7 +4,9 @@ import Monster2024List from './Monster2024List';
 
 vi.mock('../../common/MonsterCard', () => ({
     default: vi.fn(({ monster, expand, version }) => (
-        <div data-testid="monster-card" data-index={monster?.index}>
+        // id mirrors the real MonsterCard card contract: the card element
+        // carries id={index} (the list wrapper must not duplicate it)
+        <div data-testid="monster-card" id={monster?.index} data-index={monster?.index}>
             <span data-testid="card-expand">{String(expand)}</span>
             <span data-testid="card-version">{version}</span>
             <span data-testid="card-name">{monster?.name}</span>
@@ -112,6 +114,22 @@ describe('Monster2024List', () => {
             />
         );
         expect(screen.queryAllByTestId('monster-card')).toHaveLength(0);
+    });
+
+    it('renders each monster index exactly once as a DOM id (card carries it; wrapper must not duplicate)', () => {
+        render(
+            <Monster2024List
+                monsters={createMonsters()}
+                shownCard=""
+                expandCard={mockExpandCard}
+                handleBookmarkChange={mockHandleBookmarkChange}
+            />
+        );
+        // Regression lock: the wrapper and the inner card used to share
+        // id=<index> (duplicate nested DOM ids — invalid HTML). Only the
+        // card carries the id now, so each index must appear exactly once.
+        expect(document.querySelectorAll('#goblin')).toHaveLength(1);
+        expect(document.querySelectorAll('#orc')).toHaveLength(1);
     });
 
     it('calls expandCard with correct index when MonsterCard expand toggles', () => {

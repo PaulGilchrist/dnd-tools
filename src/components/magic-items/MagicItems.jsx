@@ -2,10 +2,15 @@ import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMagicItems } from '../../data/dataServiceHooks';
 import { scrollIntoView } from '../../data/utils';
-import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
+import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
+import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
+import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
+import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
+import EmptyFilterState from '../common/EmptyFilterState';
+import StateMessage from '../common/StateMessage';
 import MagicItemCard from '../common/MagicItemCard';
 import MagicItemSections from '../common/MagicItemSections';
-import { normalizeMagicItem2024 } from '../adapters/magicItemAdapters';
+import { normalizeMagicItem } from '../adapters/magicItemAdapters';
 import MagicItems2024FilterForm from '../2024/magic-items/MagicItems2024FilterForm';
 
 const defaultFilter = {
@@ -16,18 +21,62 @@ const defaultFilter = {
     type: 'All'
 };
 
+// Filter predicate — handles both 5e and 2024 item shapes. Module-level
+// (filter passed in) like the equipment lane's showEquipmentItem, to keep
+// the component function within the eslint max-lines-per-function cap.
+function showMagicItem(magicItem, filter) {
+    // Attunement filter
+    if (filter.attunement !== 'All' && (
+        (filter.attunement === 'Required' && !magicItem.requiresAttunement) ||
+        (filter.attunement === 'Not Required' && magicItem.requiresAttunement)
+    )) {
+        return false;
+    }
+
+    // Bookmarked filter — shared All / Bookmarked Only / Not Bookmarked
+    // semantics (mirrors useMonsterFilter.showMonster; the legacy persisted
+    // 'Bookmarked' value keeps its Bookmarked Only meaning)
+    if (!matchesBookmarkedFilter(magicItem.bookmarked, filter.bookmarked)) {
+        return false;
+    }
+
+    // Name filter (case-insensitive)
+    if (filter.name !== '' && !magicItem.name.toLowerCase().includes(filter.name.toLowerCase())) {
+        return false;
+    }
+
+    // Rarity filter (case-insensitive for 2024 compatibility)
+    if (filter.rarity !== 'All' && magicItem.rarity) {
+        if (magicItem.rarity.toLowerCase() !== filter.rarity.toLowerCase()) {
+            return false;
+        }
+    } else if (filter.rarity !== 'All' && !magicItem.rarity) {
+        return false;
+    }
+
+    // Type filter (case-insensitive for 2024 compatibility)
+    if (filter.type !== 'All' && magicItem.type) {
+        if (magicItem.type.toLowerCase() !== filter.type.toLowerCase()) {
+            return false;
+        }
+    } else if (filter.type !== 'All' && !magicItem.type) {
+        return false;
+    }
+
+    return true;
+}
+
 /**
  * Unified MagicItems component that works with both 5e and 2024 rule versions.
  * Uses version-aware data fetching, filter persistence, and bookmarks.
  * Conditionally renders the appropriate filter form and normalizes items
  * based on the active rule version.
  */
-// eslint-disable-next-line max-lines-per-function
 function MagicItems() {
     const [searchParams, setSearchParams] = useSearchParams();
 
     // Fetch the consolidated magic items list
-    const { data: magicItemsData, loading: magicItemsLoading } = useMagicItems();
+    const { data: magicItemsData, loading: magicItemsLoading, error: magicItemsError, retry: retryMagicItemsData } = useMagicItems();
 
     // Storage keys
     const filterKey = LOCAL_STORAGE_KEYS.MAGIC_ITEMS_FILTER;
@@ -38,7 +87,12 @@ function MagicItems() {
         const savedFilter = getLocalStorageItem(filterKey);
         if (savedFilter) {
             try {
-                return sanitizeFilter(defaultFilter, savedFilter);
+                const sanitized = sanitizeFilter(defaultFilter, savedFilter);
+                // Normalize the legacy pre-refactor 'Bookmarked' value to
+                // 'true' (same Bookmarked Only meaning) so the select and
+                // the predicate agree; the mount-time save below persists
+                // the normalized value.
+                return { ...sanitized, bookmarked: normalizeBookmarkedFilterValue(sanitized.bookmarked) };
             } catch (e) {
                 console.error('Error parsing saved filter:', e);
             }
@@ -57,17 +111,7 @@ function MagicItems() {
     }, [saveFilterToStorage]);
 
     // Bookmarked indexes state with localStorage persistence
-    const [bookmarkedIndexes, setBookmarkedIndexes] = useState(() => {
-        const saved = getLocalStorageItem(bookmarkedKey);
-        if (saved) {
-            try {
-                return saved;
-            } catch (e) {
-                console.error('Error parsing bookmarked items:', e);
-            }
-        }
-        return [];
-    });
+    const [bookmarkedIndexes, setBookmarkedIndexes] = useState(() => getLocalStorageList(bookmarkedKey));
 
     const [shownCard, setShownCard] = useState('');
 
@@ -119,46 +163,19 @@ function MagicItems() {
         }
     }, [setSearchParams]);
 
-    // Filter predicate - handles both 5e and 2024 item shapes
-    const showMagicItem = useCallback((magicItem) => {
-        // Attunement filter
-        if (filter.attunement !== 'All' && (
-            (filter.attunement === 'Required' && !magicItem.requiresAttunement) ||
-            (filter.attunement === 'Not Required' && magicItem.requiresAttunement)
-        )) {
-            return false;
-        }
+    // Deep-link target hidden by the active filter(s): surface a notice with
+    // a user-initiated reveal instead of a silent no-op. Filters are never
+    // changed on load — only when the user clicks Reveal.
+    const hiddenTarget = useHiddenDeepLinkTarget(processedItems.index, magicItems, (item) => showMagicItem(item, filter));
 
-        // Bookmarked filter
-        if (filter.bookmarked !== 'All' && !magicItem.bookmarked) {
-            return false;
-        }
+    // Canonical-defaults reset (deep-link Reveal + filter-empty Reset button);
+    // the change-save effect persists it.
+    const resetFilters = () => setFilter({ ...defaultFilter });
 
-        // Name filter (case-insensitive)
-        if (filter.name !== '' && !magicItem.name.toLowerCase().includes(filter.name.toLowerCase())) {
-            return false;
-        }
-
-        // Rarity filter (case-insensitive for 2024 compatibility)
-        if (filter.rarity !== 'All' && magicItem.rarity) {
-            if (magicItem.rarity.toLowerCase() !== filter.rarity.toLowerCase()) {
-                return false;
-            }
-        } else if (filter.rarity !== 'All' && !magicItem.rarity) {
-            return false;
-        }
-
-        // Type filter (case-insensitive for 2024 compatibility)
-        if (filter.type !== 'All' && magicItem.type) {
-            if (magicItem.type.toLowerCase() !== filter.type.toLowerCase()) {
-                return false;
-            }
-        } else if (filter.type !== 'All' && !magicItem.type) {
-            return false;
-        }
-
-        return true;
-    }, [filter]);
+    const revealHiddenTarget = () => {
+        resetFilters();
+        requestAnimationFrame(() => scrollIntoView(shownCard));
+    };
 
     // Bookmark change handler with version-aware persistence
     const handleBookmarkChange = useCallback((index, isBookmarked) => {
@@ -175,8 +192,8 @@ function MagicItems() {
 
     // Memoized filtered items
     const filteredItems = useMemo(
-        () => magicItems.filter(showMagicItem),
-        [magicItems, showMagicItem]
+        () => magicItems.filter((item) => showMagicItem(item, filter)),
+        [magicItems, filter]
     );
 
     // Process URL index when data is available
@@ -192,8 +209,22 @@ function MagicItems() {
         return <div className="list"><div>Loading magic items...</div></div>;
     }
 
+    // A failed data fetch is NOT a silent empty list — distinct error state
+    // + retry action (bug-data-fetch-failure-silent-empty-state).
+    if (magicItemsError) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load magic items" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retryMagicItemsData}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
+    }
+
     // Normalize using the consolidated (2024-style) data shape
-    const normalizeItem = normalizeMagicItem2024;
+    const normalizeItem = normalizeMagicItem;
     const sectionRenderers = MagicItemSections;
 
     // Filter form component
@@ -206,11 +237,25 @@ function MagicItems() {
                 setFilter={setFilter}
             />
 
+            {hiddenTarget && (
+                <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />
+            )}
+
             <div className="list">
+                {/* Genuine zero-match: same empty-state UX as the spells lane.
+                    Renders only after the loading/error early returns. Suppressed
+                    while the hidden-target notice shows — its Reveal already
+                    resets the filters (one reset affordance per screen). */}
+                {filteredItems.length === 0 && !hiddenTarget && (
+                    <EmptyFilterState subject="magic items" onReset={resetFilters} />
+                )}
                 {filteredItems.map((magicItem) => {
                     const normalizedItem = normalizeItem(magicItem);
                     return (
-                        <div key={magicItem.index} id={magicItem.index} data-item-index={magicItem.index}>
+                        /* No id here: the inner MagicItemCard carries
+                           id={magicItem.index}; duplicating it on the wrapper
+                           is invalid HTML (d83b305 pattern). */
+                        <div key={magicItem.index} data-item-index={magicItem.index}>
                             <MagicItemCard
                                 magicItem={normalizedItem}
                                 expand={shownCard === magicItem.index}

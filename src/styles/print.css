@@ -1,0 +1,89 @@
+/*
+ * print.css — handout-friendly print stylesheet (Plan 03, item 5).
+ * Mirrors dnd-campaign-suite's print intent: black-on-white, chrome hidden,
+ * blocks kept intact across page breaks.
+ *
+ * Selectors are `body`-prefixed so they outrank component class rules without
+ * using !important (project CSS rule forbids !important).
+ */
+@media print {
+    @page {
+        margin: 0.375in;
+    }
+
+    :root {
+        --color-header: black;
+        --color-header-inner: black;
+        --color-main: black;
+        --color-body: black;
+        --color-section-heading: black;
+        --color-band-heading: black;
+        --color-text: black;
+        --color-text-secondary: black;
+        --background-color-main: #fff;
+        --background-color-body: #fff;
+        --background-color-card: #fff;
+        --background-color-card-hover: #fff;
+        --border-color: #999;
+        --border-color-light: #999;
+        font-size: 12px;
+    }
+
+    body {
+        padding-top: 0;
+        background-color: #fff;
+    }
+
+    /* Hide interactive chrome: navbar, filters, search/version/theme controls */
+    body .no-print,
+    body .navbar,
+    body .navTop-dropdown-spell-version,
+    body .filter-form,
+    body form {
+        display: none;
+    }
+
+    /* Card-level interactive controls never belong in a handout: the
+     * Known/Prepared/Bookmarked checkbox groups (spell, monster, magic-item
+     * and equipment cards) and the locations Image button. Hiding the whole
+     * .form-check wrapper — not just the input — also removes the orphan
+     * labels. Body prefix outranks component rules without !important. */
+    body .card .form-check,
+    body .card button {
+        display: none;
+    }
+
+    body .force-print {
+        display: block;
+    }
+
+    /* Cards print on white with black ink */
+    body .card,
+    body .card-header,
+    body .card-body {
+        background-color: #fff;
+        color: #000;
+        box-shadow: none;
+    }
+
+    body .card-title,
+    body .card-header > div > i,
+    body .card-header > div > span {
+        color: #000;
+    }
+
+    /* Keep logical blocks together and headings with their content */
+    body .card,
+    body .card-body {
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    body .card-header,
+    body h1,
+    body h2,
+    body h3 {
+        page-break-after: avoid;
+        break-after: avoid;
+    }
+}

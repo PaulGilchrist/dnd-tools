@@ -57,11 +57,10 @@ src/
   components/
     common/        → shared UI (MonsterCard, SpellCard, MagicItemCard, etc.)
     spells/        → spell browser (4 files)
-    monsters/      → monster tools (22 files: search, lore, encounter builder)
+    monsters/      → monster tools (21 files: search, lore)
     magic-items/   → magic items browser (8 files)
     equipment-items/ → equipment browser (8 files)
     rules/         → rules reference (30 files: classes, feats, races, etc.)
-    names/         → name generator (5 files)
     Locations.jsx  → location browser (1 file)
     2024/          → 2024-only features: backgrounds, weapon mastery (60+ files)
 ```
