@@ -1,11 +1,15 @@
 import { Component } from 'react';
+import { useRuleVersion } from '../../context/RuleVersionContext';
 import StateMessage from './StateMessage';
 
+const SUPPORTED_RULE_VERSIONS = ['5e', '2024'];
+
 /**
- * Catches render errors below it and shows a recoverable error state
- * (Plan 03, item 8) instead of a blank screen.
+ * Inner catcher: renders children, or a recoverable error state (Plan 03,
+ * item 8) when a descendant throws. Internal error details are logged to
+ * the console — the UI only shows friendly copy.
  */
-class ErrorBoundary extends Component {
+class ErrorBoundaryCatcher extends Component {
     constructor(props) {
         super(props);
         this.state = { error: null };
@@ -15,26 +19,51 @@ class ErrorBoundary extends Component {
         return { error };
     }
 
-    render() {
-        if (this.state.error) {
-            return (
-                <StateMessage
-                    type="error"
-                    title="Something went wrong"
-                    message={String(this.state.error?.message || this.state.error)}
-                >
-                    <button
-                        type="button"
-                        className="btn btn-sm btn-outline-primary"
-                        onClick={() => this.setState({ error: null })}
-                    >
-                        Try again
-                    </button>
-                </StateMessage>
-            );
-        }
-        return this.props.children;
+    componentDidCatch(error, errorInfo) {
+        console.error('ErrorBoundary caught an error:', error, errorInfo?.componentStack);
     }
+
+    render() {
+        if (!this.state.error) {
+            return this.props.children;
+        }
+
+        const unsupportedVersion = !SUPPORTED_RULE_VERSIONS.includes(this.props.ruleVersion);
+        return (
+            <StateMessage
+                type="error"
+                title="Something went wrong"
+                message={
+                    unsupportedVersion
+                        ? 'This page cannot be displayed with the currently selected rule version. Choose 5e or 2024 in the navigation above and the page will load automatically.'
+                        : 'An unexpected error occurred while displaying this page. Please try again.'
+                }
+            >
+                <button
+                    type="button"
+                    className="btn btn-sm btn-outline-primary"
+                    onClick={() => this.setState({ error: null })}
+                >
+                    Try again
+                </button>
+            </StateMessage>
+        );
+    }
+}
+
+/**
+ * Error boundary for the routed content (src/App.jsx). Keying the catcher on
+ * the rule version resets a caught error whenever the version changes, so
+ * switching to a supported version in the nav recovers automatically — no
+ * "Try again" click needed. "Try again" still retries a genuine crash.
+ */
+function ErrorBoundary({ children }) {
+    const { ruleVersion } = useRuleVersion();
+    return (
+        <ErrorBoundaryCatcher key={ruleVersion} ruleVersion={ruleVersion}>
+            {children}
+        </ErrorBoundaryCatcher>
+    );
 }
 
 export default ErrorBoundary;
