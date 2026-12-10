@@ -7,6 +7,7 @@ import NavTop from './components/NavTop'
 import ErrorBoundary from './components/common/ErrorBoundary'
 import BackToTop from './components/common/BackToTop'
 import CommandPalette from './components/common/CommandPalette'
+import NotFound from './components/common/NotFound'
 import './App.css'
 
 // Lazy-loaded route components
@@ -90,6 +91,9 @@ function App() {
                         <Route path="/2024/races" element={<Navigate to="/rules/races" replace />} />
                         <Route path="/2024/rules/feats" element={<Navigate to="/rules/feats" replace />} />
                         <Route path="/2024/feats" element={<Navigate to="/rules/feats" replace />} />
+
+                        {/* Catch-all: unknown routes get a "Page not found" state */}
+                        <Route path="*" element={<NotFound />} />
                     </Routes>
                     </Suspense>
                     </ErrorBoundary>
