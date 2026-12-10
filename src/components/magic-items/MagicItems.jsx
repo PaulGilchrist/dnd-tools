@@ -243,8 +243,10 @@ function MagicItems() {
 
             <div className="list">
                 {/* Genuine zero-match: same empty-state UX as the spells lane.
-                    Renders only after the loading/error early returns. */}
-                {filteredItems.length === 0 && (
+                    Renders only after the loading/error early returns. Suppressed
+                    while the hidden-target notice shows — its Reveal already
+                    resets the filters (one reset affordance per screen). */}
+                {filteredItems.length === 0 && !hiddenTarget && (
                     <EmptyFilterState subject="magic items" onReset={resetFilters} />
                 )}
                 {filteredItems.map((magicItem) => {

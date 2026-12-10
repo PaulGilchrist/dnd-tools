@@ -63,4 +63,3 @@ Seeds for the next `e2e-explore` cycle:
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **2026-12-10**: When a deep-link target is hidden by filters that also produce zero matches, BOTH `DeepLinkHiddenNotice` ("Reveal resets them") and `EmptyFilterState` ("Reset filters") render — two competing reset affordances for the same situation. Suggested: suppress `EmptyFilterState` while the hidden-target notice shows (lane components: `Spells.jsx` et al.).

@@ -272,6 +272,33 @@ describe('Spells — deep-link hidden by filters notice', () => {
     // silently rewritten on load
     expect(setLocalStorageItem).toHaveBeenCalledWith('spellFilter', expect.objectContaining({ name: '' }));
   });
+
+  it('suppresses the empty state while the notice shows — the zero-match filter also hides the target', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return nameFilter('zzqx'); // hides wall-of-fire AND matches nothing
+      return null;
+    });
+
+    render(spellsWithTarget());
+
+    // Exactly one reset affordance: the notice's Reveal. Pre-fix, EmptyFilterState
+    // rendered alongside it — two competing resets for the same situation.
+    expect(screen.getByTestId('deep-link-hidden-notice')).toBeInTheDocument();
+    expect(screen.queryByText('No spells match your filters')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /reset filters/i })).not.toBeInTheDocument();
+  });
+
+  it('renders the empty state for a zero-match filter with no deep-link target (suppression is notice-conditional)', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return nameFilter('zzqx');
+      return null;
+    });
+
+    render(spellsElement());
+
+    expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+    expect(screen.getByText('No spells match your filters')).toBeInTheDocument();
+  });
 });
 
 // Regression: cross-version deep links were a silent no-op — a target that

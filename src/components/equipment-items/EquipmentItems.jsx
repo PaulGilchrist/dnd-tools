@@ -163,6 +163,11 @@ function EquipmentItems() {
         : null;
     const versionGatedTarget = gatedItem ? { target: gatedItem, contentVersion: gatedItem.rules } : null;
 
+    // The hidden notice's own condition (the version notice wins over it): while
+    // IT shows, EmptyFilterState is suppressed — the notice's Reveal already
+    // resets the filters, so a second reset affordance would compete with it.
+    const showHiddenTargetNotice = !versionGatedTarget && Boolean(hiddenTarget);
+
     // Canonical-defaults reset (deep-link Reveal + filter-empty Reset button).
     const resetFilters = () => {
         const nextFilter = { ...DEFAULT_EQUIPMENT_FILTER };
@@ -234,13 +239,15 @@ function EquipmentItems() {
                     currentVersion={ruleVersion}
                     onSwitchVersion={switchToContentVersion}
                 />
-            ) : hiddenTarget && (
+            ) : showHiddenTargetNotice && (
                 <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />
             )}
 
             {/* Genuine zero-match: same empty-state UX as the spells lane.
-                Renders only after the loading/error early returns. */}
-            {filteredItems.length === 0 && (
+                Renders only after the loading/error early returns, and is
+                suppressed while the hidden-target notice shows (its Reveal is
+                the reset affordance for that situation). */}
+            {filteredItems.length === 0 && !showHiddenTargetNotice && (
                 <div className="list">
                     <EmptyFilterState subject="equipment items" onReset={resetFilters} />
                 </div>

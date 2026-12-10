@@ -105,8 +105,10 @@ function MonsterSearch() {
 
             {/* Genuine zero-match: same empty-state UX as the spells lane.
                 Renders only after the loading/error early returns, so a
-                failed fetch never shows it. */}
-            {filteredMonsters.length === 0 && (
+                failed fetch never shows it. Suppressed while the hidden-target
+                notice shows — its Reveal already resets the filters (one reset
+                affordance per screen). */}
+            {filteredMonsters.length === 0 && !hiddenTarget && (
                 <div className="list">
                     <EmptyFilterState subject="monsters" onReset={resetFilters} />
                 </div>

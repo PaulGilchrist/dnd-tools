@@ -856,6 +856,29 @@ describe('EquipmentItems', () => {
                 expect.objectContaining({ category: 'All', property: 'All' })
             );
         });
+
+        it('suppresses the empty state while the notice shows — the zero-match filter also hides the target', () => {
+            // The name filter both hides the target and matches nothing: the notice
+            // must be the ONLY reset affordance (pre-fix, EmptyFilterState rendered
+            // alongside it — two competing resets for the same situation).
+            seedFilter({ category: 'All', bookmarked: 'All', name: 'zzz-no-match', property: 'All', range: 'All' });
+
+            render(wrap(<EquipmentItems />));
+
+            expect(screen.getByTestId('deep-link-hidden-notice')).toBeInTheDocument();
+            expect(screen.queryByText('No equipment items match your filters')).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /reset filters/i })).not.toBeInTheDocument();
+        });
+
+        it('renders the empty state for a zero-match filter with no deep-link target (suppression is notice-conditional)', () => {
+            useSearchParams.mockReturnValue([new URLSearchParams(), vi.fn()]);
+            seedFilter({ category: 'All', bookmarked: 'All', name: 'zzz-no-match', property: 'All', range: 'All' });
+
+            render(wrap(<EquipmentItems />));
+
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            expect(screen.getByText('No equipment items match your filters')).toBeInTheDocument();
+        });
     });
 
     // Regression: cross-version deep links were a silent no-op — a target
@@ -960,6 +983,10 @@ describe('EquipmentItems', () => {
 
             expect(screen.getByTestId('version-gated-content-notice')).toBeInTheDocument();
             expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            // The version switch is NOT a filter reset — the zero-match empty
+            // state still renders alongside it: EmptyFilterState suppression is
+            // keyed to the hidden-target notice showing, not to any notice.
+            expect(screen.getByText('No equipment items match your filters')).toBeInTheDocument();
         });
     });
  });

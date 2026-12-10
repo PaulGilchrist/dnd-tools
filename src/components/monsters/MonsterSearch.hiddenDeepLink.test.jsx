@@ -192,4 +192,48 @@ describe('MonsterSearch — deep-link hidden by filters notice', () => {
             expect.objectContaining({ xpMax: 155000 })
         );
     });
+
+    it('suppresses the empty state while the notice shows — the zero-match filter also hides the target', () => {
+        // The name filter both hides the target and matches nothing: the notice
+        // must be the ONLY reset affordance (pre-fix, EmptyFilterState rendered
+        // alongside it — two competing resets for the same situation).
+        localStorageModule.__getMockStore().monsterFilter = {
+            bookmarked: 'All',
+            challengeRatingMin: 0,
+            challengeRatingMax: 30,
+            name: 'zzz-no-match',
+            size: 'All',
+            type: 'All',
+            xpMin: 0,
+            xpMax: 150000,
+        };
+
+        renderWithIndex('adult-red-dragon');
+
+        expect(screen.getByTestId('deep-link-hidden-notice')).toBeInTheDocument();
+        expect(screen.queryByText('No monsters match your filters')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /reset filters/i })).not.toBeInTheDocument();
+    });
+
+    it('renders the empty state for a zero-match filter with no deep-link target (suppression is notice-conditional)', () => {
+        localStorageModule.__getMockStore().monsterFilter = {
+            bookmarked: 'All',
+            challengeRatingMin: 0,
+            challengeRatingMax: 30,
+            name: 'zzz-no-match',
+            size: 'All',
+            type: 'All',
+            xpMin: 0,
+            xpMax: 150000,
+        };
+
+        render(
+            <MemoryRouter initialEntries={['/monsters/search']}>
+                <MonsterSearch />
+            </MemoryRouter>
+        );
+
+        expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+        expect(screen.getByText('No monsters match your filters')).toBeInTheDocument();
+    });
 });

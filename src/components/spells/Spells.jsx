@@ -96,6 +96,8 @@ function Spells() {
     // filter-reset Reveal cannot uncover it — otherwise DeepLinkHiddenNotice.
     const versionGatedTarget = useVersionGatedDeepLinkTarget(shownCard, spells, ruleVersion, 'spells');
     const hiddenTarget = useHiddenDeepLinkTarget(shownCard, spells, (spell) => filterSpells(filter, spell));
+    // The hidden notice's own condition: while it shows, EmptyFilterState is suppressed — its Reveal already resets the filters (one reset affordance per screen).
+    const showHiddenTargetNotice = !versionGatedTarget && Boolean(hiddenTarget);
 
     const revealHiddenTarget = () => {
         setFilter({ ...DEFAULT_SPELL_FILTER });
@@ -200,13 +202,13 @@ function Spells() {
                     currentVersion={ruleVersion}
                     onSwitchVersion={switchToContentVersion}
                 />
-            ) : hiddenTarget && (
+            ) : showHiddenTargetNotice && (
                 <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />
             )}
 
             {/* Spells List */}
             <div className="list">
-                {filteredSpells.length === 0 && (
+                {filteredSpells.length === 0 && !showHiddenTargetNotice && (
                     <EmptyFilterState subject="spells" onReset={() => setFilter({ ...DEFAULT_SPELL_FILTER })} />
                 )}
                 {filteredSpells.map((spell) => (

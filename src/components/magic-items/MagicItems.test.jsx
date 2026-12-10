@@ -343,6 +343,33 @@ describe('MagicItems', () => {
             // NOT silently rewritten on load
             expect(mockSetLocalStorageItem).toHaveBeenCalledWith('magicItemsFilter', expect.objectContaining({ name: '' }));
         });
+
+        it('suppresses the empty state while the notice shows — the zero-match filter also hides the target', () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return nameFilter('zzqx'); // hides item1 AND matches nothing
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />, ['/magic-items?index=item1']);
+
+            // Exactly one reset affordance: the notice's Reveal (pre-fix,
+            // EmptyFilterState rendered alongside it).
+            expect(screen.getByTestId('deep-link-hidden-notice')).toBeInTheDocument();
+            expect(screen.queryByText('No magic items match your filters')).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /reset filters/i })).not.toBeInTheDocument();
+        });
+
+        it('renders the empty state for a zero-match filter with no deep-link target (suppression is notice-conditional)', () => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'magicItemsFilter') return nameFilter('zzqx');
+                return null;
+            });
+
+            renderWithRouter(<MagicItems />, ['/magic-items']);
+
+            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            expect(screen.getByText('No magic items match your filters')).toBeInTheDocument();
+        });
     });
 
     describe('bookmarks', () => {
