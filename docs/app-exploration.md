@@ -65,5 +65,3 @@ Seeds for the next `e2e-explore` cycle (run 10's five targets ALL closed by run 
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **2026-12-10 (run 11) — Monster-lore transient group flash (13 → 14 groups)** — `MonsterLore.jsx` copies hook data into `monsters`/`monsterSubtypes` state inside an effect (lines ~99-105), so the first render after data loads derives `groupSubtypesByType` from the EMPTY state copies: 13 type-array groups render, then the subtype-derived Ooze group appears a tick later (observed live run 11 as a 13→14 census change between two reads ~seconds apart; the deep-link effect already derives groups directly from hook data at line ~114). Suggested approach: drop the state copies and derive `typeGroups` from `monstersData`/`subtypesData`/`monsterTypesData` in render (the deep-link path proves the derivation is pure) — removes the flash and a render cycle. Cosmetic only.

@@ -60,8 +60,6 @@ function TypeGroupCard2024({ typeGroup, shownSubtype, showSubtype, shownCard, sh
 }
 
 function MonsterLore() {
-    const [monsters, setMonsters] = useState([]);
-    const [monsterSubtypes, setMonsterSubtypes] = useState([]);
     const [shownCard, setShownCard] = useState('');
     const [shownSubtype, setShownSubtype] = useState('');
     const [shownMonster, setShownMonster] = useState('');
@@ -97,13 +95,6 @@ function MonsterLore() {
     }, [shownSubtype, setSearchParams]);
 
     useEffect(() => {
-        if (monstersData && monstersData.length > 0) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect
-            setMonsters(monstersData);
-        }
-
-        if (subtypesData) setMonsterSubtypes(subtypesData);
-
         // Deep link: expand the group/subtype/monster referenced by ?index= and scroll to it.
         // The URL may carry a data index ('dragon') or the title-case display name the app
         // writes on click ('Dragon') — normalize both sides before matching, then store the
@@ -114,6 +105,7 @@ function MonsterLore() {
                 const typeGroups = groupSubtypesByType(subtypesData, monstersData, monsterTypesData);
                 for (const typeGroup of typeGroups) {
                     if (normalizeType(typeGroup.type) === normalizedIndex) {
+                        // eslint-disable-next-line react-hooks/set-state-in-effect
                         setShownSubtype(typeGroup.type);
                         scrollIntoView(typeGroup.type);
                         break;
@@ -151,8 +143,12 @@ function MonsterLore() {
     const isLoading = monstersLoading || subtypeLoading || subtypesLoading;
     if (isLoading) return <div className="list"><div className="hidden">Loading monster lore...</div></div>;
 
-    // Grouped structure (Type -> Subtypes -> Monsters)
-    const typeGroups = groupSubtypesByType(monsterSubtypes, monsters, monsterTypesData);
+    // Grouped structure (Type -> Subtypes -> Monsters), derived in render straight
+    // from the hook data — the same pure derivation the deep-link effect above uses.
+    // (The former effect-copied state renders delayed the subtype-derived group by
+    // one tick — a transient 13-group flash before the Ooze group appeared.) The
+    // `|| []` fallbacks preserve the state copies' null-safety for not-loaded data.
+    const typeGroups = groupSubtypesByType(subtypesData || [], monstersData || [], monsterTypesData || []);
     return (
         <>
             {/* Lane page heading — the rules-lane .page-header + h1.card-title
