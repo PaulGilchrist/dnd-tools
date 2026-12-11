@@ -467,6 +467,42 @@ function checkDiceNotationTypos(data, file) {
     });
 }
 
+// ─── Rule: internal authoring metadata in monsters.json prose ──────────────────────
+// The bug-upstream-monster-internal-metadata-leaks class: engine/QA references that were
+// embedded in RENDERED prose and shipped as if they were game text — MA-####/CLA-####
+// ticket IDs, "(no X consumer)" app-implementation notes, standalone `te` effect-key
+// tokens, and "picker" modeling language. Stripped upstream (dnd-campaign-suite 904314a,
+// 187 values); this rule is the regression lock on the synced side. Two exclusions, both
+// verified against the whole synced corpus post-fix (zero findings, no false positives —
+// every remaining hit of these patterns lives in an excluded subtree): `automation.*` is
+// never rendered (the adapter strips it) and still carries internal jargon by design;
+// `te_grants` holds structured effect keys, not prose. Scoped to monsters.json — the
+// leak class was confirmed there; a bare `\bte\b` or `picker` hit in another dataset has
+// not been vetted as illegitimate.
+const INTERNAL_METADATA_PATTERNS = [
+    { name: 'ticket-id', re: /\b(?:MA|CLA)-\d{4}\b/g },
+    { name: 'consumer-note', re: /\(no [a-z -]+ consumer\)/gi },
+    { name: 'te-token', re: /(?<![A-Za-z0-9_])te(?![A-Za-z0-9_])/g },
+    { name: 'picker-note', re: /\bpicker\b/gi },
+];
+
+function checkInternalMetadataLeaks(data, file) {
+    if (file !== 'monsters.json') return;
+    walk(data, (key, value, path) => {
+        if (typeof value !== 'string') return;
+        if (path.includes('automation') || path.includes('te_grants')) return;
+        // `walk` passes the ANCESTOR path, so the key has to be appended here.
+        const where = [...path, key].join('.');
+        for (const p of INTERNAL_METADATA_PATTERNS) {
+            const match = value.match(p.re);
+            if (match) {
+                const unique = [...new Set(match)];
+                add('internal-metadata-leak', file, `${where} [${p.name}]: ${unique.slice(0, 3).join(', ')}`);
+            }
+        }
+    });
+}
+
 // ─── Rule: soft-hyphen corruption — an invisible U+00AD smuggled into text ────────
 // A soft hyphen is an invisible line-break hint that editors render as nothing, so it
 // survives copy/paste into prose and then reads as a lost letter or a stray space
@@ -528,6 +564,7 @@ async function main() {
         checkUnknownSkills(data, file);
         checkOcrSuspect(data, file);
         checkDiceNotationTypos(data, file);
+        checkInternalMetadataLeaks(data, file);
         checkSoftHyphen(data, file);
         checkDuplicateListValues(data, file);
     });
