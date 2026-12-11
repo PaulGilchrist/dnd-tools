@@ -8,6 +8,7 @@ vi.mock('../../hooks/usePlayerClassLogic', () => ({
     if (!playerClass) {
       return {
         isExpanded: false,
+        setIsExpanded: vi.fn(),
         shownLevel: 0,
         shownSubclass: '',
         getNameString: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock('../../hooks/usePlayerClassLogic', () => ({
     }
     return {
       isExpanded: true,
+      setIsExpanded: vi.fn(),
       shownLevel: 0,
       shownSubclass: '',
       getNameString: vi.fn(() => 'Strength, Dexterity'),

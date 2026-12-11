@@ -125,6 +125,9 @@ export function usePlayerClassLogic(playerClass, initialShownLevel = 0, shownSub
 
     return {
         isExpanded,
+        // Exported so the component can sync this state to the lane's URL-derived
+        // `expand` prop (SpellCard/MagicItemCard pattern — see PlayerClass.jsx).
+        setIsExpanded,
         shownLevel,
         shownSubclass,
         getNameString,

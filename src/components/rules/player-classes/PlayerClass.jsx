@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { usePlayerClassLogic } from '../../../hooks/usePlayerClassLogic';
 import PlayerClassHeader from './PlayerClassHeader';
 import PlayerClassBasicInfo from './PlayerClassBasicInfo';
@@ -11,6 +12,7 @@ import PlayerClassSubclasses from './PlayerClassSubclasses';
 function PlayerClass({ playerClass, expand, onExpand, shownSubclass = '', onShowSubclass }) {
     const {
         isExpanded,
+        setIsExpanded,
         shownLevel,
         getNameString,
         getPrerequisites,
@@ -20,6 +22,18 @@ function PlayerClass({ playerClass, expand, onExpand, shownSubclass = '', onShow
         classFeatures,
         subclassFeatures
     } = usePlayerClassLogic(playerClass, expand ? 1 : 0, shownSubclass);
+
+    // Sync hook-local expansion to the lane's URL-derived prop (SpellCard/
+    // MagicItemCard pattern): the state is seeded ONCE at mount from `expand`, so
+    // without this the previous card stayed expanded when the lane's ?index= moved
+    // to another class (dual-expansion divergence — the cold deep-link initializer
+    // is untouched: on first render prop and state already agree). setIsExpanded is
+    // the hook's raw useState setter (stable), listed for exhaustive-deps.
+    useEffect(() => {
+        if (expand !== isExpanded) {
+            setIsExpanded(expand);
+        }
+    }, [expand, isExpanded, setIsExpanded]);
 
     // Forward the onExpand callback from parent
     const handleToggle = () => {
