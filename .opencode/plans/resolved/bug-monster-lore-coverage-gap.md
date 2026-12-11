@@ -40,7 +40,7 @@ Two directions, upstream's call:
 
 ## Resolution
 
-**Outcome: UPSTREAM — fix belongs in dnd-campaign-suite.** Independently re-verified 2026-12-12 (live repro + offline recomputation + code-contract read); no dnd-tools source, test, or data files changed. The original diagnosis is CONFIRMED in every material particular, with one transcription correction and two additional findings.
+**Outcome: REJECTED — BY DESIGN (owner verdict, Paul).** Not every monster has its own lore: the curated arrays in `monster-types.json` / `monster-subtypes.json` are the AUTHORITATIVE definition of which monsters have lore, and the lane intentionally renders only what they list. The "160 of 636 unreachable" coverage gap is the design working as intended; `?index=` on an unlisted monster is a silent no-op per the lane's documented garbage-index contract. No dnd-tools source, test, or data files changed; NO upstream action items — the previously drafted dnd-campaign-suite fix list is VOID. The mechanics were independently verified before the verdict (below) — those facts stand as historical record; only the bug framing is rejected. **Do not re-file**: coverage gaps between `monsters.json` and the lore arrays are not bugs.
 
 ### Verification performed
 
@@ -65,21 +65,6 @@ Two directions, upstream's call:
 - **The Kuo-toa subtype renders NOTHING at all** — its `monsters` array is 100% dead refs (`kuotoa-archpriest`/`kuotoa-monitor`/`kuotoa-whip`), so `groupSubtypesByType` Phase 1 skips it entirely (zero resolved monsters → `return`); the subtype card never renders and `resolveParentType` never sees it. Dead refs can hide a whole subtype, not just individual monsters.
 - **`bronze-dragons` (Dragon type array) is redundant, not load-bearing** — all four real bronze-dragon indices (`adult-bronze-dragon`, `ancient-bronze-dragon`, `young-bronze-dragon`, `bronze-dragon-wyrmling`) are ALREADY reachable via the Dragon type array and the Bronze Dragons subtype. Upstream decision: drop the dead entry, or replace it with a specific intended member; dropping is semantically safe since nothing is lost.
 
-### Upstream fix list (dnd-campaign-suite)
-
-Defective files: `monster-types.json` + `monster-subtypes.json` (+ a normalization candidate in `monsters.json`).
-
-1. **Repair the 6 dead indices** (both files where applicable):
-   - `kuotoa-archpriest` → `kuo-toa-archpriest` (monster-types.json Aberration array AND monster-subtypes.json Kuo-toa subtype)
-   - `kuotoa-whip` → `kuo-toa-whip` (same two locations)
-   - `kuotoa-monitor` → `kuo-oa-monitor` (same two locations — note the target keeps the odd hyphenation below)
-   - `bullywugs` → `bullywug` (monster-types.json Fey array, line 324)
-   - `-wisp` → `wisp` (monster-types.json Undead array)
-   - `bronze-dragons` → drop (all intended members already covered) or replace with the intended specific member — upstream's call
-2. **Complete the 160 missing `monsters` arrays** — add each unreachable monster to its authoritative type array. The monsters' own `type` field suggests placement, but normalize the 31-string dirty vocabulary first (case variants like `Aberration`/`aberration`, `humanoid (any race)`, `Swarm`, `swarm of Tiny beasts`, `humanoid (thri-kreen)`).
-3. **Normalization candidate in `monsters.json`**: the index `kuo-oa-monitor` is hyphenation-inconsistent with its siblings (`kuo-toa`, `kuo-toa-archpriest`, `kuo-toa-whip` — the "t" is missing between "oa" and "monitor"); this inconsistency is the likely source of the `kuotoa-*` drift in the arrays. Normalizing it to `kuo-toa-monitor` upstream would prevent recurrence — but any rename must be applied consistently with the array fixes above.
-4. **Worth proposing upstream**: a data-quality check script (like `scripts/check-data-*.mjs`) asserting "every `monsters.json` index appears in exactly one type array OR one subtype, and every array reference resolves" would have caught both defect classes at sync time.
-
 ### How verified
 
-Repro steps re-run live (drow no-op reproduced, dragon control expands, bullywug no-op confirms the typo consequence); coverage numbers recomputed offline against the JSON (476/636 reachable, 160 unreachable, 9 dead occurrences / 6 unique strings); `src/utils/monsterGrouping.js` read to confirm the app-side contract. `git status --porcelain public/data/` clean — no data touched. No tests/lint run (no code changed). Bug file stays in `.opencode/plans/` pending the upstream sync; re-verification recipe is priority-target #1 in `docs/app-exploration.md` (expect 636/636 reachable, 0 dead indices, and `?index=drow` expanding + landing after the sync).
+Repro steps re-run live (drow no-op reproduced, dragon control expands, bullywug no-op confirms the typo consequence); coverage numbers recomputed offline against the JSON (476/636 reachable, 160 unreachable, 9 dead occurrences / 6 unique strings); `src/utils/monsterGrouping.js` read to confirm the app-side contract. `git status --porcelain public/data/` clean — no data touched. No tests/lint run (no code changed). Bug file moved to `resolved/` per the owner's rejection verdict — there is no pending upstream sync to verify and no re-probe recipe; the dead-ref facts above are recorded as historical data only.
