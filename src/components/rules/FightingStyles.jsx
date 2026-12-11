@@ -1,4 +1,5 @@
 import { useFightingStyles } from '../../data/dataService';
+import { slugify } from '../../utils/slug';
 import Only5eContentNotice from '../common/Only5eContentNotice';
 import StateMessage from '../common/StateMessage';
 
@@ -47,7 +48,10 @@ function FightingStyles() {
                 <div className="page-description">A fighting style is a specialization granted by classes such as the Fighter, Ranger and Paladin. It modifies how you attack, defend or move. Unless the description says otherwise, you cannot take the same style more than once.</div>
             </div>
             {styles.map((style) => (
-                <div key={style.name} className="fighting-style-item" id={style.name}>
+                // id is slugify(name) (same convention as Maneuver2024/Feat2024): raw display
+                // names carry whitespace, which is invalid in an HTML id and unreachable via
+                // plain CSS selectors. The display name still renders verbatim below.
+                <div key={style.name} className="fighting-style-item" id={slugify(style.name)}>
                     <div className="fighting-style-name">{style.name}</div>
                     <div className="fighting-style-description">{style.description}</div>
                 </div>

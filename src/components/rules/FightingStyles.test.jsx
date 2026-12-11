@@ -15,9 +15,12 @@ vi.mock('../../context/RuleVersionContext', () => ({
     useRuleVersion: vi.fn(() => mockRuleVersionState),
 }));
 
+// Includes a multi-word name so the id contract (slugify, whitespace-free) is
+// exercised on the hard case: 'Great Weapon Fighting' -> 'great-weapon-fighting'.
 const STYLES = [
     { name: 'Archery', description: '+2 to attack rolls with ranged weapons.' },
     { name: 'Defense', description: '+1 to AC while wearing armor.' },
+    { name: 'Great Weapon Fighting', description: 'Reroll 1s on damage dice.' },
 ];
 
 describe('FightingStyles', () => {
@@ -39,10 +42,26 @@ describe('FightingStyles', () => {
         expect(screen.getByText('Defense')).toBeInTheDocument();
     });
 
-    it('keys each entry on its name', () => {
+    // The DOM id must be slugify(name) — the repo-wide convention for name-keyed
+    // lanes (Maneuvers2024/Feat2024) — NOT the raw display name, which carries
+    // whitespace and is invalid in an HTML id (backlog 2026-12-10 run 12).
+    it('keys each entry on its slugified name — a valid whitespace-free HTML id', () => {
         const { container } = render(<FightingStyles />);
         const ids = [...container.querySelectorAll('.fighting-style-item')].map((el) => el.id);
-        expect(ids).toEqual(['Archery', 'Defense']);
+        expect(ids).toEqual(['archery', 'defense', 'great-weapon-fighting']);
+        ids.forEach((id) => expect(id).not.toMatch(/\s/));
+    });
+
+    // A slugified multi-word id must resolve via getElementById (exact,
+    // case-sensitive) AND via a PLAIN CSS selector — no CSS.escape needed.
+    it('resolves a multi-word slug via getElementById and a plain CSS selector, display name preserved', () => {
+        const { container } = render(<FightingStyles />);
+        const byId = document.getElementById('great-weapon-fighting');
+        expect(byId).not.toBeNull();
+        expect(byId).toBe(container.querySelector('#great-weapon-fighting'));
+        expect(byId).toHaveClass('fighting-style-item');
+        // The display name still renders verbatim — only the id is slugified.
+        expect(byId.querySelector('.fighting-style-name')).toHaveTextContent('Great Weapon Fighting');
     });
 
     it('shows an empty message when there is no data', () => {
