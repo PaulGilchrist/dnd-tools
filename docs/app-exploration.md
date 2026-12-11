@@ -71,5 +71,3 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **2026-12-11 (run 22) — MonsterRays renders synthesized clauses AND the precomposed `save_effect` in one line** (app-side judgement call): "Charm Ray: Wisdom saving throw; 13 (3d8) psychic damage; Success: Half; the target has the Charmed condition; **13 (3d8) Psychic damage, and the target has the Charmed condition for 1 hour or until it takes damage. Success: Half damage only.**" — the second half repeats the first in print form. `PROSE_KEYS` deliberately includes both (documented), and the data's dual representation (structured fields + precomposed string) is intentional; consider suppressing the synthesized clause set when `save_effect` is present (or vice versa). Live instance: beholder Eye Rays.

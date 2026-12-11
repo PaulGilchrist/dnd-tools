@@ -1,5 +1,5 @@
 import MonsterGenericFields from './MonsterGenericFields';
-import { withRolledAverage } from '../../utils/monsterActionFormat';
+import { withRolledAverage, isAlreadyDescribed } from '../../utils/monsterActionFormat';
 import { asLabel } from '../../utils/fieldFormatters';
 
 // Keys rendered as prose clauses; everything else falls through to the generic renderer so the
@@ -21,12 +21,24 @@ const PROSE_KEYS = new Set([
 
 /**
  * One ray of a multi-ray action (Beholder and kin).
+ *
+ * The data carries each ray twice — structured fields AND a precomposed `save_effect` — so a
+ * synthesized clause is emitted only when `save_effect` does not already state it. The test is
+ * case-insensitive on both sides (the damage clause lowercases the type — "13 (3d8) psychic
+ * damage" — while save_effect prints "13 (3d8) Psychic damage") and matches the FULL clause
+ * text, so facts save_effect never states (Freezing Waves' bludgeoning damage + prone) still
+ * render. `save_effect`, `duration_note` and `zero_hp_clause` bypass this and stay verbatim.
  */
 function RayRow({ ray }) {
     if (!ray || typeof ray !== 'object') return null;
 
     const clauses = [];
-    const push = (key, text) => { if (text) clauses.push({ key, text }); };
+    const saveEffect = ray.save_effect || '';
+    const push = (key, text) => {
+        if (!text) return;
+        if (saveEffect && isAlreadyDescribed(saveEffect.toLowerCase(), text.toLowerCase())) return;
+        clauses.push({ key, text });
+    };
 
     push('save_ability', ray.save_ability ? `${ray.save_ability} saving throw` : '');
 
