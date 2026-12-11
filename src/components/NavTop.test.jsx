@@ -6,13 +6,14 @@ import NavTop from './NavTop';
 import { setLocalStorageString } from '../utils/localStorage';
 
 const mockRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
+const mockThemeState = { theme: 'dark', toggleTheme: vi.fn() };
 
 vi.mock('../context/RuleVersionContext', () => ({
     useRuleVersion: () => mockRuleVersionState,
 }));
 
 vi.mock('../context/ThemeContext', () => ({
-    useTheme: () => ({ theme: 'dark', toggleTheme: vi.fn() }),
+    useTheme: () => mockThemeState,
 }));
 
 // Spread actual so LOCAL_STORAGE_KEYS stays the REAL key strings (playbook:
@@ -27,14 +28,19 @@ vi.mock('../utils/localStorage', async () => {
     };
 });
 
-// Harness drives re-renders on toggle: the mocked useRuleVersion reads a
-// mutable state object, so setRuleVersion must mutate it AND bump React state
-// or the component never re-reads the mock (same-element bailout pitfall).
+// Harness drives re-renders on toggle: the mocked contexts read mutable state
+// objects, so the setters must mutate them AND bump React state or the
+// component never re-reads the mock (same-element bailout pitfall).
 function renderNavTop() {
     function Harness() {
         const [, setTick] = useState(0);
         mockRuleVersionState.setRuleVersion = (version) => {
             mockRuleVersionState.ruleVersion = version;
+            setTick((n) => n + 1);
+        };
+        // Mirrors the real ThemeContext toggle (dark <-> light flip).
+        mockThemeState.toggleTheme = () => {
+            mockThemeState.theme = mockThemeState.theme === 'dark' ? 'light' : 'dark';
             setTick((n) => n + 1);
         };
         return (
@@ -102,5 +108,51 @@ describe('NavTop version toggle', () => {
         expect(btn2024).toHaveAttribute('aria-pressed', 'false');
         expect(btn5e).toHaveClass('active');
         expect(btn2024).not.toHaveClass('active');
+    });
+});
+
+describe('NavTop theme toggle', () => {
+    beforeEach(() => {
+        mockThemeState.theme = 'dark';
+    });
+
+    // The accessible name IS the state cue under test — query it both by the
+    // playbook selector contract (.navTop-theme-toggle) and by role+name.
+    const getThemeButton = () => document.querySelector('.navTop-theme-toggle');
+
+    it('announces the current theme in the accessible name (dark)', () => {
+        renderNavTop();
+        const button = getThemeButton();
+        expect(button).toHaveAttribute('aria-label', 'Theme: dark');
+        expect(screen.getByRole('button', { name: 'Theme: dark' })).toBe(button);
+        // Icon swap preserved and hidden from AT
+        const icon = button.querySelector('i');
+        expect(icon).toHaveClass('fa-sun');
+        expect(icon).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    it('announces the current theme in the accessible name (light)', () => {
+        mockThemeState.theme = 'light';
+        renderNavTop();
+        const button = getThemeButton();
+        expect(button).toHaveAttribute('aria-label', 'Theme: light');
+        expect(screen.getByRole('button', { name: 'Theme: light' })).toBe(button);
+        const icon = button.querySelector('i');
+        expect(icon).toHaveClass('fa-moon');
+        expect(icon).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    it('flips the announced theme and the icon when toggling', () => {
+        renderNavTop();
+        expect(getThemeButton()).toHaveAttribute('aria-label', 'Theme: dark');
+        expect(getThemeButton().querySelector('i')).toHaveClass('fa-sun');
+
+        fireEvent.click(getThemeButton());
+        expect(getThemeButton()).toHaveAttribute('aria-label', 'Theme: light');
+        expect(getThemeButton().querySelector('i')).toHaveClass('fa-moon');
+
+        fireEvent.click(getThemeButton());
+        expect(getThemeButton()).toHaveAttribute('aria-label', 'Theme: dark');
+        expect(getThemeButton().querySelector('i')).toHaveClass('fa-sun');
     });
 });

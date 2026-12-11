@@ -124,11 +124,13 @@ function NavTop({ onOpenSearch }) {
                     >
                         <i className="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                     </button>
+                    {/* Dynamic name carries the CURRENT theme for assistive tech
+                        (the icon swap is visual-only); title keeps the action cue. */}
                     <button
                         type="button"
                         className="navTop-theme-toggle"
                         onClick={toggleTheme}
-                        aria-label="Toggle theme"
+                        aria-label={`Theme: ${theme}`}
                         title="Toggle theme"
                     >
                         <i className={`fa-solid ${theme === 'dark' ? 'fa-sun' : 'fa-moon'}`} aria-hidden="true"></i>

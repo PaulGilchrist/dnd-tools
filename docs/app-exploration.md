@@ -75,5 +75,3 @@ _(Depth legend: **deep** = multiple probe classes exercised live this cycle; **s
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **Theme toggle state not announced** *(2026-12-11 run 17)*: `.navTop-theme-toggle` carries a static `aria-label="Toggle theme"` + an icon swap (fa-sun under dark / fa-moon under light) as the ONLY state cue — no `aria-pressed` / dynamic label, so assistive tech cannot read the current theme, while the version buttons DO carry `aria-pressed="true"` on the active one. Mirror the version-button pattern (dynamic `aria-pressed` or a "Theme: dark/light" label). Files: `src/components/nav/NavTop.jsx` (theme button; version-button pattern in the same file). Non-blocking a11y polish.
