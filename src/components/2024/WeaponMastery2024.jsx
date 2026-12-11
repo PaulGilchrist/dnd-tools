@@ -1,11 +1,35 @@
+import { useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useWeaponMastery2024 } from '../../data/dataService';
-import { slugify } from '../../utils/slug';
+import { scrollIntoView } from '../../data/utils';
+import { slugify, normaliseIndexParam } from '../../utils/slug';
 import Only2024ContentNotice from '../common/Only2024ContentNotice';
 import StateMessage from '../common/StateMessage';
 import './WeaponMastery2024.css';
 
 function WeaponMastery2024() {
     const { data: weaponsData, loading: weaponsLoading, error: weaponsError, retry: retryWeapons } = useWeaponMastery2024();
+
+    // Flat-lane deep link: the command palette writes ?index=<slug> for Weapon mastery
+    // results (useSearchIndex.js), so the lane consumes the param like its card-lane
+    // siblings (Maneuvers2024 pattern) — minus the expand, since a flat item has no body.
+    // normaliseIndexParam (= slugify) keeps reads case/space tolerant, matching the
+    // races/maneuvers/backgrounds lanes.
+    const [searchParams] = useSearchParams();
+    const deepLinkTarget = normaliseIndexParam(searchParams.get('index') || '');
+
+    // Scroll to the deep-linked item once data is loaded — the effect deps include the
+    // data so the scroll fires after the items render, not during the loading state
+    // (Maneuvers2024/Races pattern). Only scroll when the target resolves against the
+    // rendered roster, so a garbage/dead ?index= is a silent no-op.
+    useEffect(() => {
+        if (weaponsData && weaponsData.length > 0 && deepLinkTarget) {
+            const target = weaponsData.find((weapon) => slugify(weapon.name) === deepLinkTarget);
+            if (target) {
+                scrollIntoView(deepLinkTarget);
+            }
+        }
+    }, [weaponsData, deepLinkTarget]);
 
     if (weaponsLoading) {
         return <div className="list"><div>Loading weapon masteries...</div></div>;

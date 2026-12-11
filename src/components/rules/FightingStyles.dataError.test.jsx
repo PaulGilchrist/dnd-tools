@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import FightingStyles from './FightingStyles';
 
 // Regression (deferred remainder of bug-data-fetch-failure-silent-empty-state):
@@ -21,6 +22,12 @@ vi.mock('../../context/RuleVersionContext', () => ({
     useRuleVersion: vi.fn(() => mockRuleVersionState),
 }));
 
+// The lane reads ?index= via useSearchParams (deep-link scroll effect — see
+// FightingStyles.deepLinkScroll.test.jsx), so every render needs a Router
+// (FightingStyles.test.jsx renderWithRouter pattern).
+const renderWithRouter = (component) =>
+    render(<MemoryRouter initialEntries={['/rules/fighting-styles']}>{component}</MemoryRouter>);
+
 describe('FightingStyles — data fetch failure', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -34,7 +41,7 @@ describe('FightingStyles — data fetch failure', () => {
     it('renders a distinct error state when the data fetch fails', () => {
         useFightingStylesState.error = new Error('The operation was aborted.');
 
-        render(<FightingStyles />);
+        renderWithRouter(<FightingStyles />);
 
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('Could not load fighting styles');
@@ -44,7 +51,7 @@ describe('FightingStyles — data fetch failure', () => {
     it('does NOT render the misleading empty message on a fetch failure', () => {
         useFightingStylesState.error = new Error('The operation was aborted.');
 
-        render(<FightingStyles />);
+        renderWithRouter(<FightingStyles />);
 
         expect(screen.queryByText(/No fighting styles found/i)).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
@@ -53,7 +60,7 @@ describe('FightingStyles — data fetch failure', () => {
     it('Try again triggers the data retry', () => {
         useFightingStylesState.error = new Error('The operation was aborted.');
 
-        render(<FightingStyles />);
+        renderWithRouter(<FightingStyles />);
 
         fireEvent.click(screen.getByRole('button', { name: /try again/i }));
         expect(useFightingStylesState.retry).toHaveBeenCalledTimes(1);
@@ -64,7 +71,7 @@ describe('FightingStyles — data fetch failure', () => {
     it('does NOT render the error state during loading', () => {
         useFightingStylesState.loading = true;
 
-        render(<FightingStyles />);
+        renderWithRouter(<FightingStyles />);
 
         expect(screen.getByText(/Loading fighting styles/)).toBeInTheDocument();
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -77,7 +84,7 @@ describe('FightingStyles — data fetch failure', () => {
     it('marks the "Try again" button no-print so it stays out of print output', () => {
         useFightingStylesState.error = new Error('The operation was aborted.');
 
-        render(<FightingStyles />);
+        renderWithRouter(<FightingStyles />);
 
         expect(screen.getByRole('button', { name: /try again/i })).toHaveClass('no-print');
     });

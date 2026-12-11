@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import WeaponMastery2024 from './WeaponMastery2024';
 
 // Regression (bug-data-fetch-error-state-remaining-lanes): a failed data
@@ -21,6 +22,12 @@ vi.mock('../../context/RuleVersionContext', () => ({
     useRuleVersion: vi.fn(() => mockRuleVersionState),
 }));
 
+// The lane reads ?index= via useSearchParams (deep-link scroll effect — see
+// WeaponMastery2024.deepLinkScroll.test.jsx), so every render needs a Router
+// (WeaponMastery2024.test.jsx renderWithRouter pattern).
+const renderWithRouter = (component) =>
+    render(<MemoryRouter initialEntries={['/2024/rules/weapon-mastery']}>{component}</MemoryRouter>);
+
 describe('WeaponMastery2024 — data fetch failure', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -34,7 +41,7 @@ describe('WeaponMastery2024 — data fetch failure', () => {
     it('renders a distinct error state when the data fetch fails', () => {
         useWeaponMastery2024State.error = new Error('The operation was aborted.');
 
-        render(<WeaponMastery2024 />);
+        renderWithRouter(<WeaponMastery2024 />);
 
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('Could not load weapon masteries');
@@ -47,7 +54,7 @@ describe('WeaponMastery2024 — data fetch failure', () => {
         // Pre-fix behavior: the unguarded weaponsData.map threw
         // "Cannot read properties of null (reading 'map')" mid-render and the
         // ErrorBoundary replaced the whole page.
-        render(<WeaponMastery2024 />);
+        renderWithRouter(<WeaponMastery2024 />);
 
         expect(screen.queryByRole('heading', { name: 'Weapon Mastery' })).not.toBeInTheDocument();
         expect(document.querySelectorAll('.weapon-mastery-item')).toHaveLength(0);
@@ -57,7 +64,7 @@ describe('WeaponMastery2024 — data fetch failure', () => {
     it('Try again triggers the data retry', () => {
         useWeaponMastery2024State.error = new Error('The operation was aborted.');
 
-        render(<WeaponMastery2024 />);
+        renderWithRouter(<WeaponMastery2024 />);
 
         fireEvent.click(screen.getByRole('button', { name: /try again/i }));
         expect(useWeaponMastery2024State.retry).toHaveBeenCalledTimes(1);
@@ -68,7 +75,7 @@ describe('WeaponMastery2024 — data fetch failure', () => {
     it('does NOT render the error state during loading', () => {
         useWeaponMastery2024State.loading = true;
 
-        render(<WeaponMastery2024 />);
+        renderWithRouter(<WeaponMastery2024 />);
 
         expect(screen.getByText(/Loading weapon masteries/)).toBeInTheDocument();
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -81,7 +88,7 @@ describe('WeaponMastery2024 — data fetch failure', () => {
     it('marks the "Try again" button no-print so it stays out of print output', () => {
         useWeaponMastery2024State.error = new Error('The operation was aborted.');
 
-        render(<WeaponMastery2024 />);
+        renderWithRouter(<WeaponMastery2024 />);
 
         expect(screen.getByRole('button', { name: /try again/i })).toHaveClass('no-print');
     });

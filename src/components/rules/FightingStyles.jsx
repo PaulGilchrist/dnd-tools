@@ -1,5 +1,8 @@
+import { useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useFightingStyles } from '../../data/dataService';
-import { slugify } from '../../utils/slug';
+import { scrollIntoView } from '../../data/utils';
+import { slugify, normaliseIndexParam } from '../../utils/slug';
 import Only5eContentNotice from '../common/Only5eContentNotice';
 import StateMessage from '../common/StateMessage';
 
@@ -15,6 +18,27 @@ import StateMessage from '../common/StateMessage';
  */
 function FightingStyles() {
     const { data: styles, loading, error, retry } = useFightingStyles();
+
+    // Flat-lane deep link: the command palette writes ?index=<slug> for Fighting style
+    // results (useSearchIndex.js), so the lane must consume the param like its card-lane
+    // siblings (Maneuvers2024 pattern) — minus the expand, since a flat item has no body.
+    // normaliseIndexParam (= slugify) keeps reads case/space tolerant, matching the
+    // races/maneuvers/backgrounds lanes.
+    const [searchParams] = useSearchParams();
+    const deepLinkTarget = normaliseIndexParam(searchParams.get('index') || '');
+
+    // Scroll to the deep-linked item once data is loaded — the effect deps include the
+    // data so the scroll fires after the items render, not during the loading state
+    // (Maneuvers2024/Races pattern). Only scroll when the target resolves against the
+    // rendered roster, so a garbage/dead ?index= is a silent no-op.
+    useEffect(() => {
+        if (styles && styles.length > 0 && deepLinkTarget) {
+            const target = styles.find((style) => slugify(style.name) === deepLinkTarget);
+            if (target) {
+                scrollIntoView(deepLinkTarget);
+            }
+        }
+    }, [styles, deepLinkTarget]);
 
     if (loading) {
         return <div className="list"><div>Loading fighting styles...</div></div>;

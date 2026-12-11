@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import WeaponMastery2024 from './WeaponMastery2024';
 
 vi.mock('../../data/dataService', () => ({
@@ -16,6 +17,12 @@ vi.mock('../../context/RuleVersionContext', () => ({
 
 import { useWeaponMastery2024 } from '../../data/dataService';
 
+// The lane reads ?index= via useSearchParams (deep-link scroll effect — see
+// WeaponMastery2024.deepLinkScroll.test.jsx), so every render needs a Router
+// (Maneuvers2024.test.jsx renderWithRouter pattern).
+const renderWithRouter = (component) =>
+    render(<MemoryRouter initialEntries={['/2024/rules/weapon-mastery']}>{component}</MemoryRouter>);
+
 describe('WeaponMastery2024', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -28,7 +35,7 @@ describe('WeaponMastery2024', () => {
             loading: true 
         });
         
-        render(<WeaponMastery2024 />);
+        renderWithRouter(<WeaponMastery2024 />);
         expect(screen.getByText('Loading weapon masteries...')).toBeInTheDocument();
     });
 
@@ -43,7 +50,7 @@ describe('WeaponMastery2024', () => {
             loading: false 
         });
         
-        render(<WeaponMastery2024 />);
+        renderWithRouter(<WeaponMastery2024 />);
         expect(screen.getByText('Vex')).toBeInTheDocument();
         expect(screen.getByText('Push')).toBeInTheDocument();
     });
@@ -58,7 +65,7 @@ describe('WeaponMastery2024', () => {
             loading: false 
         });
         
-        render(<WeaponMastery2024 />);
+        renderWithRouter(<WeaponMastery2024 />);
         expect(screen.getByText('When you hit a creature with this weapon...')).toBeInTheDocument();
     });
 
@@ -74,7 +81,7 @@ describe('WeaponMastery2024', () => {
             loading: false 
         });
         
-        render(<WeaponMastery2024 />);
+        renderWithRouter(<WeaponMastery2024 />);
         const weaponItems = document.querySelectorAll('.weapon-mastery-item');
         expect(weaponItems).toHaveLength(3);
     });
@@ -97,7 +104,7 @@ describe('WeaponMastery2024', () => {
             loading: false
         });
 
-        const { container } = render(<WeaponMastery2024 />);
+        const { container } = renderWithRouter(<WeaponMastery2024 />);
         const ids = [...container.querySelectorAll('.weapon-mastery-item')].map((el) => el.id);
         expect(ids).toEqual(['cleave', 'graze', 'great-cleave']);
         ids.forEach((id) => expect(id).not.toMatch(/\s/));
@@ -115,7 +122,7 @@ describe('WeaponMastery2024', () => {
             loading: false
         });
 
-        const { container } = render(<WeaponMastery2024 />);
+        const { container } = renderWithRouter(<WeaponMastery2024 />);
         const byId = document.getElementById('great-cleave');
         expect(byId).not.toBeNull();
         expect(byId).toBe(container.querySelector('#great-cleave'));
@@ -135,7 +142,7 @@ describe('WeaponMastery2024', () => {
             loading: false
         });
 
-        render(<WeaponMastery2024 />);
+        renderWithRouter(<WeaponMastery2024 />);
 
         // Heading pattern locked to the sibling convention (Backgrounds2024 / Maneuvers2024):
         // h1.card-title inside .page-header, above the Cleave/Graze content.
@@ -154,7 +161,7 @@ describe('WeaponMastery2024', () => {
             loading: false
         });
 
-        render(<WeaponMastery2024 />);
+        renderWithRouter(<WeaponMastery2024 />);
 
         const notice = screen.getByTestId('only-2024-content-notice');
         expect(notice).toHaveTextContent('2024 rules');
@@ -167,7 +174,7 @@ describe('WeaponMastery2024', () => {
             loading: false
         });
 
-        render(<WeaponMastery2024 />);
+        renderWithRouter(<WeaponMastery2024 />);
 
         expect(screen.queryByTestId('only-2024-content-notice')).toBeNull();
         // Page content still renders without the banner.
@@ -181,7 +188,7 @@ describe('WeaponMastery2024', () => {
             loading: false
         });
 
-        render(<WeaponMastery2024 />);
+        renderWithRouter(<WeaponMastery2024 />);
 
         // Document-order lock (jsdom has no geometry): the banner precedes the page-header.
         const notice = screen.getByTestId('only-2024-content-notice');
