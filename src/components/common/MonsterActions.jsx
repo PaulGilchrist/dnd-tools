@@ -1,20 +1,27 @@
 import MonsterActionDetails from './MonsterActionDetails';
-import { formatUsage } from '../../utils/monsterActionFormat';
+import { formatUsage, isAlreadyDescribed } from '../../utils/monsterActionFormat';
 
 /**
  * Usage / recharge badge shown after an action's name.
  *
  * Both `usage` shapes exist in the data — a bare string ("2/Day") and an object
  * `{ type, times, dice, min_value, rest_types }` — plus the 2024 `recharge` string.
+ *
+ * A part the name already states is suppressed: the printed stat-block convention embeds the
+ * usage in the name itself ("Acid Breath (Recharge 5-6)"), so an unconditional badge
+ * duplicated the parenthetical. Same discipline as the clause builder's `skipDescribed` — a
+ * plain substring test via `isAlreadyDescribed`, checked per part so a usage+recharge
+ * combination only drops the stated one.
  */
 function UsageBadge({ item }) {
     const parts = [];
 
     const usageText = formatUsage(item.usage);
-    if (usageText) parts.push(usageText);
+    if (usageText && !isAlreadyDescribed(item.name, usageText)) parts.push(usageText);
 
     if (item.recharge) {
-        parts.push(`Recharge ${String(item.recharge).replace(/^Recharge\s*/i, '')}`);
+        const rechargeText = `Recharge ${String(item.recharge).replace(/^Recharge\s*/i, '')}`;
+        if (!isAlreadyDescribed(item.name, rechargeText)) parts.push(rechargeText);
     }
 
     if (parts.length === 0) return null;
