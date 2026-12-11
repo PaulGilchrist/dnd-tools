@@ -39,11 +39,12 @@ vi.mock('../../data/utils', () => ({
   scrollIntoView: vi.fn(),
 }));
 
-// importOriginal + selective overrides (playbook): Races.test.jsx's full-replacement
-// mock invents RACES_FILTER: 'races-filter' — a tautological key (flagged
-// 2026-12-10, deliberately NOT copied here). LOCAL_STORAGE_KEYS and
-// getVersionedStorageKey stay REAL, so the mount-seed assertions below check the
-// actual key strings.
+// importOriginal + selective overrides (playbook): mock only FUNCTIONS — never
+// the constant modules (the invented RACES_FILTER key Races.test.jsx used to
+// mock was the tautological anti-pattern; deleted with the vestigial seed
+// write). The mock stays as the observation seam for the mount-seed regression
+// lock below: LOCAL_STORAGE_KEYS and getVersionedStorageKey stay REAL, so a
+// re-added write would be recorded under its actual key string.
 vi.mock('../../utils/localStorage', async (importOriginal) => {
   const actual = await importOriginal();
   return {
@@ -322,15 +323,22 @@ describe('Races — subrace deep links', () => {
     expect(screen.getByTestId('race5e-dwarf')).toHaveAttribute('data-expand', 'false');
   });
 
-  it('seeds the REAL versioned filter keys on mount (the importOriginal mock keeps key strings honest)', () => {
+  // Regression lock for the deleted vestigial seed write (2026-12-11 run-28
+  // backlog item): the mount effect used to write {category:'All'} into the
+  // versioned races-filter key (racesFilter / racesFilter2024) on every visit,
+  // but NOTHING ever read it back — the lane has no filter UI and the RACES_FILTER
+  // registration is deleted. The mount must now be storage-silent under BOTH
+  // versions: any re-added write (setLocalStorageItem is the mocked seam above)
+  // fails this lock.
+  it('writes no storage on mount under either version — the vestigial races-filter seed is gone', () => {
     useVersionedDataState.data = [dwarf5e];
     const { unmount } = render(racesElement('/rules/races'));
-    expect(setLocalStorageItem).toHaveBeenCalledWith('racesFilter', { category: 'All' });
+    expect(setLocalStorageItem).not.toHaveBeenCalled();
 
     unmount();
     useRuleVersionState.ruleVersion = '2024';
     useVersionedDataState.data = [dwarf2024];
     render(racesElement('/rules/races'));
-    expect(setLocalStorageItem).toHaveBeenCalledWith('racesFilter2024', { category: 'All' });
+    expect(setLocalStorageItem).not.toHaveBeenCalled();
   });
 });

@@ -19,9 +19,6 @@ export const LOCAL_STORAGE_KEYS = {
   EQUIPMENT_ITEMS_FILTER: 'equipmentItemsFilter',
   EQUIPMENT_ITEMS_BOOKMARKED: 'equipmentItemsBookmarked',
 
-  // Races
-  RACES_FILTER: 'racesFilter',
-
   // Feats
   FEAT_FILTER: 'featFilter',
 

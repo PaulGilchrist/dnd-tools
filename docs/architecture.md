@@ -168,7 +168,8 @@ Redirects (14): `/` → `/spells`; short-path aliases `/2024/backgrounds`, `/202
 | Spells | `spellFilter`, `spellsKnown`, `spellsPrepared`, `spellsBookmarked` |
 | Magic items | `magicItemsFilter`, `magicItemsBookmarked` |
 | Equipment | `equipmentItemsFilter`, `equipmentItemsBookmarked` |
-| Races / Feats | `racesFilter`, `featFilter` |
+| Feats | `featFilter` |
+| Maneuvers | `maneuversFilter` (unsuffixed by design — shared-dataset lane) |
 | App | `url`, `ruleVersion`, `theme` |
 
 Helpers: `getVersionedStorageKey(base, version)` (appends `2024` suffix only for 2024), `getVersionedStorageKeys`, `sanitizeFilter(defaults, saved)` (fills null/undefined — guards against corrupted saved filters), `get/setLocalStorageItem` (JSON, try/catch), `get/setLocalStorageString` (raw).

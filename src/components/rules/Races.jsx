@@ -4,7 +4,6 @@ import { useVersionedData } from '../../hooks/useVersionedData';
 import { useVersionGatedDeepLinkTarget } from '../../hooks/useVersionGatedDeepLinkTarget';
 import { useRuleVersion } from '../../context/RuleVersionContext';
 import { scrollIntoView } from '../../data/utils';
-import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, getVersionedStorageKey } from '../../utils/localStorage';
 import { slugify, normaliseIndexParam } from '../../utils/slug';
 import { slugifyRaceName, getSubraceKey } from '../../utils/raceUtils';
 import RaceItem from './RaceItem';
@@ -69,16 +68,6 @@ function Races() {
             scrollIntoView(deepLinkTarget.subraceId || deepLinkTarget.raceId);
         }
     }, [deepLinkTarget]);
-
-    // Initialize filter in localStorage if not already set
-    useEffect(() => {
-        if (racesData && racesData.length > 0) {
-            const storageKey = getVersionedStorageKey(LOCAL_STORAGE_KEYS.RACES_FILTER, ruleVersion);
-            if (!getLocalStorageItem(storageKey)) {
-                setLocalStorageItem(storageKey, { category: 'All' });
-            }
-        }
-    }, [racesData, ruleVersion]);
 
     // Derive the unique key field for each race based on version
     const getRaceKey = useCallback((race) => {

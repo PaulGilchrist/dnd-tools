@@ -186,8 +186,8 @@ describe('Feats', () => {
 
 // Regression: the feats filter UI is 2024-only in practice (5e has no feats in the rules),
 // so the persisted filter key must be versioned via getVersionedStorageKey — the same
-// pattern Races.jsx (racesFilter -> racesFilter2024) and Spells.jsx (spellFilter ->
-// spellFilter2024) use. Pre-fix the page persisted under the unversioned `featFilter` base
+// pattern Spells.jsx (spellFilter -> spellFilter2024) uses (the races lane's old
+// racesFilter key was vestigial and deleted 2026-12-11). Pre-fix the page persisted under the unversioned `featFilter` base
 // key, colliding with any future 5e feats filter. Assertions use the REAL derived key
 // strings (localStorage mock spreads ...actual) — no invented key values.
 describe('Feats — versioned filter storage key', () => {

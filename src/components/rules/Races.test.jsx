@@ -5,7 +5,6 @@ import { act } from 'react';
 import Races from './Races';
 import { fetchAndCache } from '../../data/dataServiceCore';
 import { scrollIntoView } from '../../data/utils';
-import { getLocalStorageItem, setLocalStorageItem } from '../../utils/localStorage';
 
 const useVersionedDataState = { data: [], loading: false };
 const mockRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
@@ -33,12 +32,12 @@ vi.mock('../../data/utils', () => ({
   scrollIntoView: vi.fn(),
 }));
 
-vi.mock('../../utils/localStorage', () => ({
-  LOCAL_STORAGE_KEYS: { RACES_FILTER: 'races-filter' },
-  getVersionedStorageKey: vi.fn((key) => key),
-  getLocalStorageItem: vi.fn(() => null),
-  setLocalStorageItem: vi.fn(),
-}));
+// No utils/localStorage mock: the lane no longer touches storage at all (the
+// vestigial racesFilter mount-seed write was deleted — nothing ever read it
+// back), so the old full-replacement mock with its invented RACES_FILTER key
+// (the tautological anti-pattern docs/test-setup-playbook.md flags) is gone.
+// The "never a raw localStorage write" lock below asserts against the REAL
+// jsdom localStorage instead of a mock's call log.
 
 vi.mock('./RaceItem', () => ({
   default: vi.fn(({ race, expand, onExpand }) => (
@@ -170,9 +169,6 @@ describe('Races — version-gated deep-link notice', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    // vi.clearAllMocks keeps implementations; restore the defaults so a
-    // previous test's mockImplementation cannot leak into this one.
-    getLocalStorageItem.mockImplementation(() => null);
     mockRuleVersionState.ruleVersion = '5e';
     mockRuleVersionState.setRuleVersion = vi.fn();
     useVersionedDataState.data = [];
@@ -222,7 +218,9 @@ describe('Races — version-gated deep-link notice', () => {
     fireEvent.click(screen.getByTestId('version-gated-switch'));
 
     expect(mockRuleVersionState.setRuleVersion).toHaveBeenCalledWith('2024');
-    expect(setLocalStorageItem.mock.calls.every(([key]) => key !== 'ruleVersion')).toBe(true);
+    // Real jsdom localStorage (no storage mock in this file): the switch must
+    // go through the context setter, never a raw write to the ruleVersion key.
+    expect(localStorage.getItem('ruleVersion')).toBeNull();
   });
 
   it('after the version swaps, the notice is gone, the target card renders expanded, and the lane scrolls to it', async () => {
