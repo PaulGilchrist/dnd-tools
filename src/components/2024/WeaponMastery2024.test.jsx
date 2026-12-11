@@ -79,6 +79,51 @@ describe('WeaponMastery2024', () => {
         expect(weaponItems).toHaveLength(3);
     });
 
+    // The DOM id must be slugify(name) — the repo-wide convention for name-keyed
+    // lanes (FightingStyles/Maneuvers2024/Feats2024) — NOT the raw display name,
+    // which can carry whitespace and is invalid in an HTML id. All 8 current
+    // mastery names are single-word (raw === slugified), so the multi-word entry
+    // is the discriminating case: 'Great Cleave' -> 'great-cleave' fails under
+    // the pre-fix id={weapon.name}.
+    it('keys each entry on its slugified name — a valid whitespace-free HTML id', () => {
+        const weaponsData = [
+            { name: 'Cleave', description: 'Description 1' },
+            { name: 'Graze', description: 'Description 2' },
+            { name: 'Great Cleave', description: 'Description 3' },
+        ];
+
+        useWeaponMastery2024.mockReturnValue({
+            data: weaponsData,
+            loading: false
+        });
+
+        const { container } = render(<WeaponMastery2024 />);
+        const ids = [...container.querySelectorAll('.weapon-mastery-item')].map((el) => el.id);
+        expect(ids).toEqual(['cleave', 'graze', 'great-cleave']);
+        ids.forEach((id) => expect(id).not.toMatch(/\s/));
+    });
+
+    // A slugified multi-word id must resolve via getElementById (exact,
+    // case-sensitive) AND via a PLAIN CSS selector — no CSS.escape needed.
+    it('resolves a multi-word slug via getElementById, display name preserved', () => {
+        const weaponsData = [
+            { name: 'Great Cleave', description: 'Description 1' },
+        ];
+
+        useWeaponMastery2024.mockReturnValue({
+            data: weaponsData,
+            loading: false
+        });
+
+        const { container } = render(<WeaponMastery2024 />);
+        const byId = document.getElementById('great-cleave');
+        expect(byId).not.toBeNull();
+        expect(byId).toBe(container.querySelector('#great-cleave'));
+        expect(byId).toHaveClass('weapon-mastery-item');
+        // The display name still renders verbatim — only the id is slugified.
+        expect(byId.querySelector('.weapon-mastery-name')).toHaveTextContent('Great Cleave');
+    });
+
     it('renders the page heading above the weapon list', () => {
         const weaponsData = [
             { name: 'Cleave', description: 'Description 1' },

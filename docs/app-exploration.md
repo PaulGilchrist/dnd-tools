@@ -67,5 +67,4 @@ Seeds for the next `e2e-explore` cycle (run 13's targets: #2 backgrounds2024/man
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **(2026-12-11, run 13) Weapon-mastery raw-name ids diverge from the app-wide slugify convention** — `WeaponMastery2024.jsx:22` keys items on `id={weapon.name}` (raw "Cleave"…) and the palette path matches it raw (`useSearchIndex.js:166`). Valid TODAY (all 8 names are single words, whitespace-free) but every sibling flat/2024 lane slugifies (fighting-styles post-`417a9c4`, maneuvers, feats2024, races2024); if upstream ever adds a multi-word mastery name, the raw id recreates the invalid-HTML-id class `417a9c4` just closed. Optional hygiene: slugify lane id + palette path together and re-probe `?index=` inertness (contract unchanged).
 

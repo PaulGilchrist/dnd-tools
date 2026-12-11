@@ -195,15 +195,24 @@ describe('useSearchIndex', () => {
             });
         });
 
-        it('indexes weapon masteries with the raw display name as the inert ?index= param', () => {
-            mockWeaponMasteryState.data = [{ name: 'Cleave' }];
+        it('indexes weapon masteries on slugify(name), mirroring the lane\'s DOM ids', () => {
+            // The palette param must equal the lane's DOM id — WeaponMastery2024.jsx
+            // renders id={slugify(name)}. Single-word and multi-word forms: the
+            // latter locks hyphen-joining of spaces (all 8 current names are
+            // single-word, so the multi-word case is the discriminating one).
+            mockWeaponMasteryState.data = [{ name: 'Cleave' }, { name: 'Great Cleave' }];
 
             const { result } = renderHook(() => useSearchIndex());
 
             expect(result.current.results).toContainEqual({
                 type: 'Weapon mastery',
                 name: 'Cleave',
-                path: '/2024/rules/weapon-mastery?index=Cleave',
+                path: '/2024/rules/weapon-mastery?index=cleave',
+            });
+            expect(result.current.results).toContainEqual({
+                type: 'Weapon mastery',
+                name: 'Great Cleave',
+                path: '/2024/rules/weapon-mastery?index=great-cleave',
             });
         });
 

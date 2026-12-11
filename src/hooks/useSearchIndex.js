@@ -94,8 +94,9 @@ export function rankMatches(entries, query) {
  * Deep-link ids derive the same way the lanes derive them: the feats lane keys
  * 2024 cards on slugify(name) and 5e cards on index (Feats.jsx), the races
  * lane on slugifyRaceName(name) under 2024 / slugify(index) under 5e
- * (Races.jsx), the maneuvers lane on slugify(name) (Maneuvers2024.jsx), and
- * fighting styles on slugify(name) (FightingStyles.jsx).
+ * (Races.jsx), the maneuvers lane on slugify(name) (Maneuvers2024.jsx),
+ * weapon mastery on slugify(name) (WeaponMastery2024.jsx), and fighting
+ * styles on slugify(name) (FightingStyles.jsx).
  *
  * Filters entries by `query` via `rankMatches` (case-insensitive substring of
  * the name, hyphens and spaces equivalent on both sides; relevance-ranked:
@@ -161,10 +162,9 @@ export function useSearchIndex(query = '', maxResults = MAX_RESULTS) {
             list.push({ type: 'Maneuver', name: maneuver.name, path: `/2024/rules/maneuvers?index=${slugify(maneuver.name)}` });
         });
         (weaponMasteries || []).forEach((mastery) => {
-            // Flat list with no ?index= consumption — the param carries the
-            // lane's DOM id (the raw display name); selecting lands on the lane
-            // where the item is visible. No scroll behaviour is invented here.
-            list.push({ type: 'Weapon mastery', name: mastery.name, path: `/2024/rules/weapon-mastery?index=${mastery.name}` });
+            // Flat list, no ?index= consumption — the param carries the lane's
+            // DOM id: slugify(name) mirrors WeaponMastery2024.jsx's id derivation.
+            list.push({ type: 'Weapon mastery', name: mastery.name, path: `/2024/rules/weapon-mastery?index=${slugify(mastery.name)}` });
         });
         // Shared rules datasets. Conditions carries TWO entries sharing index
         // "exhaustion" (5e/2024 variants) — dedupe by index so the palette
