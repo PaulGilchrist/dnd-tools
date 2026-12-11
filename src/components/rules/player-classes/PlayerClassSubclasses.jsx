@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { scrollIntoView } from '../../../data/utils';
 import { renderHtmlContent } from '../../../utils/htmlUtils';
 import { getNameString } from '../../../utils/monsterUtils';
@@ -16,8 +16,18 @@ const subclassLevelKey = (level) => {
 };
 
 function PlayerClassSubclasses({ playerClass, shownLevel, shownSubclass, onShowSubclass, getSpells, subclassFeatures }) {
+    // A cold ?index=&subclass= deep link mounts this card ALREADY with the subclass selected.
+    // The lane's deep-link scroll targets the CLASS card (PlayerClasses.jsx); firing this
+    // effect on that first mount raced it and — as the last scrollTo to run — could land the
+    // page mid-card instead of at the 61px navbar offset (the PlayerClassLevels precedent).
+    // Compare against the previous value so the scroll only fires for USER-initiated
+    // subclass changes. A "skip the first run" boolean ref would NOT work — StrictMode's
+    // simulated remount preserves refs, so its second effect setup would still scroll.
+    const prevShownSubclass = useRef(shownSubclass);
     useEffect(() => {
-        if (shownSubclass) {
+        const subclassChanged = prevShownSubclass.current !== shownSubclass;
+        prevShownSubclass.current = shownSubclass;
+        if (subclassChanged && shownSubclass) {
             scrollIntoView(shownSubclass);
         }
     }, [shownSubclass]);
@@ -39,7 +49,7 @@ function PlayerClassSubclasses({ playerClass, shownLevel, shownSubclass, onShowS
                             <button
                                 type="button"
                                 className={`btn btn-outline-primary playerClass-btn-subclass ${shownSubclass === subclass.index ? 'active' : ''}`}
-                                onClick={() => onShowSubclass(subclass.index)}
+                                onClick={() => onShowSubclass(shownSubclass === subclass.index ? '' : subclass.index)}
                             >
                                 {subclass.name}
                             </button>

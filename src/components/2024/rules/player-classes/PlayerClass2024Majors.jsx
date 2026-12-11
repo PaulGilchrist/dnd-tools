@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { scrollIntoView } from '../../../../data/utils';
 import { renderHtmlContent } from '../../../../utils/htmlUtils';
 import { getNameString } from '../../../../utils/monsterUtils';
@@ -28,8 +28,18 @@ const hasSpellcastingData = (spellcasting) => !!spellcasting
  * ignored `shownLevel` entirely (issue S1).
  */
 function PlayerClass2024Majors({ playerClass, shownMajor, shownLevel, onShowMajor }) {
+    // A cold ?index=&major= deep link mounts the card ALREADY with a major expanded. The
+    // lane's deep-link scroll targets the CLASS card (PlayerClasses.jsx); firing this
+    // effect on that first mount raced it (the PlayerClassLevels precedent) and could land
+    // the page mid-card instead of at the 61px navbar offset. Compare against the previous
+    // value so the scroll only fires for USER-initiated major changes. A "skip the first
+    // run" boolean ref would NOT work — StrictMode's simulated remount preserves refs, so
+    // its second effect setup would still scroll.
+    const prevShownMajor = useRef(shownMajor);
     useEffect(() => {
-        if (shownMajor) {
+        const majorChanged = prevShownMajor.current !== shownMajor;
+        prevShownMajor.current = shownMajor;
+        if (majorChanged && shownMajor) {
             scrollIntoView(`major-${shownMajor}`);
         }
     }, [shownMajor]);

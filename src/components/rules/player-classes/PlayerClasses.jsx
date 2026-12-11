@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useVersionedData } from '../../../hooks/useVersionedData';
 import { useRuleVersion } from '../../../context/RuleVersionContext';
 import { scrollIntoView } from '../../../data/utils';
-import { normaliseIndexParam } from '../../../utils/slug';
+import { normaliseIndexParam, slugify } from '../../../utils/slug';
 import PlayerClass from './PlayerClass';
 import PlayerClass2024 from '../../2024/rules/player-classes/PlayerClass2024';
 import StateMessage from '../../common/StateMessage';
@@ -30,6 +30,17 @@ function PlayerClasses() {
     // .replace(/[\s+]/g,'-') made uppercase params a silent no-op).
     const shownCard = normaliseIndexParam(searchParams.get('index') || '');
 
+    // Inner-section params (run-30 improvement): ?subclass= (5e subclass buttons) and
+    // ?major= (2024 major-option cards) are DEDICATED slug params riding alongside
+    // ?index= — the nested option ids contain spaces/case that would collide with
+    // ?index='s slug-normalised CLASS-key space, so they never overload it. Reads go
+    // through the same normaliseIndexParam (= slugify) discipline and resolve against
+    // the EXPANDED class's roster: a garbage value, an inner param with no matching
+    // expanded class, or one absent from the newly-active roster (version-toggle
+    // mid-selection) is a silent no-op.
+    const subclassParam = normaliseIndexParam(searchParams.get('subclass') || '');
+    const majorParam = normaliseIndexParam(searchParams.get('major') || '');
+
     // Scroll to shown card when it changes
     useEffect(() => {
         if (shownCard) {
@@ -46,6 +57,44 @@ function PlayerClasses() {
         } else {
             setSearchParams({});
         }
+    };
+
+    // Resolve an inner param to the expanded class's RAW option value ('' when the param
+    // matches nothing — invalid value, wrong roster, or no expanded class). The RAW value
+    // is what the cards compare against (DOM ids, required_major gates); only the URL
+    // carries the slug. Roster absence is the version boundary: 5e classes carry no
+    // `majors` and 2024 classes no `subclasses`, so a cross-version param resolves to ''
+    // (inert) with no crash.
+    const expandedPlayerClass = shownCard
+        ? (playerClassesData || []).find((playerClass) => playerClass.index === shownCard)
+        : null;
+
+    const resolveInnerParam = (options, getOptionKey, param) => {
+        if (!param || !expandedPlayerClass) return '';
+        const match = (options || []).find((option) => slugify(getOptionKey(option)) === param);
+        return match ? getOptionKey(match) : '';
+    };
+
+    const shownSubclass = resolveInnerParam(expandedPlayerClass?.subclasses, (subclass) => subclass.index, subclassParam);
+    const shownMajor = resolveInnerParam(expandedPlayerClass?.majors, (major) => major.name, majorParam);
+
+    // Toggle-resolved writes: the child sends the final value ('' = toggle-off; the toggle
+    // decision lives with the option list, mirroring PlayerClass2024Majors' toggleMajor).
+    // One functional setSearchParams per click rewrites ONLY this key, so ?index= and the
+    // sibling inner param ride along untouched — an Abjurer→Evoker re-selection is a single
+    // write. Collapsing the class card goes through expandCard's setSearchParams({}),
+    // which clears the inner params with it (no orphans).
+    const setInnerParam = (paramKey, rawValue) => {
+        const slug = slugify(rawValue);
+        setSearchParams((prev) => {
+            const next = new URLSearchParams(prev);
+            if (slug) {
+                next.set(paramKey, slug);
+            } else {
+                next.delete(paramKey);
+            }
+            return next;
+        });
     };
 
     if (playerClassesLoading) {
@@ -86,12 +135,16 @@ function PlayerClasses() {
                             playerClass={playerClass}
                             expand={shownCard === playerClass.index}
                             onExpand={(expanded) => expandCard(playerClass.index, expanded)}
+                            shownMajor={shownMajor}
+                            onShowMajor={(majorName) => setInnerParam('major', majorName)}
                         />
                     ) : (
                         <PlayerClass
                             playerClass={playerClass}
                             expand={shownCard === playerClass.index}
                             onExpand={(expanded) => expandCard(playerClass.index, expanded)}
+                            shownSubclass={shownSubclass}
+                            onShowSubclass={(subclassIndex) => setInnerParam('subclass', subclassIndex)}
                         />
                     )}
                 </div>

@@ -5,20 +5,21 @@ import PlayerClassFeatures from './PlayerClassFeatures';
 import PlayerClassLevels from './PlayerClassLevels';
 import PlayerClassSubclasses from './PlayerClassSubclasses';
 
-function PlayerClass({ playerClass, expand, onExpand }) {
+// shownSubclass/onShowSubclass: the 5e subclass selection is CONTROLLED by the lane
+// (PlayerClasses.jsx) through the dedicated ?subclass= URL param — the component used
+// to keep it in hook-local state, so reload / deep link / version toggle lost it.
+function PlayerClass({ playerClass, expand, onExpand, shownSubclass = '', onShowSubclass }) {
     const {
         isExpanded,
         shownLevel,
-        shownSubclass,
         getNameString,
         getPrerequisites,
         getSpells,
         toggleDetails,
         showLevel,
-        showSubclass,
         classFeatures,
         subclassFeatures
-    } = usePlayerClassLogic(playerClass, expand ? 1 : 0, '');
+    } = usePlayerClassLogic(playerClass, expand ? 1 : 0, shownSubclass);
 
     // Forward the onExpand callback from parent
     const handleToggle = () => {
@@ -65,7 +66,7 @@ function PlayerClass({ playerClass, expand, onExpand }) {
                             playerClass={playerClass}
                             shownLevel={shownLevel}
                             shownSubclass={shownSubclass}
-                            onShowSubclass={showSubclass}
+                            onShowSubclass={onShowSubclass}
                             getSpells={getSpells}
                             classFeatures={classFeatures}
                             subclassFeatures={subclassFeatures}

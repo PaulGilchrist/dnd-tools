@@ -6,10 +6,15 @@ import PlayerClass2024CoreTraits from './PlayerClass2024CoreTraits';
 import PlayerClass2024LevelProgression from './PlayerClass2024LevelProgression';
 import PlayerClass2024Multiclassing from './PlayerClass2024Multiclassing';
 
-function PlayerClass2024({ playerClass, expand, onExpand }) {
+// shownMajor/onShowMajor: the 2024 major-option selection is CONTROLLED by the lane
+// (PlayerClasses.jsx) through the dedicated ?major= URL param — the component used to
+// keep it in local state, so reload / deep link / version toggle lost it (issue S2's
+// sibling problem, one level up). shownMajor stays the RAW major display name (the DOM
+// ids and the level-progression required_major gates compare against it); the lane
+// slugifies only for the URL value.
+function PlayerClass2024({ playerClass, expand, onExpand, shownMajor = '', onShowMajor }) {
     const isExpanded = !!expand;
     const [shownLevel, setShownLevel] = useState(1);
-    const [shownMajor, setShownMajor] = useState('');
 
     const toggleDetails = () => {
         onExpand(!isExpanded);
@@ -20,14 +25,6 @@ function PlayerClass2024({ playerClass, expand, onExpand }) {
             setShownLevel(0);
         } else {
             setShownLevel(level);
-        }
-    };
-
-    const showMajor = (majorIndex) => {
-        if (majorIndex === shownMajor) {
-            setShownMajor('');
-        } else {
-            setShownMajor(majorIndex);
         }
     };
 
@@ -67,7 +64,7 @@ function PlayerClass2024({ playerClass, expand, onExpand }) {
                                 playerClass={playerClass}
                                 shownMajor={shownMajor}
                                 shownLevel={shownLevel}
-                                onShowMajor={showMajor}
+                                onShowMajor={onShowMajor}
                             />
                         </div>
                     )}

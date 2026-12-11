@@ -2,11 +2,14 @@ import { useState, useRef } from 'react';
 import { getNameString } from '../utils/monsterUtils.js';
 import { getPrerequisites } from '../utils/classUtils.js';
 
-export function usePlayerClassLogic(playerClass, initialShownLevel = 0, initialShownSubclass = '') {
+// `shownSubclass` is CONTROLLED (run-30 URL-sync improvement): the lane owns the 5e
+// subclass selection through the dedicated ?subclass= param, so the hook receives the
+// current value instead of keeping its own state (the old internal state + showSubclass
+// toggle were component-only — a reload / deep link / version toggle lost the selection).
+export function usePlayerClassLogic(playerClass, initialShownLevel = 0, shownSubclass = '') {
     const userOverrodeLevel = useRef(false);
     const [shownLevel, setShownLevel] = useState(() => initialShownLevel > 0 ? initialShownLevel : 1);
     const [isExpanded, setIsExpanded] = useState(() => !!initialShownLevel);
-    const [shownSubclass, setShownSubclass] = useState(initialShownSubclass);
 
     // Spell prerequisites carry `{ index: "cleric-1", type: "level", name: "Cleric 1" }`.
     // The old code sliced the index with substring(levelIndex + 1, 2), which only worked while
@@ -117,14 +120,6 @@ export function usePlayerClassLogic(playerClass, initialShownLevel = 0, initialS
         }
     };
 
-    const showSubclass = (subclassIndex) => {
-        if (subclassIndex === shownSubclass) {
-            setShownSubclass('');
-        } else {
-            setShownSubclass(subclassIndex);
-        }
-    };
-
     const classFeatures = updateFeatures();
     const subclassFeatures = updateSubclassFeatures();
 
@@ -137,7 +132,6 @@ export function usePlayerClassLogic(playerClass, initialShownLevel = 0, initialS
         getSpells,
         toggleDetails,
         showLevel,
-        showSubclass,
         classFeatures,
         subclassFeatures
     };

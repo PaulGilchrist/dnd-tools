@@ -59,7 +59,7 @@ describe('usePlayerClassLogic', () => {
          expect(result.current.isExpanded).toBe(true);
       });
 
-      it('accepts initialShownSubclass prop', () => {
+      it('accepts a controlled shownSubclass argument', () => {
          const { result } = renderHook(() =>
             usePlayerClassLogic(createPlayerClass(), 0, 'wizard-evocation')
          );
@@ -103,27 +103,30 @@ describe('usePlayerClassLogic', () => {
       });
    });
 
-   describe('showSubclass', () => {
-      it('sets shownSubclass when different from current', () => {
-         const { result } = renderHook(() => usePlayerClassLogic(createPlayerClass()));
-
-         act(() => {
-            result.current.showSubclass('wizard-evocation');
-         });
+   // Run-30 URL-sync improvement: shownSubclass is CONTROLLED — the lane owns the 5e
+   // subclass selection through the ?subclass= URL param and passes the current value in
+   // (the hook's old internal state + showSubclass toggle are gone). The toggle decision
+   // lives with the option list (PlayerClassSubclasses) and the URL write in the lane.
+   describe('controlled shownSubclass', () => {
+      it('reflects the controlled shownSubclass argument', () => {
+         const { result } = renderHook(() =>
+            usePlayerClassLogic(createPlayerClass(), 0, 'wizard-evocation')
+         );
          expect(result.current.shownSubclass).toBe('wizard-evocation');
       });
 
-      it('resets shownSubclass when same as current', () => {
-         const { result } = renderHook(() => usePlayerClassLogic(createPlayerClass()));
+      it('follows a changed controlled value across re-renders', () => {
+         const { result, rerender } = renderHook(
+            ({ shownSubclass }) => usePlayerClassLogic(createPlayerClass(), 0, shownSubclass),
+            { initialProps: { shownSubclass: 'wizard-evocation' } }
+         );
+         expect(result.current.shownSubclass).toBe('wizard-evocation');
 
-         act(() => {
-            result.current.showSubclass('wizard-evocation');
-         });
-         // State should be updated now
-         act(() => {
-            result.current.showSubclass('wizard-evocation');
-         });
+         rerender({ shownSubclass: '' });
          expect(result.current.shownSubclass).toBe('');
+
+         rerender({ shownSubclass: 'other-subclass' });
+         expect(result.current.shownSubclass).toBe('other-subclass');
       });
    });
 
@@ -218,12 +221,11 @@ describe('usePlayerClassLogic', () => {
       });
 
       it('returns features for selected subclass', () => {
-         const { result } = renderHook(() => usePlayerClassLogic(createPlayerClass()));
-
-         act(() => {
-            result.current.showSubclass('wizard-evocation');
-            result.current.showLevel(2);
-         });
+         // Controlled contract: the selected subclass arrives as the hook argument
+         // (the lane derives it from ?subclass=), not from an internal toggle.
+         const { result } = renderHook(() =>
+            usePlayerClassLogic(createPlayerClass(), 2, 'wizard-evocation')
+         );
 
          expect(result.current.subclassFeatures).toHaveLength(1);
          expect(result.current.subclassFeatures[0].name).toBe('Evocation Savant');
