@@ -86,3 +86,5 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
+
+- 2026-12-11 (accent-token run): **`.has-matches` / `.subsection-content` are dead CSS in RulesSearch.css** — repo-wide grep finds NO component applying either class (`RuleSearchItem.jsx` applies only `.highlighted-rule`, and `isHighlighted` gives ALL matched items the accent treatment, so a per-item "has matches" state doesn't exist in the render path). The `--accent` token fix (same day) repaired their `var()` resolution, but the rules remain unreachable at runtime: either wire the class to a real state (e.g. subsection-level match indicator) or delete the dead rules (`.rules-flow-item.has-matches`, `.subsection-content.has-matches`, and the never-rendered `.subsection-content` base) — owner decision on wire-vs-delete.

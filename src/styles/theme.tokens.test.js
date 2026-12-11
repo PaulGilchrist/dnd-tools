@@ -1,6 +1,8 @@
 /**
  * CSS design-token contract lock — `--border` (rules-general deep-link
- * landing slack, 2026-12-11 backlog item).
+ * landing slack) and `--accent`/`--accent-rgb` (RulesSearch accent family,
+ * 2026-12-11 owner design decision — campaign-suite primary-green parity),
+ * both 2026-12-11.
  *
  * RulesSearch.css declares three borders against `var(--border)`: the sticky
  * bar's bottom edge, the .rules-flow-item boxes, and the .rules-flow-title
@@ -91,5 +93,71 @@ describe('--border token (rules-general deep-link landing slack lock)', () => {
             itemBlocks.some((block) => /border\s*:/.test(block)),
             '.rules-flow-item declares no border — the margin-collapse slack would return'
         ).toBe(true);
+    });
+});
+
+describe('--accent / --accent-rgb tokens (RulesSearch accent-family lock)', () => {
+    // RulesSearch.css consumes --accent (search-input focus/hover
+    // border-color, .rules-flow-item:hover border, .has-matches 4px
+    // left-border, .highlighted-rule border) and --accent-rgb (the
+    // rgba() glow/background variants). Both were defined NOWHERE in the
+    // repo, so every consumer fell back silently (border-color →
+    // currentColor, box-shadows/backgrounds → none). Owner decision: alias
+    // onto campaign-suite's shared accent-class token --color-primary with
+    // a literal 76, 175, 80 triplet.
+
+    it('--accent is defined in a :root block of theme.css', () => {
+        const rootBlocks = blocksFor(themeCss, ':root');
+        expect(rootBlocks.length, 'no :root block found in theme.css').toBeGreaterThan(0);
+        expect(
+            rootBlocks.some((block) => definesToken(block, '--accent')),
+            '--accent is not defined in any :root block of theme.css'
+        ).toBe(true);
+    });
+
+    it('--accent-rgb is defined as the bare 76, 175, 80 triplet (#4CAF50)', () => {
+        // Bare triplet (no rgb() wrapper): var() cannot decompose a hex into
+        // components, and consumers write rgba(var(--accent-rgb), α) — a
+        // wrapped value would make every consumer's rgba() invalid.
+        const rootBlocks = blocksFor(themeCss, ':root').join('\n');
+        const match = rootBlocks.match(/--accent-rgb\s*:\s*([^;}]+)[;}]/);
+        expect(match, '--accent-rgb is not defined in any :root block of theme.css').toBeTruthy();
+        const value = match[1].trim().replace(/\s+/g, ' ');
+        expect(value, '--accent-rgb must be a bare "n, n, n" triplet, not wrapped').toMatch(/^\d+, \d+, \d+$/);
+        expect(value, '--accent-rgb must be #4CAF50 as a bare triplet').toBe('76, 175, 80');
+    });
+
+    it('--color-primary resolves to the SAME value on all three theme faces', () => {
+        // The single :root declaration of --accent is safe ONLY because
+        // --color-primary never diverges across faces — unlike --border-color,
+        // which diverged and forced per-face alias re-declaration (the alias
+        // pitfall in docs/test-setup-playbook.md). This lock fails the moment
+        // a face diverges, forcing the per-face treatment deliberately.
+        const faces = {
+            'the :root (dark default) block': blocksFor(themeCss, ':root'),
+            'the [data-theme="light"] block': blocksFor(themeCss, '[data-theme="light"]'),
+            'the body:not([data-theme]) fallback block': blocksFor(themeCss, 'body:not([data-theme])')
+        };
+        const values = Object.entries(faces).map(([face, blocks]) => {
+            expect(blocks.length, `no ${face} found in theme.css`).toBeGreaterThan(0);
+            const match = blocks.join('\n').match(/--color-primary\s*:\s*([^;}]+)[;}]/);
+            expect(match, `${face} must define --color-primary`).toBeTruthy();
+            return match[1].trim().toLowerCase();
+        });
+        expect(
+            new Set(values).size,
+            `--color-primary diverges across theme faces (${values.join(' vs ')}) — ` +
+                '--accent needs per-face re-declaration (see the alias pitfall in ' +
+                'docs/test-setup-playbook.md)'
+        ).toBe(1);
+        expect(values[0], '--color-primary must stay #4CAF50 (the triplet --accent-rgb mirrors)').toBe('#4caf50');
+    });
+
+    it('is still consumed by RulesSearch.css (non-vacuity)', () => {
+        // The lock cannot go vacuous: the lane's CSS must keep referencing
+        // both tokens. Note var\(--accent\s*\) does NOT match var(--accent-rgb)
+        // and vice versa — each consumer form is asserted separately.
+        expect(rulesSearchCss).toMatch(/var\(\s*--accent\s*\)/);
+        expect(rulesSearchCss).toMatch(/var\(\s*--accent-rgb\s*\)/);
     });
 });

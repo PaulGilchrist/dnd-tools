@@ -139,6 +139,26 @@
        on all three theme faces) so it resolves per theme. */
     --border: var(--border-color);
 
+    /* Accent family consumed by RulesSearch.css (search-input focus/hover
+       border-color, .has-matches 4px left-border, .highlighted-rule
+       background/border/glow, pulseHighlight keyframes). Both were defined
+       NOWHERE while consumers fell back silently (border-color →
+       currentColor, box-shadows/backgrounds → none). --accent aliases onto
+       campaign-suite's shared accent-class token --color-primary, whose own
+       rgba variants already hardcode the same 76, 175, 80 triplet
+       (--color-primary-light/lighter/glow). --accent-rgb is the BARE
+       comma-separated triplet because var() cannot decompose a hex into
+       components — consumers write rgba(var(--accent-rgb), α), which only
+       works with bare numbers. ONE declaration here is safe (unlike
+       --border, whose target diverged per face and required per-face
+       re-declaration — the alias pitfall in docs/test-setup-playbook.md):
+       --color-primary is the SAME #4CAF50 on all three theme faces, so the
+       :root copy computes identically everywhere. theme.tokens.test.js
+       locks that face-equality — a future per-face divergence fails the
+       test and forces the per-face alias treatment. */
+    --accent: var(--color-primary);
+    --accent-rgb: 76, 175, 80;
+
     /* Card-header hover/active highlight. Aliased onto campaign-suite's
        card-hover tokens so the expanded state rides the shared design
        language. Because these are var() references they resolve per theme. */
