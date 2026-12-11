@@ -11,6 +11,7 @@ import Feat2024 from '../2024/feats/Feat2024';
 import Feat2024Filter from '../2024/feats/Feat2024Filter';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import EmptyFilterState from '../common/EmptyFilterState';
+import StateMessage from '../common/StateMessage';
 
 // Canonical 2024 filter defaults — mirrors EquipmentItems.jsx's
 // DEFAULT_EQUIPMENT_FILTER; the empty-state Reset restores exactly these.
@@ -61,7 +62,7 @@ function Feats() {
     }, [ruleVersion, filter, filterKey]);
 
     // Fetch versioned data
-    const { data: featsData, loading: featsLoading } = useVersionedData('feats');
+    const { data: featsData, loading: featsLoading, error: featsError, retry: retryFeats } = useVersionedData('feats');
 
     // Cross-version deep-link target: a ?index= feat that exists only in the
     // OTHER rule version's dataset (e.g. a 2024-only feat under 5e) renders no
@@ -131,6 +132,19 @@ function Feats() {
         return <div className="list"><div>Loading feats...</div></div>;
     }
 
+    // A failed data fetch is NOT a filter-empty result — distinct error state + retry (bug-data-fetch-error-state-remaining-lanes).
+    if (featsError) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load feats" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retryFeats}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
+    }
+
     const filteredFeats = featsData ? featsData.filter(filterFeats) : [];
     const is2024 = ruleVersion === '2024';
 
@@ -165,10 +179,9 @@ function Feats() {
             {/* Genuine zero-match under 2024: the feats lane rendered a SILENT
                 empty list here (bug-feats-lane-silent-empty-state) — the same
                 UX as spells/monsters/magic-items/equipment since the
-                empty-state-parity work. Gated on featsData being loaded so a
-                failed fetch (data null) keeps this lane's pre-existing silent
-                UI instead of blaming the filters; 5e has no filter UI, so the
-                empty state is 2024-only. */}
+                empty-state-parity work. The featsData gate is now
+                defense-in-depth (the error early return above already keeps a
+                failed fetch from blaming the filters); 5e has no filter UI. */}
             {is2024 && featsData && filteredFeats.length === 0 && (
                 <EmptyFilterState subject="feats" onReset={resetFilters} />
             )}

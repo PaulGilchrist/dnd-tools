@@ -4,6 +4,7 @@ import { use2024Maneuvers } from '../../../../data/dataService';
 import { scrollIntoView } from '../../../../data/utils';
 import { slugify, normaliseIndexParam } from '../../../../utils/slug';
 import Only2024ContentNotice from '../../../common/Only2024ContentNotice';
+import StateMessage from '../../../common/StateMessage';
 import Maneuver2024 from './Maneuver2024';
 import './Maneuvers2024.css';
 
@@ -37,7 +38,7 @@ function Maneuvers2024() {
     const [actionType, setActionType] = useState('All');
     const [nameFilter, setNameFilter] = useState('');
 
-    const { data: maneuvers, loading } = use2024Maneuvers();
+    const { data: maneuvers, loading, error, retry } = use2024Maneuvers();
 
     // Scroll to the deep-linked card once data is loaded — the effect deps include the data so the
     // scroll fires after the cards render, not during the loading state (Races.jsx pattern). Only
@@ -53,6 +54,23 @@ function Maneuvers2024() {
 
     if (loading) {
         return <div className="list"><div>Loading maneuvers...</div></div>;
+    }
+
+    // A failed data fetch is NOT an empty list — distinct error state +
+    // retry action (same pattern as the filter lanes). This check runs BEFORE
+    // the empty-data guard below so a failed fetch shows the error state
+    // instead of the misleading "No maneuvers found." (genuinely empty data
+    // still keeps that message).
+    if (error) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load maneuvers" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retry}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
     }
 
     if (!Array.isArray(maneuvers) || maneuvers.length === 0) {

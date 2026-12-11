@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 import { useRules } from '../../data/dataService';
 import { useRuleVersion } from '../../context/RuleVersionContext';
+import StateMessage from '../common/StateMessage';
 import RulesSearch from './RulesSearch';
 
 function GeneralRules() {
     const { ruleVersion } = useRuleVersion();
 
-    const { data: rulesData, loading: rulesLoading } = useRules();
+    const { data: rulesData, loading: rulesLoading, error: rulesError, retry: retryRules } = useRules();
 
     useEffect(() => {
         // Data loaded
@@ -14,6 +15,22 @@ function GeneralRules() {
 
     if (rulesLoading) {
         return <div className="list"><div>Loading rules...</div></div>;
+    }
+
+    // A failed data fetch is NOT an empty rules list — distinct error state +
+    // retry action (same pattern as the filter lanes). This early return sits
+    // above RulesSearch's empty-data guard ("No rules found."), so a failed
+    // fetch no longer blames absence for a network failure.
+    if (rulesError) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load rules" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retryRules}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
     }
 
     return (

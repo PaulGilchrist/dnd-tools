@@ -6,6 +6,7 @@ import { useMonsters, useMonsterTypes, useMonsterSubtypes } from '../../data/dat
 import { groupSubtypesByType, normalizeType } from '../../utils/monsterGrouping';
 import Monster2024 from '../2024/monsters/Monster2024';
 import SubtypeCard from '../2024/monsters/SubtypeCard';
+import StateMessage from '../common/StateMessage';
 
 // ─── Helper component (extracted to reduce MonsterLore function line count) ───
 
@@ -66,9 +67,9 @@ function MonsterLore() {
     const [searchParams, setSearchParams] = useSearchParams();
 
     // Fetch consolidated data
-    const { data: monstersData, loading: monstersLoading } = useMonsters();
-    const { data: monsterTypesData, loading: subtypeLoading } = useMonsterTypes();
-    const { data: subtypesData, loading: subtypesLoading } = useMonsterSubtypes();
+    const { data: monstersData, loading: monstersLoading, error: monstersError, retry: retryMonsters } = useMonsters();
+    const { data: monsterTypesData, loading: subtypeLoading, error: monsterTypesError, retry: retryMonsterTypes } = useMonsterTypes();
+    const { data: subtypesData, loading: subtypesLoading, error: subtypesError, retry: retrySubtypes } = useMonsterSubtypes();
 
     // Derive URL index at render time (normalize spaces to hyphens to match subtype indices)
     const urlIndex = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
@@ -142,6 +143,24 @@ function MonsterLore() {
     // Loading check: wait for monsters, types, and subtypes
     const isLoading = monstersLoading || subtypeLoading || subtypesLoading;
     if (isLoading) return <div className="list"><div className="hidden">Loading monster lore...</div></div>;
+
+    // A failed fetch of ANY of the three datasets is a lane-level failure —
+    // the grouped render needs all three (groupSubtypesByType). Distinct error
+    // state + retry action (same pattern as the filter lanes); previously this
+    // lane rendered silently empty (heading only) on a failed fetch. Try again
+    // re-runs all three retries — healthy ones resolve from the in-memory cache.
+    const loreError = monstersError || monsterTypesError || subtypesError;
+    if (loreError) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load monster lore" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={() => { retryMonsters(); retryMonsterTypes(); retrySubtypes(); }}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
+    }
 
     // Grouped structure (Type -> Subtypes -> Monsters), derived in render straight
     // from the hook data — the same pure derivation the deep-link effect above uses.

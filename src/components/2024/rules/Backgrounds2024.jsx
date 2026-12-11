@@ -4,6 +4,7 @@ import { use2024Backgrounds } from '../../../data/dataService';
 import { scrollIntoView } from '../../../data/utils';
 import { normaliseIndexParam } from '../../../utils/slug';
 import Only2024ContentNotice from '../../common/Only2024ContentNotice';
+import StateMessage from '../../common/StateMessage';
 
 /**
  * One labelled line, omitted entirely when the value is absent.
@@ -42,7 +43,7 @@ function Backgrounds2024() {
     const [searchParams, setSearchParams] = useSearchParams();
     const shownCard = normaliseIndexParam(searchParams.get('index') || '');
 
-    const { data: backgroundsData, loading } = use2024Backgrounds();
+    const { data: backgroundsData, loading, error, retry } = use2024Backgrounds();
 
     // Scroll to the deep-linked card once data is loaded — the effect deps include the data so the
     // scroll fires after the cards render, not during the loading state (Races.jsx pattern). Only
@@ -58,6 +59,22 @@ function Backgrounds2024() {
 
     if (loading) {
         return <div className="list"><div>Loading backgrounds...</div></div>;
+    }
+
+    // A failed data fetch is NOT a silent empty list — distinct error state +
+    // retry action (same pattern as the filter lanes). Previously this lane
+    // rendered silently empty on a failed fetch (the backgroundsData && guard
+    // short-circuited on null with no feedback).
+    if (error) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load backgrounds" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retry}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
     }
 
     const expandCard = (index, expanded) => {

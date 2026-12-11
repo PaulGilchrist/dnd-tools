@@ -5,6 +5,7 @@ import { useRuleVersion } from '../../../context/RuleVersionContext';
 import { scrollIntoView } from '../../../data/utils';
 import PlayerClass from './PlayerClass';
 import PlayerClass2024 from '../../2024/rules/player-classes/PlayerClass2024';
+import StateMessage from '../../common/StateMessage';
 import './PlayerClasses.css';
 
 const headerConfig = {
@@ -33,7 +34,7 @@ function PlayerClasses() {
     }, [shownCard]);
 
     // Fetch data directly from versioned hook — no local state copy
-    const { data: playerClassesData, loading: playerClassesLoading } = useVersionedData('classes');
+    const { data: playerClassesData, loading: playerClassesLoading, error: playerClassesError, retry: retryPlayerClasses } = useVersionedData('classes');
 
     const expandCard = (index, expanded) => {
         if (expanded) {
@@ -45,6 +46,22 @@ function PlayerClasses() {
 
     if (playerClassesLoading) {
         return <div className="list"><div>Loading player classes...</div></div>;
+    }
+
+    // A failed data fetch is NOT a silent empty list — distinct error state +
+    // retry action (same pattern as the filter lanes). Previously this lane
+    // rendered silently empty on a failed fetch (playerClassesData?.map
+    // short-circuited on null with no feedback).
+    if (playerClassesError) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load player classes" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retryPlayerClasses}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
     }
 
     const header = headerConfig[ruleVersion] || headerConfig['5e'];

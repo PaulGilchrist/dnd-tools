@@ -1,12 +1,29 @@
 import { useWeaponMastery2024 } from '../../data/dataService';
 import Only2024ContentNotice from '../common/Only2024ContentNotice';
+import StateMessage from '../common/StateMessage';
 import './WeaponMastery2024.css';
 
 function WeaponMastery2024() {
-    const { data: weaponsData, loading: weaponsLoading } = useWeaponMastery2024();
+    const { data: weaponsData, loading: weaponsLoading, error: weaponsError, retry: retryWeapons } = useWeaponMastery2024();
 
     if (weaponsLoading) {
         return <div className="list"><div>Loading weapon masteries...</div></div>;
+    }
+
+    // A failed data fetch is NOT an empty list — distinct error state +
+    // retry action (same pattern as the filter lanes). This lane previously
+    // CRASHED to the full-page ErrorBoundary on a failed fetch (unguarded
+    // weaponsData.map on null); the early return replaces that crash.
+    if (weaponsError) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load weapon masteries" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retryWeapons}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
     }
 
     return (

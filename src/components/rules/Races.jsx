@@ -10,6 +10,7 @@ import { slugifyRaceName, getSubraceKey } from '../../utils/raceUtils';
 import RaceItem from './RaceItem';
 import RaceItem2024 from '../2024/rules/races/RaceItem2024';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
+import StateMessage from '../common/StateMessage';
 
 function Races() {
     // Derive shownCard from URL params to avoid setState-in-effect. Both sides go through the
@@ -22,7 +23,7 @@ function Races() {
     const { ruleVersion, setRuleVersion } = useRuleVersion();
 
     // Fetch versioned data
-    const { data: racesData, loading: racesLoading } = useVersionedData('races');
+    const { data: racesData, loading: racesLoading, error: racesError, retry: retryRaces } = useVersionedData('races');
 
     // Cross-version deep-link target: a ?index= race OR subrace that exists only in the
     // OTHER rule version's dataset (e.g. the 5e-only Half-Elf under 2024; the 5e-only
@@ -95,6 +96,22 @@ function Races() {
 
     if (racesLoading) {
         return <div className="list"><div>Loading races...</div></div>;
+    }
+
+    // A failed data fetch is NOT a silent empty list — distinct error state +
+    // retry action (same pattern as the filter lanes). Previously this lane
+    // rendered silently empty on a failed fetch (racesData?.map short-circuited
+    // on null with no feedback).
+    if (racesError) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load races" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retryRaces}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
     }
 
     return (
