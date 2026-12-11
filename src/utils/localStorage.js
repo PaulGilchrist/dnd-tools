@@ -25,6 +25,11 @@ export const LOCAL_STORAGE_KEYS = {
   // Feats
   FEAT_FILTER: 'featFilter',
 
+  // Maneuvers — UNSUFFIXED by design: the lane renders under EITHER rule version
+  // over a single shared dataset, so versioned suffixes don't apply (same
+  // shared-dataset semantics as MONSTER_FILTER / MAGIC_ITEMS_FILTER).
+  MANEUVERS_FILTER: 'maneuversFilter',
+
   // Navigation / App
   URL: 'url',
   RULE_VERSION: 'ruleVersion',

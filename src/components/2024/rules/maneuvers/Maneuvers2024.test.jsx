@@ -14,6 +14,22 @@ vi.mock('../../../../data/utils', () => ({
     scrollIntoView: vi.fn(),
 }));
 
+// Persistence mocks (MagicItems.test.jsx recipe): importOriginal + selective
+// overrides — the REAL sanitizeFilter/LOCAL_STORAGE_KEYS flow through so
+// hand-mirrored copies can't go stale; only the storage functions are replaced
+// with the module-scope vi.fn instances the tests drive.
+const mockGetLocalStorageItem = vi.fn();
+const mockSetLocalStorageItem = vi.fn();
+
+vi.mock('../../../../utils/localStorage', async (importOriginal) => {
+    const actual = await importOriginal();
+    return {
+        ...actual,
+        getLocalStorageItem: (...args) => mockGetLocalStorageItem(...args),
+        setLocalStorageItem: (...args) => mockSetLocalStorageItem(...args),
+    };
+});
+
 // The page renders Only2024ContentNotice, which reads the rule version from context.
 const mockRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
 
@@ -41,6 +57,7 @@ describe('Maneuvers2024', () => {
     beforeEach(() => {
         recordedSearches.length = 0;
         use2024Maneuvers.mockReturnValue({ data: MANEUVERS, loading: false });
+        mockGetLocalStorageItem.mockReturnValue(null);
     });
 
     const renderWithRouter = (component, path = '/') =>
@@ -83,6 +100,93 @@ describe('Maneuvers2024', () => {
         renderWithRouter(<Maneuvers2024 />);
         fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'zzz' } });
         expect(screen.getByText(/No maneuvers match/)).toBeInTheDocument();
+    });
+
+    // --- Filter persistence (maneuversFilter — the UNSUFFIXED shared-dataset key;
+    // MagicItems.test.jsx "localStorage persistence" recipe) ---
+
+    describe('filter persistence', () => {
+        const DEFAULT_FILTER = { name: '', actionType: 'All' };
+
+        const mockSavedFilter = (saved) => {
+            mockGetLocalStorageItem.mockImplementation((key) => {
+                if (key === 'maneuversFilter') return saved;
+                return null;
+            });
+        };
+
+        it('reads the persisted filter from the maneuversFilter key and seeds storage on mount', () => {
+            renderWithRouter(<Maneuvers2024 />);
+            expect(mockGetLocalStorageItem).toHaveBeenCalledWith('maneuversFilter');
+            // Unconditional mount write (effect-persist pattern) — also the
+            // corrupted-key convergence path below.
+            expect(mockSetLocalStorageItem).toHaveBeenCalledWith('maneuversFilter', DEFAULT_FILTER);
+        });
+
+        it('loads a saved filter through sanitizeFilter into the controls and the predicate', () => {
+            mockSavedFilter({ name: 'parry', actionType: 'reaction' });
+            renderWithRouter(<Maneuvers2024 />);
+            expect(screen.getByLabelText('Search')).toHaveValue('parry');
+            expect(screen.getByLabelText('Action')).toHaveValue('reaction');
+            expect(screen.getByText('Parry')).toBeInTheDocument();
+            expect(screen.queryByText('Ambush')).toBeNull();
+        });
+
+        it('writes a name-filter change through to localStorage without an explicit save', () => {
+            renderWithRouter(<Maneuvers2024 />);
+            fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'parry' } });
+            expect(mockSetLocalStorageItem).toHaveBeenCalledWith('maneuversFilter', { name: 'parry', actionType: 'All' });
+        });
+
+        it('writes an actionType change through to localStorage', () => {
+            renderWithRouter(<Maneuvers2024 />);
+            fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'reaction' } });
+            expect(mockSetLocalStorageItem).toHaveBeenCalledWith('maneuversFilter', { name: '', actionType: 'reaction' });
+        });
+
+        it('never writes an undefined key — the real LOCAL_STORAGE_KEYS flows through importOriginal', () => {
+            renderWithRouter(<Maneuvers2024 />);
+            fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'parry' } });
+            expect(mockSetLocalStorageItem.mock.calls.length).toBeGreaterThan(0);
+            for (const [key] of mockSetLocalStorageItem.mock.calls) {
+                expect(key).not.toBe('undefined');
+            }
+        });
+
+        it('repairs a wrong-typed saved filter and rewrites the key to defaults on mount', () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            mockSavedFilter({ name: ['parry'], actionType: 42 });
+            renderWithRouter(<Maneuvers2024 />);
+            // In-memory repair: defaults win and the lane renders every card
+            expect(screen.getByLabelText('Search')).toHaveValue('');
+            expect(screen.getByLabelText('Action')).toHaveValue('All');
+            expect(screen.getByText('Ambush')).toBeInTheDocument();
+            // sanitizeFilter flagged the repaired keys
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('sanitizeFilter'));
+            // The mount write converged storage back to the clean defaults
+            expect(mockSetLocalStorageItem).toHaveBeenCalledWith('maneuversFilter', DEFAULT_FILTER);
+            warn.mockRestore();
+        });
+
+        it('does not warn when the saved filter is clean (second-reload contract)', () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            mockSavedFilter({ name: 'parry', actionType: 'All' });
+            renderWithRouter(<Maneuvers2024 />);
+            expect(warn).not.toHaveBeenCalled();
+            warn.mockRestore();
+        });
+
+        it('Reset restores defaults in state AND the persisted key (effect-persist: setFilter alone)', () => {
+            renderWithRouter(<Maneuvers2024 />);
+            fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'zzz' } });
+            expect(screen.getByText('No maneuvers match your filters')).toBeInTheDocument();
+            mockSetLocalStorageItem.mockClear(); // drop the zero-match write
+            fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
+            expect(screen.getByLabelText('Search')).toHaveValue('');
+            expect(screen.getByText('Ambush')).toBeInTheDocument();
+            expect(screen.queryByText('No maneuvers match your filters')).toBeNull();
+            expect(mockSetLocalStorageItem).toHaveBeenCalledWith('maneuversFilter', DEFAULT_FILTER);
+        });
     });
 
     it('expands a card on click and collapses it on a second click', () => {

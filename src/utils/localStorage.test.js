@@ -53,6 +53,8 @@ describe('localStorage utilities', () => {
          expect(LOCAL_STORAGE_KEYS.MONSTERS_BOOKMARKED).toBe('monstersBookmarked');
          expect(LOCAL_STORAGE_KEYS.MONSTER_FILTER).toBe('monsterFilter');
          expect(LOCAL_STORAGE_KEYS.SPELL_FILTER).toBe('spellFilter');
+         // Unsuffixed shared-dataset lane key (renders under either rule version)
+         expect(LOCAL_STORAGE_KEYS.MANEUVERS_FILTER).toBe('maneuversFilter');
       });
    });
 

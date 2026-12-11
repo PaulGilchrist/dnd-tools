@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { use2024Maneuvers } from '../../../../data/dataService';
 import { scrollIntoView } from '../../../../data/utils';
 import { slugify, normaliseIndexParam } from '../../../../utils/slug';
+import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../../../utils/localStorage';
+import EmptyFilterState from '../../../common/EmptyFilterState';
 import Only2024ContentNotice from '../../../common/Only2024ContentNotice';
 import StateMessage from '../../../common/StateMessage';
 import Maneuver2024 from './Maneuver2024';
@@ -28,6 +30,11 @@ const ACTION_TYPES = [
     'grant_attack',
 ];
 
+// Filter defaults persisted under the UNSUFFIXED maneuversFilter key — the lane
+// renders under EITHER rule version over a single shared dataset, so versioned
+// suffixes don't apply (same shared-dataset semantics as monsterFilter/magicItemsFilter).
+const defaultFilter = { name: '', actionType: 'All' };
+
 function Maneuvers2024() {
     // Derive shownCard from the URL so a cold ?index= deep link expands + scrolls the card and
     // expanding writes the param back (Conditions.jsx / Races.jsx pattern). The 20 maneuvers carry no
@@ -35,8 +42,32 @@ function Maneuvers2024() {
     // (the same keying the 2024 race/feat cards use).
     const [searchParams, setSearchParams] = useSearchParams();
     const shownCard = normaliseIndexParam(searchParams.get('index') || '');
-    const [actionType, setActionType] = useState('All');
-    const [nameFilter, setNameFilter] = useState('');
+    const filterKey = LOCAL_STORAGE_KEYS.MANEUVERS_FILTER;
+
+    // Filter state with localStorage persistence (MagicItems effect-persist pattern):
+    // load through sanitizeFilter so a corrupted/wrong-typed saved value is repaired
+    // to defaults, and the change-save effect below rewrites the key on mount.
+    const [filter, setFilter] = useState(() => {
+        const savedFilter = getLocalStorageItem(filterKey);
+        if (savedFilter) {
+            try {
+                return sanitizeFilter(defaultFilter, savedFilter);
+            } catch (e) {
+                console.error('Error parsing saved filter:', e);
+            }
+        }
+        return { ...defaultFilter };
+    });
+
+    // Save filter on mount and whenever it changes — the unconditional mount write
+    // converges storage back to clean defaults after a corrupted-key repair.
+    const saveFilterToStorage = useCallback(() => {
+        setLocalStorageItem(filterKey, filter);
+    }, [filter, filterKey]);
+
+    useEffect(() => {
+        saveFilterToStorage();
+    }, [saveFilterToStorage]);
 
     const { data: maneuvers, loading, error, retry } = use2024Maneuvers();
 
@@ -85,9 +116,13 @@ function Maneuvers2024() {
         }
     };
 
+    // Canonical-defaults reset for the filter-empty state; effect-persist lane, so
+    // setFilter alone suffices — the change-save effect above persists it.
+    const resetFilters = () => setFilter({ ...defaultFilter });
+
     const filtered = maneuvers.filter((maneuver) => {
-        if (actionType !== 'All' && maneuver.actionType !== actionType) return false;
-        if (nameFilter !== '' && !maneuver.name.toLowerCase().includes(nameFilter.toLowerCase())) {
+        if (filter.actionType !== 'All' && maneuver.actionType !== filter.actionType) return false;
+        if (filter.name !== '' && !maneuver.name.toLowerCase().includes(filter.name.toLowerCase())) {
             return false;
         }
         return true;
@@ -110,8 +145,8 @@ function Maneuvers2024() {
                     className="form-control"
                     id="maneuver-name"
                     name="name"
-                    value={nameFilter}
-                    onChange={(e) => setNameFilter(e.target.value)}
+                    value={filter.name}
+                    onChange={(e) => setFilter({ ...filter, name: e.target.value })}
                     placeholder="Search maneuvers..."
                 />
 
@@ -120,8 +155,8 @@ function Maneuvers2024() {
                     name="actionType"
                     className="form-control"
                     id="maneuver-action"
-                    value={actionType}
-                    onChange={(e) => setActionType(e.target.value)}
+                    value={filter.actionType}
+                    onChange={(e) => setFilter({ ...filter, actionType: e.target.value })}
                 >
                     {ACTION_TYPES.map((type) => (
                         <option key={type} value={type}>
@@ -131,7 +166,10 @@ function Maneuvers2024() {
                 </select>
             </form>
 
-            {filtered.length === 0 && <div>No maneuvers match the current filters.</div>}
+            {/* Genuine zero-match: same empty-state UX as the spells/magic-items
+                lanes (filter-empty-state parity). Renders only after the
+                loading/error early returns above. */}
+            {filtered.length === 0 && <EmptyFilterState subject="maneuvers" onReset={resetFilters} />}
 
             {filtered.map((maneuver) => {
                 // The card's DOM id (and the ?index= value) is the slugified name — Maneuver2024 keys
