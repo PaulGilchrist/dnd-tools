@@ -11,6 +11,38 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Pre-paint theme boot (see the sync comment inside the script). -->
+    <script>
+      // Pre-paint theme boot: sets data-theme on <body> while the parser is
+      // inside <body> (before the deferred module script and the first styled
+      // frame), so the prefers-color-scheme:light fallback (the
+      // body:not([data-theme]) rule in theme.css) never flashes on a cold
+      // load. MIRROR of resolveTheme() in src/utils/theme.js — KEEP IN SYNC
+      // (an inline script cannot import modules; src/utils/theme.test.js
+      // executes this script's text against the contract). This script only
+      // SETS the attribute — the no-JS fallback rule in theme.css stays in
+      // place for JS-disabled loads.
+      (function () {
+        var theme;
+        try {
+          var param = new URLSearchParams(window.location.search).get('theme');
+          if (param === 'light' || param === 'dark') {
+            theme = param;
+          }
+        } catch (e) {
+          /* unreadable search — fall through to the stored value */
+        }
+        if (theme === undefined) {
+          try {
+            // RAW string key (LOCAL_STORAGE_KEYS.THEME) — never JSON.parse.
+            theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
+          } catch (e) {
+            theme = 'dark';
+          }
+        }
+        document.body.setAttribute('data-theme', theme);
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
     <script>
       const redirect = sessionStorage.redirect;

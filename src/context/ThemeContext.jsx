@@ -1,22 +1,21 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { LOCAL_STORAGE_KEYS, getLocalStorageString, setLocalStorageString } from '../utils/localStorage';
+import { resolveTheme } from '../utils/theme';
 
 const ThemeContext = createContext(null);
 
-// Resolve the initial theme. A `?theme=` URL param (carried over when
-// dnd-campaign-suite opens dnd-tools in a new tab) wins, then the persisted
-// choice, then dark. Mirrors dnd-campaign-suite's `data-theme` model.
+// Resolve the initial theme — the contract is single-sourced in utils/theme.js
+// (a `?theme=` param wins, then the persisted RAW-string choice, then dark),
+// which the index.html pre-paint boot script mirrors; see the sync comments on
+// both sides and theme.test.js for the divergence lock.
 function resolveInitialTheme() {
+    let search = '';
     try {
-        const param = new URLSearchParams(window.location.search).get('theme');
-        if (param === 'light' || param === 'dark') {
-            return param;
-        }
+        search = window.location.search;
     } catch {
         /* non-browser env (tests) — fall through to stored value */
     }
-    const stored = getLocalStorageString(LOCAL_STORAGE_KEYS.THEME);
-    return stored === 'light' ? 'light' : 'dark';
+    return resolveTheme(search, getLocalStorageString(LOCAL_STORAGE_KEYS.THEME));
 }
 
 // Consume the one-shot `?theme=` param: strip it from the URL (deleting ONLY
