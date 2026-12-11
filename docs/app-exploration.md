@@ -107,5 +107,4 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **(2026-12-11, run 29) 2024 major-option cards expand WITHOUT the lane's `.active` convention.** `PlayerClass2024Majors` renders the expanded body by mounting `.card-body` conditionally; the card never gains `.active`, diverging from the repo-wide expanded-card convention (`.card.active` — spells/races/monsters/locations all use it; the 5e sibling's subclass BUTTONS do get `active`). Cosmetic + selector-consistency friction for future tests/automation. Likely file: `src/components/2024/rules/player-classes/PlayerClass2024Majors.jsx`; check first that no CSS keys on the ABSENCE of `.active` for `.major-card`. Non-blocking.
 

@@ -322,3 +322,85 @@ describe('PlayerClass2024Majors — all-zero spellcasting (Q3)', () => {
         expect(document.body.textContent).toContain("Choose 1 from Tool: Cook's Utensils");
     });
 });
+
+// The repo-wide expanded-card convention is `.card.active` — App.css `.card.active>.card-header`
+// paints the expanded header, and spells/races/monsters/locations/class cards all toggle it with
+// expansion. The major accordion is CONTROLLED by `shownMajor` (issue S2), so the class rides the
+// prop: expanded → the card root carries `card` AND `active`; collapse/swap → removed/exactly-one
+// (the MonsterLore accordion-single-expansion assertion pattern).
+describe('PlayerClass2024Majors — .active expansion convention', () => {
+    const accordionClass = {
+        majors: [
+            { name: 'Path of the Berserker', features: [], spells: [] },
+            { name: 'Path of the Totem Warrior', features: [], spells: [] },
+        ],
+    };
+    const noop = vi.fn();
+
+    it('the expanded major card carries both card and active classes', () => {
+        const { container } = render(
+            <PlayerClass2024Majors
+                playerClass={accordionClass}
+                shownMajor="Path of the Berserker"
+                shownLevel={3}
+                onShowMajor={noop}
+            />
+        );
+        const activeCard = container.querySelector('.card.major-card.active');
+        expect(activeCard).toBeInTheDocument();
+        expect(activeCard).toHaveClass('card', 'major-card', 'active');
+        expect(activeCard.id).toBe('major-Path of the Berserker');
+        expect(container.querySelectorAll('.major-card.active')).toHaveLength(1);
+        // The collapsed sibling stays without .active.
+        expect(container.querySelectorAll('.card.major-card')).toHaveLength(2);
+    });
+
+    it('collapse removes the active class', () => {
+        const { container, rerender } = render(
+            <PlayerClass2024Majors
+                playerClass={accordionClass}
+                shownMajor="Path of the Berserker"
+                shownLevel={3}
+                onShowMajor={noop}
+            />
+        );
+        expect(container.querySelectorAll('.major-card.active')).toHaveLength(1);
+
+        rerender(
+            <PlayerClass2024Majors
+                playerClass={accordionClass}
+                shownMajor=""
+                shownLevel={3}
+                onShowMajor={noop}
+            />
+        );
+        expect(container.querySelector('.major-card.active')).not.toBeInTheDocument();
+        // Both card roots still render, just unexpanded.
+        expect(container.querySelectorAll('.card.major-card')).toHaveLength(2);
+    });
+
+    it('accordion swap leaves exactly one active card — the newly shown major', () => {
+        const { container, rerender } = render(
+            <PlayerClass2024Majors
+                playerClass={accordionClass}
+                shownMajor="Path of the Berserker"
+                shownLevel={3}
+                onShowMajor={noop}
+            />
+        );
+        expect(container.querySelectorAll('.major-card.active')).toHaveLength(1);
+
+        rerender(
+            <PlayerClass2024Majors
+                playerClass={accordionClass}
+                shownMajor="Path of the Totem Warrior"
+                shownLevel={3}
+                onShowMajor={noop}
+            />
+        );
+        const activeCards = container.querySelectorAll('.major-card.active');
+        expect(activeCards).toHaveLength(1);
+        expect(activeCards[0].id).toBe('major-Path of the Totem Warrior');
+        expect(activeCards[0]).toHaveClass('card', 'major-card', 'active');
+    });
+});

@@ -67,7 +67,10 @@ function PlayerClass2024Majors({ playerClass, shownMajor, shownLevel, onShowMajo
                 const features = visibleFeatures(major);
 
                 return (
-                    <div key={major.name} id={`major-${major.name}`} className="card w-100 major-card">
+                    // Repo-wide expanded-card convention: the card root carries `.active` while
+                    // its body is mounted (App.css `.card.active>.card-header` paints the
+                    // expanded header) — spells/races/monsters/locations/class cards all use it.
+                    <div key={major.name} id={`major-${major.name}`} className={`card w-100 major-card ${isExpanded ? 'active' : ''}`}>
                         <div
                             className="card-header clickable major-header"
                             onClick={() => toggleMajor(major.name)}
