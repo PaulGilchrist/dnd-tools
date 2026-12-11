@@ -79,9 +79,13 @@ function MonsterLore() {
         else { setShownCard(''); }
     };
 
+    // In-place monster expansion keeps ?index= in sync — sibling parity with
+    // MonsterSearch.expandCard (expand writes { index }, collapse clears it),
+    // so a reload re-expands the CURRENTLY expanded monster instead of the
+    // stale deep-link target. Same push semantics as the group-header path.
     const expandMonsterCard = (index, expanded) => {
-        if (expanded) { setShownMonster(index); scrollIntoView(index); }
-        else { setShownMonster(''); }
+        if (expanded) { setShownMonster(index); scrollIntoView(index); setSearchParams({ index }); }
+        else { setShownMonster(''); setSearchParams({}); }
     };
 
     const showSubtype = useCallback((index, updateUrl = true) => {

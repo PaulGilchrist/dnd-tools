@@ -64,5 +64,3 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **Monster-lore in-place monster expansion doesn't sync `?index=`** *(2026-12-11 run 21)*: group-header clicks rewrite the URL (`showSubtype` → `setSearchParams({index})`), and the monster-search lane's expand/collapse keeps `?index=` in sync (`expandCard`), but lore's `expandMonsterCard` only sets `shownMonster` state — after deep-linking `?index=ancient-black-dragon` and clicking "Adult Black Dragon" in place, the URL still names ancient-black-dragon and a reload re-expands the STALE target. Either write `?index=` on monster expand/collapse (parity with the sibling lanes) or document the lore URL as anchor-only. Likely files: `src/components/monsters/MonsterLore.jsx` (`expandMonsterCard`, ~line 82). Non-blocking UX inconsistency.
