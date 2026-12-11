@@ -37,3 +37,49 @@ Two directions, upstream's call:
 
 ### Severity
 **Data integrity risk.** 25% of the monster roster is silently absent from a reference lane (users comparing lore vs. monster-search will find monsters that "don't exist" in lore), 6 dead references rot the curated arrays further, and deep links to omitted monsters fail silently with no feedback distinguishing "bad index" from "data gap". Not a crash, and the app code honors its contract — hence data integrity rather than broken feature.
+
+## Resolution
+
+**Outcome: UPSTREAM — fix belongs in dnd-campaign-suite.** Independently re-verified 2026-12-12 (live repro + offline recomputation + code-contract read); no dnd-tools source, test, or data files changed. The original diagnosis is CONFIRMED in every material particular, with one transcription correction and two additional findings.
+
+### Verification performed
+
+1. **Live repro** (Playwright, fresh isolated-context tab at 1280×720, clean storage partition — the lore lane writes no filter keys; only `theme` from ThemeProvider appeared, deleted at cleanup):
+   - `http://localhost:5173/dnd-tools/monsters/lore?index=drow` → all 14 type groups render, but the deep link is a **silent no-op**: 0 `.card.active`, 0 expanded `.inner-list`, no `#drow` element, zero notices, `scrollY 0`.
+   - Control `?index=dragon` → `#Dragon` carries `outer card w-100 active`, 18 inner-lists render — the deep-link mechanism works for monsters the curated arrays list.
+   - `?index=bullywug` → also a silent no-op, proving the typo'd `bullywugs` entry hides the monster the array TRIED to list.
+2. **Offline recomputation** (node against `public/data/` JSON, scan restricted to `monsters[]` arrays per the playbook's dead-ref mechanics — subtype entries' own `index` fields are display-name slugs, not refs):
+   - `monsters.json`: 636 entries, 636 unique indices.
+   - **Reachable: 476 of 636 → 160 unreachable (25.2%)** — matches the bug file exactly (476 + 160 = 636 ✓).
+   - **Dead refs: 9 occurrences across 6 unique strings**, all in `monsters[]` arrays (699 total refs scanned):
+     - `monster-types.json`: `kuotoa-archpriest`, `kuotoa-monitor`, `kuotoa-whip` (Aberration array); `bronze-dragons` (Dragon array); `bullywugs` (Fey array, line 324); `-wisp` (Undead array).
+     - `monster-subtypes.json`: the same three `kuotoa-*` typos in the Kuo-toa subtype's `monsters` array.
+   - All intended replacements exist in `monsters.json` and are ALL currently unreachable: `kuo-toa-archpriest`, `kuo-toa-whip`, `kuo-oa-monitor`, `bullywug`, `wisp`, `drow` (type `humanoid`), plus `aarakocra` (the monster itself — only `aarakocra-aeromancer`/`aarakocra-skirmisher` are subtype-listed, exactly as filed).
+   - `monsters.json` carries **31 distinct `type` strings** (case variants, `humanoid (any race)`, `Swarm`, `swarm of Tiny beasts`, `humanoid (thri-kreen)`) — the dirty-vocabulary claim stands.
+3. **App-code contract** (`src/utils/monsterGrouping.js`): `getMonstersForSubtype` (lines 14–16) and Phase 2 (lines 127–130, 136–138) silently drop unresolved refs via `.filter(m => m)`; Phase 1 (lines 90–92) skips any subtype resolving to zero monsters. The render set is exactly the curated arrays — the app honors its contract; nothing to fix here.
+
+### Corrections/additions to the original filing
+
+- **The Fey dead ref is `bullywugs`, not `bulliwugs`** — `monster-types.json:324` contains the string `bullywugs` (correct plural spelling of `bullywug`, but no monster with that index exists). The bug file's "Actual behavior" section (and the playbook's dead-ref pitfall) transcribed it as `bulliwugs`; the data string is authoritative. Replacement: `bullywugs` → `bullywug`.
+- **The base `kuo-toa` monster is ALSO unreachable** — it exists in `monsters.json` but appears in no array. The entire kuo-toa family is unreachable: base monster unlisted, three members listed only via dead typos.
+- **The Kuo-toa subtype renders NOTHING at all** — its `monsters` array is 100% dead refs (`kuotoa-archpriest`/`kuotoa-monitor`/`kuotoa-whip`), so `groupSubtypesByType` Phase 1 skips it entirely (zero resolved monsters → `return`); the subtype card never renders and `resolveParentType` never sees it. Dead refs can hide a whole subtype, not just individual monsters.
+- **`bronze-dragons` (Dragon type array) is redundant, not load-bearing** — all four real bronze-dragon indices (`adult-bronze-dragon`, `ancient-bronze-dragon`, `young-bronze-dragon`, `bronze-dragon-wyrmling`) are ALREADY reachable via the Dragon type array and the Bronze Dragons subtype. Upstream decision: drop the dead entry, or replace it with a specific intended member; dropping is semantically safe since nothing is lost.
+
+### Upstream fix list (dnd-campaign-suite)
+
+Defective files: `monster-types.json` + `monster-subtypes.json` (+ a normalization candidate in `monsters.json`).
+
+1. **Repair the 6 dead indices** (both files where applicable):
+   - `kuotoa-archpriest` → `kuo-toa-archpriest` (monster-types.json Aberration array AND monster-subtypes.json Kuo-toa subtype)
+   - `kuotoa-whip` → `kuo-toa-whip` (same two locations)
+   - `kuotoa-monitor` → `kuo-oa-monitor` (same two locations — note the target keeps the odd hyphenation below)
+   - `bullywugs` → `bullywug` (monster-types.json Fey array, line 324)
+   - `-wisp` → `wisp` (monster-types.json Undead array)
+   - `bronze-dragons` → drop (all intended members already covered) or replace with the intended specific member — upstream's call
+2. **Complete the 160 missing `monsters` arrays** — add each unreachable monster to its authoritative type array. The monsters' own `type` field suggests placement, but normalize the 31-string dirty vocabulary first (case variants like `Aberration`/`aberration`, `humanoid (any race)`, `Swarm`, `swarm of Tiny beasts`, `humanoid (thri-kreen)`).
+3. **Normalization candidate in `monsters.json`**: the index `kuo-oa-monitor` is hyphenation-inconsistent with its siblings (`kuo-toa`, `kuo-toa-archpriest`, `kuo-toa-whip` — the "t" is missing between "oa" and "monitor"); this inconsistency is the likely source of the `kuotoa-*` drift in the arrays. Normalizing it to `kuo-toa-monitor` upstream would prevent recurrence — but any rename must be applied consistently with the array fixes above.
+4. **Worth proposing upstream**: a data-quality check script (like `scripts/check-data-*.mjs`) asserting "every `monsters.json` index appears in exactly one type array OR one subtype, and every array reference resolves" would have caught both defect classes at sync time.
+
+### How verified
+
+Repro steps re-run live (drow no-op reproduced, dragon control expands, bullywug no-op confirms the typo consequence); coverage numbers recomputed offline against the JSON (476/636 reachable, 160 unreachable, 9 dead occurrences / 6 unique strings); `src/utils/monsterGrouping.js` read to confirm the app-side contract. `git status --porcelain public/data/` clean — no data touched. No tests/lint run (no code changed). Bug file stays in `.opencode/plans/` pending the upstream sync; re-verification recipe is priority-target #1 in `docs/app-exploration.md` (expect 636/636 reachable, 0 dead indices, and `?index=drow` expanding + landing after the sync).
