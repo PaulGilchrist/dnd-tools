@@ -39,14 +39,18 @@ describe('Only5eContentNotice', () => {
         expect(screen.queryByRole('link')).toBeNull();
     });
 
-    it('the classes-link variant links to the classes page where the 2024 surge table lives', () => {
+    it('the classes-link variant deep-links to the Sorcerer card where the 2024 surge table lives', () => {
         render(
             <MemoryRouter>
                 <Only5eContentNotice showClassesLink />
             </MemoryRouter>
         );
         const link = screen.getByRole('link', { name: 'Classes' });
-        expect(link).toHaveAttribute('href', '/rules/classes');
+        // Deep-link param: the classes lane expands ?index=<class index> on arrival
+        // (PlayerClasses.deepLink.test.jsx); "sorcerer" is the data index in both
+        // classes.json rosters. Locking the full href keeps the lane one expansion
+        // away from the Wild Magic Sorcery major option instead of fully collapsed.
+        expect(link).toHaveAttribute('href', '/rules/classes?index=sorcerer');
         expect(screen.getByTestId('only-5e-content-notice')).toHaveTextContent('Sorcerer');
         expect(screen.getByTestId('only-5e-content-notice')).toHaveTextContent('major options');
     });

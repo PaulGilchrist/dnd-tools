@@ -79,7 +79,8 @@ describe('WildMagicSurge', () => {
         const notice = screen.getByTestId('only-5e-content-notice');
         expect(notice).toBeInTheDocument();
         const link = screen.getByRole('link', { name: 'Classes' });
-        expect(link).toHaveAttribute('href', '/rules/classes');
+        // Deep-links to the Sorcerer card (classes lane expands ?index= on arrival).
+        expect(link).toHaveAttribute('href', '/rules/classes?index=sorcerer');
         expect(notice).toHaveTextContent('Sorcerer');
         expect(screen.getByText('01-04')).toBeInTheDocument();
     });

@@ -14,6 +14,10 @@ import './Only5eContentNotice.css';
  * @param {boolean} showClassesLink - Wild Magic Surge variant: adds a link to the
  *   classes page, where the 2024 surge table lives nested in the Sorcerer's major
  *   options — the only one of the three pages with a 2024 counterpart in the app.
+ *   The link deep-links to the Sorcerer card (?index=sorcerer — the same param the
+ *   command palette uses for classes, useSearchIndex.js), so the classes lane
+ *   expands it on arrival; one more click on the Wild Magic Sorcery major option
+ *   reaches the table.
  */
 function Only5eContentNotice({ showClassesLink = false }) {
     const { ruleVersion } = useRuleVersion();
@@ -27,7 +31,7 @@ function Only5eContentNotice({ showClassesLink = false }) {
                 This content is from the <strong>5e rules</strong>. The app is currently set to <strong>2024</strong>
                 {showClassesLink ? (
                     <> — the 2024 surge table lives in the Sorcerer&apos;s major options on the{' '}
-                        <Link to="/rules/classes">Classes</Link> page.</>
+                        <Link to="/rules/classes?index=sorcerer">Classes</Link> page.</>
                 ) : (
                     <> — this page has no 2024 counterpart.</>
                 )}
