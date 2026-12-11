@@ -42,6 +42,7 @@ describe('localStorage utilities', () => {
    beforeEach(() => {
       localStorage.clear();
       vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
    });
 
    afterEach(() => {
@@ -68,16 +69,28 @@ describe('localStorage utilities', () => {
          expect(getLocalStorageItem('test')).toEqual({ foo: 'bar' });
       });
 
-      it('returns null when JSON parse fails', () => {
+      // Corrupt-read guard logs at WARN, not ERROR (2026-12-11 log-level polish):
+      // the state is expected-and-self-healing — the guard returns null, the lane
+      // renders defaults, and the mount rewrite converges the key — matching the
+      // sibling guarded paths (getLocalStorageList / sanitizeFilter warn). ERROR
+      // would trip automated console monitors on a recoverable state.
+      it('returns null when JSON parse fails, warning and naming the key', () => {
          localStorage.setItem('test', 'invalid json');
          expect(getLocalStorageItem('test')).toBeNull();
+         expect(console.warn).toHaveBeenCalledWith(
+            expect.stringContaining('test'),
+            expect.any(Error)
+         );
+         expect(console.error).not.toHaveBeenCalled();
       });
 
-      it('returns null when localStorage throws', () => {
+      it('returns null when localStorage throws, warning instead of erroring', () => {
          vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
             throw new Error('Storage error');
          });
          expect(getLocalStorageItem('test')).toBeNull();
+         expect(console.warn).toHaveBeenCalled();
+         expect(console.error).not.toHaveBeenCalled();
       });
    });
 

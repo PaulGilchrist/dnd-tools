@@ -152,7 +152,11 @@ export const getLocalStorageItem = (key) => {
     }
     return null;
   } catch (error) {
-    console.error(`Error reading localStorage key "${key}":`, error);
+    // WARN not ERROR: a corrupt (non-JSON) value is expected and self-healing —
+    // this guard returns null, the lane renders defaults, and the mount rewrite
+    // converges the key. Matches the sibling guarded paths (getLocalStorageList /
+    // sanitizeFilter warn); ERROR would trip console monitors on a recoverable state.
+    console.warn(`Error reading localStorage key "${key}":`, error);
     return null;
   }
 };

@@ -58,5 +58,3 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **2026-12-11 (run 20): storage-corruption reads log at `console.error`, siblings at `console.warn`** — `getLocalStorageItem` (`src/utils/localStorage.js:155`) logs ERROR for a non-JSON value, and the read fires up to 3× per corrupt load in dev (StrictMode: useState initializer ×2 + seed/repair effect ×1 — observed on the feats lane with `featFilter2024='not-json-at-all'`). The state is expected-and-self-healing (guard returns null → lane renders defaults → mount rewrite converges the key), while the sibling guarded paths log at warn level (`getLocalStorageList` wrong-type warn, `sanitizeFilter` wrong-typed-field warn). Consider downgrading the read-guard log to `console.warn` for level consistency and to keep automated console monitors quiet on a recoverable state. Behavior is correct either way — log-level polish only, non-blocking.
