@@ -120,6 +120,4 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **(2026-12-11, run 32) navRoutes.js points the three 2024-only lanes at legacy redirect paths.** `Maneuvers` → `/2024/maneuvers`, `Weapon Mastery` → `/2024/weapon-mastery`, `Backgrounds` → `/2024/backgrounds` — each is a `LegacyRedirect` route that bounces to the canonical `/2024/rules/*` path already defined in `App.jsx`. Every nav click therefore renders the redirect component first (replace-based: no history pollution, no visible delay, address bar settles on canonical — zero user-facing breakage, verified live run 32). Pointing the nav config at the canonical paths removes the indirection; no behavior change expected beyond one fewer render hop.
-
 

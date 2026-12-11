@@ -156,3 +156,52 @@ describe('NavTop theme toggle', () => {
         expect(getThemeButton().querySelector('i')).toHaveClass('fa-sun');
     });
 });
+
+describe('NavTop rules dropdown 2024-only lanes', () => {
+    beforeEach(() => {
+        mockRuleVersionState.ruleVersion = '5e';
+        vi.clearAllMocks();
+    });
+
+    // The three 2024-only lanes point at the CANONICAL /2024/rules/* routes
+    // (nav-routes-canonical-paths improvement, 2026-12-11): the rendered href
+    // IS the contract — a nav click must land directly on the lane with no
+    // LegacyRedirect hop. The legacy routes in App.jsx stay for direct entry
+    // only (locked by LegacyRedirect.test.jsx).
+    const canonicalLinks = [
+        { label: 'Backgrounds', href: '/2024/rules/backgrounds' },
+        { label: 'Maneuvers', href: '/2024/rules/maneuvers' },
+        { label: 'Weapon Mastery', href: '/2024/rules/weapon-mastery' },
+    ];
+    const legacyHrefs = ['/2024/backgrounds', '/2024/maneuvers', '/2024/weapon-mastery'];
+
+    it('renders the three lanes with canonical hrefs under 2024', () => {
+        mockRuleVersionState.ruleVersion = '2024';
+        renderNavTop();
+
+        canonicalLinks.forEach(({ label, href }) => {
+            const link = screen.getByRole('link', { name: label });
+            expect(link).toHaveAttribute('href', href);
+        });
+
+        // The legacy redirect paths never appear in the nav DOM
+        legacyHrefs.forEach(legacy => {
+            expect(document.querySelector(`a[href="${legacy}"]`), legacy).toBeNull();
+        });
+    });
+
+    it('omits the three lanes entirely under 5e (requiredVersion gate)', () => {
+        renderNavTop();
+
+        // A 5e user can never click these links — the gate removes them from
+        // the DOM, so the legacy redirect's version auto-switch is unreachable
+        // from nav (behavior-neutral repoint).
+        canonicalLinks.forEach(({ label, href }) => {
+            expect(screen.queryByRole('link', { name: label }), label).toBeNull();
+            expect(document.querySelector(`a[href="${href}"]`), href).toBeNull();
+        });
+        legacyHrefs.forEach(legacy => {
+            expect(document.querySelector(`a[href="${legacy}"]`), legacy).toBeNull();
+        });
+    });
+});

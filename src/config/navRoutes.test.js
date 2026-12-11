@@ -70,6 +70,24 @@ describe('navRoutes config', () => {
             expect(weaponMasteryItem.requiredVersion).toBe('2024');
         });
 
+        // The three 2024-only lanes point at the CANONICAL /2024/rules/* routes
+        // (nav-routes-canonical-paths improvement, 2026-12-11): a nav click lands
+        // directly on the lane — the legacy /2024/<lane> LegacyRedirect routes in
+        // App.jsx remain for direct entry only (locked by LegacyRedirect.test.jsx).
+        it('the three 2024-only lanes point at the canonical /2024/rules paths', () => {
+            const rulesDropdown = navRoutes.find(route => route.key === 'rules');
+            const expected = {
+                'Backgrounds': '/2024/rules/backgrounds',
+                'Maneuvers': '/2024/rules/maneuvers',
+                'Weapon Mastery': '/2024/rules/weapon-mastery',
+            };
+            Object.entries(expected).forEach(([label, canonicalPath]) => {
+                const item = rulesDropdown.items.find(i => i.label === label);
+                expect(item, label).toBeDefined();
+                expect(item.path, label).toBe(canonicalPath);
+            });
+        });
+
         // Was an allowlist of two hard-coded labels, which broke every time a 2024-only page was
         // added. Assert the invariant instead: the gate and the path must agree, in both directions.
         it('requiredVersion agrees with the path in both directions', () => {
