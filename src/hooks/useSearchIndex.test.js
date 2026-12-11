@@ -219,15 +219,23 @@ describe('useSearchIndex', () => {
             });
         });
 
-        it('indexes fighting styles with the raw display name as the inert ?index= param', () => {
-            mockFightingStylesState.data = [{ name: 'Blind Fighting' }];
+        it('indexes fighting styles on slugify(name), mirroring the lane\'s DOM ids', () => {
+            // The palette param must equal the lane's DOM id — FightingStyles.jsx
+            // renders id={slugify(name)}. Single-word and multi-word forms: the
+            // latter locks hyphen-joining of spaces ("Blind Fighting").
+            mockFightingStylesState.data = [{ name: 'Archery' }, { name: 'Blind Fighting' }];
 
             const { result } = renderHook(() => useSearchIndex());
 
             expect(result.current.results).toContainEqual({
                 type: 'Fighting style',
+                name: 'Archery',
+                path: '/rules/fighting-styles?index=archery',
+            });
+            expect(result.current.results).toContainEqual({
+                type: 'Fighting style',
                 name: 'Blind Fighting',
-                path: '/rules/fighting-styles?index=Blind Fighting',
+                path: '/rules/fighting-styles?index=blind-fighting',
             });
         });
     });

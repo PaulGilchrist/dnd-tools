@@ -94,7 +94,8 @@ export function rankMatches(entries, query) {
  * Deep-link ids derive the same way the lanes derive them: the feats lane keys
  * 2024 cards on slugify(name) and 5e cards on index (Feats.jsx), the races
  * lane on slugifyRaceName(name) under 2024 / slugify(index) under 5e
- * (Races.jsx), and the maneuvers lane on slugify(name) (Maneuvers2024.jsx).
+ * (Races.jsx), the maneuvers lane on slugify(name) (Maneuvers2024.jsx), and
+ * fighting styles on slugify(name) (FightingStyles.jsx).
  *
  * Filters entries by `query` via `rankMatches` (case-insensitive substring of
  * the name, hyphens and spaces equivalent on both sides; relevance-ranked:
@@ -177,9 +178,9 @@ export function useSearchIndex(query = '', maxResults = MAX_RESULTS) {
             list.push({ type: 'Condition', name: condition.name, path: `/rules/conditions?index=${condition.index}` });
         });
         (fightingStyles || []).forEach((style) => {
-            // Flat list, no ?index= consumption — same inert-param bar as
-            // weapon mastery: the param carries the lane's DOM id (display name).
-            list.push({ type: 'Fighting style', name: style.name, path: `/rules/fighting-styles?index=${style.name}` });
+            // Flat list, no ?index= consumption — the param carries the lane's
+            // DOM id: slugify(name) mirrors FightingStyles.jsx's id derivation.
+            list.push({ type: 'Fighting style', name: style.name, path: `/rules/fighting-styles?index=${slugify(style.name)}` });
         });
         return list;
     }, [
