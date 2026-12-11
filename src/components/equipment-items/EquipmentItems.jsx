@@ -123,16 +123,15 @@ function EquipmentItems() {
                     setShownCard(index);
                     requestAnimationFrame(() => scrollIntoView(index));
                 }
-            } else {
-                const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER);
-                // Persist when nothing is stored, or when the saved value
-                // differs from the cleaned in-memory filter (sanitizeFilter
-                // repairs, bookmarked normalization, dropped stale keys), so
-                // storage converges with the UI on mount like the
-                // effect-persist lanes. Compare-before-write: idempotent.
-                if (savedFilterNeedsRewrite(savedFilter, filter)) {
-                    setLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER, filter);
-                }
+            }
+            // Convergence write runs REGARDLESS of the ?index= deep link
+            // (parity with Feats.jsx's unconditional seed): persist when
+            // nothing is stored or the saved value differs from the cleaned
+            // in-memory filter (repairs, bookmarked normalization, dropped
+            // stale keys). Compare-before-write: idempotent.
+            const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER);
+            if (savedFilterNeedsRewrite(savedFilter, filter)) {
+                setLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER, filter);
             }
         }
     }, [equipmentData, filter, searchParams]);

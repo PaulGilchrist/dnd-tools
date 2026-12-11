@@ -87,6 +87,7 @@ vi.mock('./EquipmentItemList', () => ({
 const { useEquipment, useWeaponProperties } = vi.mocked(await import('../../data/dataService'));
 const localStorageModule = await import('../../utils/localStorage');
 const { setLocalStorageItem, LOCAL_STORAGE_KEYS } = localStorageModule;
+const { scrollIntoView } = vi.mocked(await import('../../data/utils'));
 
 const mockEquipment = [
     { index: 'backpack', name: 'Backpack', equipment_category: 'Adventuring Gear', cost: { quantity: 2, unit: 'gp' }, weight: 5 },
@@ -96,9 +97,9 @@ const mockEquipment = [
 // Mirrors EquipmentItems.jsx's module-private DEFAULT_EQUIPMENT_FILTER.
 const DEFAULT_EQUIPMENT_FILTER = { category: 'All', bookmarked: 'All', name: '', property: 'All', range: 'All' };
 
-const wrap = (ui) => (
+const wrap = (ui, initialEntries) => (
     <RuleVersionProvider>
-        <MemoryRouter>{ui}</MemoryRouter>
+        <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
     </RuleVersionProvider>
 );
 
@@ -134,6 +135,29 @@ describe('EquipmentItems — corrupted-filter convergence on mount', () => {
         );
     });
 
+    // Backlog 2026-12-10 (run 11): the convergence write sat in the deep-link
+    // effect's ELSE branch, so a cold ?index= visit never seeded/repaired the
+    // key (asymmetric with Feats.jsx's unconditional seed). Hoisted out of the
+    // branch — deep-link mounts converge too. The live run-11 repro value:
+    // wrong-typed category (number) + name (object) plus the legacy 'Bookmarked'
+    // vocabulary value.
+    it('rewrites a corrupt saved filter on a ?index= deep-link mount', async () => {
+        localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER] = {
+            category: 123, name: { a: 1 }, bookmarked: 'Bookmarked',
+        };
+
+        render(wrap(<EquipmentItems />, ['/equipment-items?index=longsword']));
+
+        // The deep-link branch ran — the branch that used to SKIP the write…
+        await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('longsword'));
+        // …and storage still converged: clean defaults, legacy 'Bookmarked'
+        // normalized to 'true', missing property/range fields added.
+        await waitFor(() =>
+            expect(localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER])
+                .toEqual({ ...DEFAULT_EQUIPMENT_FILTER, bookmarked: 'true' })
+        );
+    });
+
     it('drops stale keys sanitizeFilter removed, converging storage with the UI', async () => {
         // A saved filter carrying a key from a removed field: the cleaned
         // in-memory filter has one fewer key — the rewrite must drop the stale
@@ -156,6 +180,22 @@ describe('EquipmentItems — corrupted-filter convergence on mount', () => {
         render(wrap(<EquipmentItems />));
 
         expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('2');
+        expect(filterWrites()).toHaveLength(0);
+    });
+
+    // Non-destructive parity under the deep link: a saved type-correct but
+    // NON-default clean filter survives a ?index= mount untouched
+    // (compare-before-write still gates the hoisted write).
+    it('does NOT overwrite a clean non-default saved filter on a ?index= deep-link mount', async () => {
+        localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER] = {
+            category: 'Weapon', bookmarked: 'All', name: '', property: 'All', range: 'All',
+        };
+
+        render(wrap(<EquipmentItems />, ['/equipment-items?index=longsword']));
+
+        // Only the Weapon matches; the deep link still resolves + scrolls.
+        await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('1'));
+        await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('longsword'));
         expect(filterWrites()).toHaveLength(0);
     });
 
