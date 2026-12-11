@@ -1,4 +1,4 @@
-import { asLabel, withRolledAverage, isAlreadyDescribed, formatConditionalDamage } from './monsterActionFormat';
+import { asLabel, withRolledAverage, isAlreadyDescribed, formatConditionalDamage, formatUsage } from './monsterActionFormat';
 
 /**
  * Pure logic for turning a structured monster action into readable stat-block clauses.
@@ -168,12 +168,17 @@ export function buildActionClauses(action, options = {}) {
         push('trigger', action.trigger);
     }
 
-    // `usage` and `recharge` are deliberately NOT clauses here — UsageBadge in MonsterActions owns
-    // them, and rendering both duplicated the badge. `uses` / `maxUses` have no badge, so they stay.
-    if (action.uses !== undefined && action.uses !== null) {
-        push('uses', `Uses: ${action.uses}`);
-    } else if (action.maxUses !== undefined && action.maxUses !== null) {
-        push('maxUses', `Uses: ${action.maxUses}`);
+    // `usage` and `recharge` are deliberately NOT clauses here — UsageBadge owns them (in
+    // MonsterActions AND MonsterReactions), and rendering both duplicated the badge. `uses` /
+    // `maxUses` have no badge, so they stay — UNLESS `usage` is present: `usage` holds the
+    // human-readable printed form ("At Will") while `uses` holds the machine count (999 being its
+    // at-will sentinel), so emitting both would put the raw sentinel on the page.
+    if (!formatUsage(action.usage)) {
+        if (action.uses !== undefined && action.uses !== null) {
+            push('uses', `Uses: ${action.uses}`);
+        } else if (action.maxUses !== undefined && action.maxUses !== null) {
+            push('maxUses', `Uses: ${action.maxUses}`);
+        }
     }
 
     return clauses;

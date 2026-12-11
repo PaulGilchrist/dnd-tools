@@ -135,6 +135,22 @@ describe('buildActionClauses', () => {
         expect(buildActionClauses({ maxUses: 3 })[0].text).toBe('Uses: 3');
     });
 
+    // bug-monster-reactions-usage-sentinel regression: `usage` holds the human-readable printed
+    // form while `uses` holds the machine count (999 being its at-will sentinel). When `usage` is
+    // present the UsageBadge owns it, so the raw `uses` clause must not fire — it put
+    // "Uses: 999" on 33 reaction cards instead of "(At Will)".
+    it('suppresses uses / maxUses when usage is present — UsageBadge owns it', () => {
+        const clauses = buildActionClauses({ usage: 'At Will', uses: 999, maxUses: 999 });
+        expect(clauses.find((c) => c.key === 'uses')).toBeUndefined();
+        expect(clauses.find((c) => c.key === 'maxUses')).toBeUndefined();
+        expect(clauses.find((c) => c.key === 'usage')).toBeUndefined();
+    });
+
+    it('still renders uses when usage formats to nothing', () => {
+        expect(buildActionClauses({ usage: '', uses: 2 })[0].text).toBe('Uses: 2');
+        expect(buildActionClauses({ usage: {}, uses: 2 })[0].text).toBe('Uses: 2');
+    });
+
     it('suppresses a clause the description already states', () => {
         const action = {
             description: 'Melee Weapon Attack: +4 to hit, reach 5 ft., one target.',

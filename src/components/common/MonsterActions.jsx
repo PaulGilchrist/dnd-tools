@@ -70,3 +70,4 @@ function MonsterActions({ monster, sectionType = 'actions' }) {
 }
 
 export default MonsterActions;
+export { UsageBadge };
