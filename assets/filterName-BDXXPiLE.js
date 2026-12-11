@@ -1,1 +1,0 @@
-function e(e){return typeof e==`string`&&e.length>49?e.slice(0,49):e}export{e as t};

@@ -1,0 +1,1 @@
+import{M as e}from"./index-Bqupsra4.js";var t=e();function n({label:e,tone:n}){return e?(0,t.jsx)(`span`,{className:`category-badge tone-${n}`,children:e}):null}export{n as t};
