@@ -80,6 +80,21 @@ function resetSpellFilters(setFilter, setSearchParams, searchParams) {
     }
 }
 
+// Back/Forward onto a filter-param URL re-applies that filter (bug-spells-
+// url-filter-params-not-reapplied-on-back): the filter loaded from ?params
+// only at mount. hasFilterParams keeps the typed-filter path inert; the
+// field-wise String compare makes the effect idempotent — a matching filter
+// bails, so a mount load or StrictMode re-run causes no state/storage churn.
+function useUrlFilterReapply(filterKey, searchParams, setFilter) {
+    useEffect(() => {
+        if (!hasFilterParams(searchParams)) {
+            return;
+        }
+        const next = loadSpellFilter(filterKey, searchParams);
+        setFilter((prev) => (Object.keys(DEFAULT_SPELL_FILTER).every((key) => String(prev[key]) === String(next[key])) ? prev : next));
+    }, [filterKey, searchParams, setFilter]);
+}
+
 function Spells() {
     const { ruleVersion, setRuleVersion } = useRuleVersion();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -102,6 +117,7 @@ function Spells() {
         setFilterKeyLoaded(filterKey);
         setFilter(loadSpellFilter(filterKey, searchParams));
     }
+    useUrlFilterReapply(filterKey, searchParams, setFilter);
 
     // An over-length ?name= clamps into the filter above, but the raw param
     // stays in the address bar — normalize it once on mount (idempotent).
