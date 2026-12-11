@@ -95,10 +95,10 @@
     /* Component-specific backgrounds */
     --background-color-header: #0c481a;
     --background-color-table-header: #022209;
-    --background-color-spell-level-cantrip: #6c757d;
-    --background-color-spell-level-low: #28a745;
+    --background-color-spell-level-cantrip: #616a72;
+    --background-color-spell-level-low: #1e7e34;
     --background-color-spell-level-mid: #ffc107;
-    --background-color-spell-level-high: #dc3545;
+    --background-color-spell-level-high: #c82333;
     --background-color-feat-type: #6c757d;
     --background-color-magic-item-type: #8b9bb4;
     --background-color-magic-item-rarity: #a67c52;
@@ -266,10 +266,10 @@
     --color-info-hover: #0056b3;
 
     /* Component-specific backgrounds */
-    --background-color-spell-level-cantrip: #6c757d;
-    --background-color-spell-level-low: #28a745;
+    --background-color-spell-level-cantrip: #616a72;
+    --background-color-spell-level-low: #1e7e34;
     --background-color-spell-level-mid: #ffc107;
-    --background-color-spell-level-high: #dc3545;
+    --background-color-spell-level-high: #c82333;
     --background-color-feat-type: #6c757d;
     --background-color-magic-item-type: #8b758d;
     --background-color-magic-item-rarity: #8b5a2b;
@@ -368,10 +368,10 @@
         --color-info-hover: #0056b3;
 
         /* Component-specific backgrounds */
-        --background-color-spell-level-cantrip: #6c757d;
-        --background-color-spell-level-low: #28a745;
+        --background-color-spell-level-cantrip: #616a72;
+        --background-color-spell-level-low: #1e7e34;
         --background-color-spell-level-mid: #ffc107;
-        --background-color-spell-level-high: #dc3545;
+        --background-color-spell-level-high: #c82333;
         --background-color-feat-type: #6c757d;
         --background-color-magic-item-type: #8b758d;
         --background-color-magic-item-rarity: #8b5a2b;

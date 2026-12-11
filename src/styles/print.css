@@ -66,9 +66,13 @@
         box-shadow: none;
     }
 
+    /* Cards print on white with black ink. Badges keep their own ink —
+       black-on-tier-color computed below AA after the 2026-12-11 contrast
+       fix, and the non-direct-child badges (magic items/feats/maneuvers)
+       already printed with their own ink. */
     body .card-title,
     body .card-header > div > i,
-    body .card-header > div > span {
+    body .card-header > div > span:not(.category-badge) {
         color: #000;
     }
 

@@ -6,20 +6,24 @@ b {
     color: var(--color-header);
 }
 
-/* Override Bootstrap <i> tag styling in card headers - apply to all states */
+/* Override Bootstrap <i> tag styling in card headers - apply to all states.
+   .category-badge is excluded: badges carry their own ink/weight — this
+   override out-specificed .category-badge (0,1,2 > 0,1,0) and rendered the
+   spell-card badges in --color-header ink instead of their token ink (the
+   2026-12-11 spell-badge contrast fix). */
 .card-header > div > i,
-.card-header > div > span,
+.card-header > div > span:not(.category-badge),
 .card-header.active > div > i,
-.card-header.active > div > span,
+.card-header.active > div > span:not(.category-badge),
 .card-header:hover > div > i,
-.card-header:hover > div > span {
+.card-header:hover > div > span:not(.category-badge) {
     color: var(--color-header);
     font-style: normal;
     font-weight: normal;
 }
 
 /* Fallback: ensure all non-bold, non-title elements in header use correct color */
-.card-header > div > :not(b):not(.card-title) {
+.card-header > div > :not(b):not(.card-title):not(.category-badge) {
     color: var(--color-header);
 }
 

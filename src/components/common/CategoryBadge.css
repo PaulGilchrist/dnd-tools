@@ -19,8 +19,9 @@
     background-color: var(--background-color-spell-level-low);
 }
 
-/* Bright yellow needs dark ink for contrast (documented exception pending the
-   item 7 a11y pass). */
+/* Bright yellow needs dark ink for contrast — white ink computes 1.63:1 on
+   #ffc107. Every spell-level tone now clears WCAG AA 4.5:1 (cantrip/low/mid/
+   high), locked by src/styles/spellBadgeContrast.test.js. */
 .category-badge.tone-mid {
     background-color: var(--background-color-spell-level-mid);
     color: #212529;
