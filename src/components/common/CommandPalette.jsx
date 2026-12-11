@@ -10,10 +10,17 @@ import './CommandPalette.css';
  * search index is built lazily. The hook caps the displayed slice at
  * MAX_RESULTS; when the true match count exceeds the slice, a footer surfaces
  * the truncation ("Showing 50 of 55 matches") instead of hiding it.
+ *
+ * Selection invariant: a highlighted (`.active`) item means Enter navigates to
+ * it. No item is highlighted until the user interacts — arrow keys, hover, or
+ * a non-whitespace character in the query — so Enter on an untouched palette
+ * (empty or whitespace-only query) is inert, never an accidental navigation.
  */
 function CommandPalette({ onClose }) {
     const [query, setQuery] = useState('');
-    const [activeIndex, setActiveIndex] = useState(0);
+    // null = no selection yet (nothing highlighted, Enter inert); arrows clamp
+    // INTO the list from there (down: first result, up: clamped to first).
+    const [activeIndex, setActiveIndex] = useState(null);
     const inputRef = useRef(null);
     const navigate = useNavigate();
     const { results, totalMatches } = useSearchIndex(query);
@@ -32,11 +39,11 @@ function CommandPalette({ onClose }) {
             onClose();
         } else if (e.key === 'ArrowDown') {
             e.preventDefault();
-            setActiveIndex((i) => Math.min(i + 1, results.length - 1));
+            setActiveIndex((i) => Math.min((i ?? -1) + 1, results.length - 1));
         } else if (e.key === 'ArrowUp') {
             e.preventDefault();
-            setActiveIndex((i) => Math.max(i - 1, 0));
-        } else if (e.key === 'Enter' && results[activeIndex]) {
+            setActiveIndex((i) => Math.max((i ?? 0) - 1, 0));
+        } else if (e.key === 'Enter' && activeIndex !== null && results[activeIndex]) {
             select(results[activeIndex]);
         }
     };
@@ -56,7 +63,10 @@ function CommandPalette({ onClose }) {
                     value={query}
                     onChange={(e) => {
                         setQuery(e.target.value);
-                        setActiveIndex(0);
+                        // A real (non-whitespace) query keyboard-selects the
+                        // top-ranked result; empty/whitespace-only clears the
+                        // selection so Enter stays inert on the default list.
+                        setActiveIndex(e.target.value.trim() === '' ? null : 0);
                     }}
                     onKeyDown={handleKeyDown}
                     placeholder="Search spells, monsters, items..."

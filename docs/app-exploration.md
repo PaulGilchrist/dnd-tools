@@ -67,5 +67,3 @@ _(Depth legend: **deep** = multiple probe classes exercised live this cycle; **s
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **Command palette: Enter on an empty/whitespace-only query navigates to the default-selected first result** *(2026-12-11, run 16)* — opening the palette and pressing Enter (or typing only spaces) silently navigates to the first indexed item (`.active` defaults to index 0 — "Acid Splash" on the default dataset). It is the designed keyboard contract, but a stray Enter is an accidental navigation with no typed intent. Candidate approaches: require ≥1 non-whitespace char before Enter activates, or leave no item `.active` until the user arrows. Likely in `src/components/common/CommandPalette.jsx` (active-item state + Enter handler). Non-blocking.

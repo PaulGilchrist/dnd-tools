@@ -126,10 +126,14 @@ describe('CommandPalette existing behavior', () => {
         expect(document.querySelector('.command-palette-item.active')).toBe(items[49]);
     });
 
-    it('Enter on the active result closes the palette and navigates to its path', () => {
+    it('Enter on the keyboard-selected result closes the palette and navigates to its path', () => {
         mockIndexState.entries = makeEntries(5, 'Dragon');
         const onClose = vi.fn();
         const { input } = renderPalette(onClose);
+
+        // An untouched palette has NO selection (Enter is inert) — establish
+        // the keyboard selection by typing a real query first.
+        typeQuery(input, 'dragon');
 
         fireEvent.keyDown(input, { key: 'Enter' });
 
@@ -158,6 +162,123 @@ describe('CommandPalette existing behavior', () => {
         fireEvent.keyDown(input, { key: 'Escape' });
 
         expect(onClose).toHaveBeenCalledTimes(1);
+        expect(mockNavigate).not.toHaveBeenCalled();
+    });
+});
+
+describe('CommandPalette untouched-selection contract', () => {
+    // Invariant: a highlighted (.active) item means Enter will navigate to it.
+    // An untouched palette highlights NOTHING, so Enter is inert — no
+    // accidental navigation on a stray Enter with no typed intent.
+    beforeEach(() => {
+        mockNavigate.mockClear();
+        mockIndexState.entries = [];
+    });
+
+    const activeItems = () => document.querySelectorAll('.command-palette-item.active');
+
+    it('initial state highlights nothing: the capped default list renders with zero .active items', () => {
+        mockIndexState.entries = makeEntries(60, 'Fire');
+
+        renderPalette();
+
+        expect(shownItems()).toHaveLength(50);
+        expect(hint()).toHaveTextContent('Showing 50 of 60 matches');
+        expect(activeItems()).toHaveLength(0);
+    });
+
+    it('Enter on an empty query does not navigate: no navigate, no close, palette stays open', () => {
+        mockIndexState.entries = makeEntries(60, 'Fire');
+        const onClose = vi.fn();
+        const { input } = renderPalette(onClose);
+
+        fireEvent.keyDown(input, { key: 'Enter' });
+
+        expect(mockNavigate).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
+        expect(document.querySelector('.command-palette-overlay')).toBeInTheDocument();
+    });
+
+    it('a whitespace-only query keeps zero .active items and Enter inert', () => {
+        mockIndexState.entries = makeEntries(60, 'Fire');
+        const { input } = renderPalette();
+
+        typeQuery(input, '   ');
+
+        expect(shownItems()).toHaveLength(50);
+        expect(activeItems()).toHaveLength(0);
+
+        fireEvent.keyDown(input, { key: 'Enter' });
+
+        expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it('ArrowDown from the initial state activates the first result; Enter navigates to it', () => {
+        mockIndexState.entries = makeEntries(5, 'Dragon');
+        const onClose = vi.fn();
+        const { input } = renderPalette(onClose);
+
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+
+        const items = shownItems();
+        expect(activeItems()).toHaveLength(1);
+        expect(document.querySelector('.command-palette-item.active')).toBe(items[0]);
+
+        fireEvent.keyDown(input, { key: 'Enter' });
+
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(mockNavigate).toHaveBeenCalledWith('/spells?index=dragon-0');
+    });
+
+    it('ArrowUp from the initial state clamps to the first result; Enter navigates to it', () => {
+        mockIndexState.entries = makeEntries(5, 'Dragon');
+        const onClose = vi.fn();
+        const { input } = renderPalette(onClose);
+
+        fireEvent.keyDown(input, { key: 'ArrowUp' });
+
+        const items = shownItems();
+        expect(activeItems()).toHaveLength(1);
+        expect(document.querySelector('.command-palette-item.active')).toBe(items[0]);
+
+        fireEvent.keyDown(input, { key: 'Enter' });
+
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(mockNavigate).toHaveBeenCalledWith('/spells?index=dragon-0');
+    });
+
+    it('typing a real query keyboard-selects the first result and Enter navigates to it', () => {
+        mockIndexState.entries = makeEntries(5, 'Fire');
+        const { input } = renderPalette();
+
+        typeQuery(input, 'fire');
+
+        const items = shownItems();
+        expect(activeItems()).toHaveLength(1);
+        expect(document.querySelector('.command-palette-item.active')).toBe(items[0]);
+
+        fireEvent.keyDown(input, { key: 'Enter' });
+
+        expect(mockNavigate).toHaveBeenCalledWith('/spells?index=fire-0');
+    });
+
+    it('deleting the query back to empty or whitespace clears the selection; Enter goes inert again', () => {
+        mockIndexState.entries = makeEntries(5, 'Dragon');
+        const { input } = renderPalette();
+
+        typeQuery(input, 'dragon');
+        expect(activeItems()).toHaveLength(1);
+
+        typeQuery(input, '');
+        expect(activeItems()).toHaveLength(0);
+
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(mockNavigate).not.toHaveBeenCalled();
+
+        typeQuery(input, '   ');
+        expect(activeItems()).toHaveLength(0);
+
+        fireEvent.keyDown(input, { key: 'Enter' });
         expect(mockNavigate).not.toHaveBeenCalled();
     });
 });
