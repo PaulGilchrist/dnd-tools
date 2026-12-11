@@ -5,6 +5,7 @@ import { scrollIntoView } from '../../data/utils';
 import { normaliseIndexParam } from '../../utils/slug';
 import AbilityScore from './AbilityScore';
 import Only5eContentNotice from '../common/Only5eContentNotice';
+import StateMessage from '../common/StateMessage';
 
 
 function AbilityScores() {
@@ -15,7 +16,7 @@ function AbilityScores() {
     const shownCard = normaliseIndexParam(searchParams.get('index') || '');
 
     // Fetch data
-    const { data: abilityScoresData, loading } = useAbilityScores();
+    const { data: abilityScoresData, loading, error, retry } = useAbilityScores();
 
     // Scroll to the deep-linked card once data is loaded — the effect deps include the data so the
     // scroll fires after the cards render, not during the loading state (Races.jsx pattern). Only
@@ -31,6 +32,21 @@ function AbilityScores() {
 
     if (loading) {
         return <div className="list"><div>Loading ability scores...</div></div>;
+    }
+
+    // A failed data fetch is NOT a silent empty list — distinct error state +
+    // retry action (same pattern as the filter lanes; the deferred remainder
+    // of bug-data-fetch-failure-silent-empty-state).
+    if (error) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load ability scores" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retry}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
     }
 
     const expandCard = (index, expanded) => {

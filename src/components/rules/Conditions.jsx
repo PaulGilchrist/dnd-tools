@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useConditions } from '../../data/dataService';
 import { scrollIntoView } from '../../data/utils';
 import { useRuleVersion } from '../../context/RuleVersionContext';
+import StateMessage from '../common/StateMessage';
 import ConditionItem from './ConditionItem';
 
 function Conditions() {
@@ -20,7 +21,7 @@ function Conditions() {
     }, [shownCard]);
 
     // Fetch data
-    const { data: conditionsData, loading: conditionsLoading } = useConditions();
+    const { data: conditionsData, loading: conditionsLoading, error: conditionsError, retry: retryConditionsData } = useConditions();
 
     const expandCard = (index, expanded) => {
         if (expanded) {
@@ -32,6 +33,21 @@ function Conditions() {
 
     if (conditionsLoading) {
         return <div className="list"><div>Loading conditions...</div></div>;
+    }
+
+    // A failed data fetch is NOT a silent empty list — distinct error state +
+    // retry action (same pattern as the filter lanes; the deferred remainder
+    // of bug-data-fetch-failure-silent-empty-state).
+    if (conditionsError) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load conditions" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retryConditionsData}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
     }
 
     return (

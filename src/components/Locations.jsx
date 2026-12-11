@@ -5,6 +5,7 @@ import { useLocations } from '../data/dataService.js';
 import { scrollIntoView } from '../data/utils';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 import { renderHtmlContent } from '../utils/htmlUtils';
+import StateMessage from './common/StateMessage';
 import './Locations.css';
 import './common/Cover.css';
 
@@ -28,7 +29,7 @@ function Locations() {
     }, [shownCard]);
 
     // Fetch data
-    const { data: locationsData, loading } = useLocations();
+    const { data: locationsData, loading, error, retry } = useLocations();
 
     const expandCard = (index) => {
         if (shownCard === index) {
@@ -50,6 +51,23 @@ function Locations() {
 
     if (loading) {
         return <div className="list"><div>Loading locations...</div></div>;
+    }
+
+    // A failed data fetch is NOT a silent empty list — distinct error state +
+    // retry action (same pattern as the filter lanes; the deferred remainder
+    // of bug-data-fetch-failure-silent-empty-state). This lane previously
+    // CRASHED on a failed fetch (locationsData.map on null -> ErrorBoundary);
+    // the early return replaces that.
+    if (error) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load locations" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retry}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
     }
 
     return (

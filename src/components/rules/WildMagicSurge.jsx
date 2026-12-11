@@ -1,6 +1,7 @@
 import { useWildMagicSurge } from '../../data/dataService';
 import { TableInfo } from '../common/FieldInfoVariants';
 import Only5eContentNotice from '../common/Only5eContentNotice';
+import StateMessage from '../common/StateMessage';
 
 /**
  * The 5e Wild Magic surge table.
@@ -18,10 +19,25 @@ const SURGE_COLUMNS = [
 ];
 
 function WildMagicSurge() {
-    const { data: surges, loading } = useWildMagicSurge();
+    const { data: surges, loading, error, retry } = useWildMagicSurge();
 
     if (loading) {
         return <div className="list"><div>Loading wild magic surges...</div></div>;
+    }
+
+    // A failed data fetch is NOT an empty list — distinct error state +
+    // retry action (same pattern as the filter lanes; the deferred remainder
+    // of bug-data-fetch-failure-silent-empty-state).
+    if (error) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load wild magic surges" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retry}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
     }
 
     if (!Array.isArray(surges) || surges.length === 0) {

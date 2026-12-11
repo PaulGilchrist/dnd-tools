@@ -1,5 +1,6 @@
 import { useFightingStyles } from '../../data/dataService';
 import Only5eContentNotice from '../common/Only5eContentNotice';
+import StateMessage from '../common/StateMessage';
 
 /**
  * The 5e fighting styles.
@@ -12,10 +13,25 @@ import Only5eContentNotice from '../common/Only5eContentNotice';
  * is nothing to filter on beyond the name.
  */
 function FightingStyles() {
-    const { data: styles, loading } = useFightingStyles();
+    const { data: styles, loading, error, retry } = useFightingStyles();
 
     if (loading) {
         return <div className="list"><div>Loading fighting styles...</div></div>;
+    }
+
+    // A failed data fetch is NOT an empty list — distinct error state +
+    // retry action (same pattern as the filter lanes; the deferred remainder
+    // of bug-data-fetch-failure-silent-empty-state).
+    if (error) {
+        return (
+            <div className="list">
+                <StateMessage type="error" title="Could not load fighting styles" message="Check your connection and try again.">
+                    <button type="button" className="btn btn-sm btn-outline-primary no-print" onClick={retry}>
+                        Try again
+                    </button>
+                </StateMessage>
+            </div>
+        );
     }
 
     if (!Array.isArray(styles) || styles.length === 0) {
