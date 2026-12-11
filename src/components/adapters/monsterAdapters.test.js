@@ -236,6 +236,20 @@ describe('monsterAdapters', () => {
             const result = normalizeMonster2024(monster);
 
             expect(result.lairActions.actions).toEqual(['<p>Single effect.</p>']);
+            // Bare-string shape is a lair DESCRIPTION, not initiative-count actions —
+            // the isProse marker drives the "Lair" vs "Lair Actions" heading in
+            // MonsterCard.
+            expect(result.lairActions.isProse).toBe(true);
+        });
+
+        it('does not set isProse for array or object lair actions', () => {
+            const fromArray = normalizeMonster2024({ lair_actions: ['<p>Effect.</p>'] });
+            const fromObject = normalizeMonster2024({
+                lair_actions: { summary: 's', actions: ['<p>Effect.</p>'], usage: null }
+            });
+
+            expect(fromArray.lairActions.isProse).toBeUndefined();
+            expect(fromObject.lairActions.isProse).toBeUndefined();
         });
 
         it('handles missing lair actions', () => {

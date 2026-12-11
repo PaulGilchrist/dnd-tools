@@ -164,6 +164,10 @@ function normalizeLairActions2024(lairActions) {
             result.summary = null;
             result.actions = [lairActions];
             result.usage = null;
+            // The bare-string shape is a lair/dwelling DESCRIPTION, not a set of
+            // initiative-count actions — MonsterCard renders it under a "Lair"
+            // heading instead of "Lair Actions".
+            result.isProse = true;
         }
     }
     return result;

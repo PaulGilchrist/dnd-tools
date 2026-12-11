@@ -181,7 +181,7 @@ function MonsterCard({ cardType = 'outer', expand, monster, onExpand, onBookmark
                                  <div>
                                      <hr />
                                      <div>
-                                         <h5>Lair Actions</h5>
+                                         <h5>{monster.lairActions.isProse ? 'Lair' : 'Lair Actions'}</h5>
                                      </div>
                                      <div>
                                          {monster.lairActions.summary && (

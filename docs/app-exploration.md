@@ -73,5 +73,3 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **2026-12-11 (run 23)** — *Low priority, data-authoring-dependent.* Eight monsters carry `lair_actions` as a single prose STRING describing their lair/dwelling (arch-hag, dracolich, shadow-dragon, sphinx-of-lore, sphinx-of-valor, unicorn, vampire, vampire-umbral-lord) rather than an array of initiative-count actions; the app renders that prose faithfully under a **"Lair Actions"** heading, so the heading promises actions but the content is a lair description. Not a render bug (the bare-string shape is tolerated — verified run 23) and not clearly fileable as data defect (it may be intentional authoring), but a `Lair` / `Lair Description` heading (or a separate field) would read more accurately for these eight. Likely upstream data-modeling question (dnd-campaign-suite) + a possible render-side heading tweak in `src/components/common/MonsterCard.jsx` / the lair-section renderer. Non-blocking.

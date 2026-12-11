@@ -722,6 +722,42 @@ describe('MonsterCard', () => {
         expect(screen.getByText('Lair Actions')).toBeInTheDocument();
     });
 
+    it('renders the "Lair" heading for the bare-string prose shape', () => {
+        render(
+            <MonsterCard
+                monster={createMonster({
+                    lairActions: {
+                        actions: ['The hag’s lair is a muddy cave.'],
+                        summary: null,
+                        usage: null,
+                        isProse: true,
+                    },
+                })}
+                expand={true}
+                onExpand={mockOnExpand}
+            />
+        );
+        expect(screen.getByText('Lair')).toBeInTheDocument();
+        expect(screen.queryByText('Lair Actions')).not.toBeInTheDocument();
+    });
+
+    it('renders the "Lair Actions" heading for the array/object shapes', () => {
+        render(
+            <MonsterCard
+                monster={createMonster({
+                    lairActions: {
+                        actions: ['Lightning flashes'],
+                        isProse: false,
+                    },
+                })}
+                expand={true}
+                onExpand={mockOnExpand}
+            />
+        );
+        expect(screen.getByText('Lair Actions')).toBeInTheDocument();
+        expect(screen.queryByText('Lair')).not.toBeInTheDocument();
+    });
+
     it('does not render lair actions when actions array is empty', () => {
         render(
             <MonsterCard
