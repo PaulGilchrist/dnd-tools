@@ -255,3 +255,47 @@ describe('Locations — print-only map image', () => {
     expect(document.querySelectorAll('img.location-print-map')).toHaveLength(0);
   });
 });
+
+// Oversized expanded cards fragment into ghost/blank pages in print
+// (2026-12-11 QA backlog): print.css's `body .card { break-inside: avoid }`
+// splits a description taller than one printed page into an empty
+// card-box page + text pages. The Locations.css @media print exception
+// releases the EXPANDED card to normal fragmentation via the
+// `.location-card.active` selector. jsdom does not apply external CSS
+// files, so the unit lock is the class contract the CSS depends on (same
+// convention as the force-print lock above); the computed-breakInside
+// proof is the live print-emulation probe (docs/test-setup-playbook.md
+// "Print-layout probe").
+describe('Locations — print break-inside exception class contract', () => {
+  beforeEach(() => {
+    useLocationsState.data = mockLocations;
+    useLocationsState.loading = false;
+    vi.clearAllMocks();
+  });
+
+  const renderWithRouter = (component, initialEntries) =>
+    render(<MemoryRouter initialEntries={initialEntries}>{component}</MemoryRouter>);
+
+  it('every card carries the lane-scoped location-card class', () => {
+    renderWithRouter(<Locations />);
+    // Dropping the class from the card JSX silently kills the print
+    // exception (ghost pages return) — lock it on every card.
+    const cards = document.querySelectorAll('.location-card');
+    expect(cards).toHaveLength(mockLocations.length);
+    // Collapsed cards carry location-card WITHOUT active — they keep
+    // print.css's break-inside: avoid.
+    cards.forEach(card => {
+      expect(card).toHaveClass('card');
+      expect(card).not.toHaveClass('active');
+    });
+  });
+
+  it('the expanded card carries BOTH location-card and active — the exception target', () => {
+    renderWithRouter(<Locations />, ['/locations?index=neverwinter']);
+    const activeCard = document.querySelector('.card.active');
+    expect(activeCard).not.toBeNull();
+    expect(activeCard).toHaveClass('location-card', 'active');
+    // Exactly one card may match the exception selector per print.
+    expect(document.querySelectorAll('.location-card.active')).toHaveLength(1);
+  });
+});

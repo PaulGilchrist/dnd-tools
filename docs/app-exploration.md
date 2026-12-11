@@ -63,5 +63,3 @@ _(Depth legend: **deep** = multiple probe classes exercised live this cycle; **s
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **Locations oversized expanded cards fragment into ghost/blank pages in print** *(2026-12-11, run 15)*: PRE-EXISTING, unrelated to the print-map improvement (`2f89677`) — Chromium splits a `break-inside: avoid` card whose content exceeds the ~984px print content box (at the 724px print column) into an empty card-box page + text page(s). Found while verifying the print-map improvement (run 14 never expanded these cards — a new observation, not a regression; balders-gate WITH the new print-map prints clean at 3pp): neverwinter (text-only ~1450px), silverymoon, waterdeep (~1092px) ghost when expanded in print. Suggested approach: a scoped `break-inside` exception for oversized cards (let them break across pages while keeping name/page-top completeness) or a per-lane print font reduction; verify with the Real-PDF recipe's page-top/orphan scans. Non-blocking cosmetic. Mechanics recorded in the `docs/test-setup-playbook.md` ghost-page pitfall.

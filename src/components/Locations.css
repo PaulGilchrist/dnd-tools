@@ -25,3 +25,34 @@
   max-width: 100%;
   max-height: 2in;
 }
+
+/* Oversized expanded cards fragment into ghost/blank pages in print
+ * (2026-12-11 QA backlog): print.css keeps `body .card { break-inside:
+ * avoid }`, but a location description taller than one printed page
+ * (~984px content box at the ~724px print column — neverwinter /
+ * silverymoon / waterdeep) forces Chromium to split the avoid-box into
+ * an EMPTY card-box page followed by the text pages. Releasing the
+ * EXPANDED card (and its body) to normal fragmentation lets the card
+ * break across pages with content in every fragment instead. The card
+ * header keeps print.css's break-after: avoid, so the name never strands
+ * at a page bottom, and collapsed cards keep the avoid rule. The
+ * two-class selectors outrank print.css's `body .card` (0,1,1) without
+ * !important — same scoping direction as the force-print pattern above,
+ * inverted (this rule must win OVER print.css, not lose to it). */
+@media print {
+  body .location-card.active,
+  body .location-card.active > .card-body {
+    page-break-inside: auto;
+    break-inside: auto;
+  }
+
+  /* Keep the print-only map with the book-reference line that precedes
+   * it: a description that exactly fills its pages would otherwise drop
+   * the map onto a TEXT-EMPTY page (waterdeep), which scans as a ghost
+   * page even though it carries the image. break-before: avoid pulls the
+   * one-line book reference along instead. */
+  body .location-print-map {
+    page-break-before: avoid;
+    break-before: avoid;
+  }
+}

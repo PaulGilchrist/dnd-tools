@@ -102,8 +102,11 @@ function Locations() {
                             id={`scroll-anchor-${location.index}`}
                             className="locations-scroll-anchor"
                         ></div>
-                        <div 
-                            className={`card outer w-100 ${shownCard === location.index ? 'active' : ''}`} 
+                        {/* location-card: lane-scoped identity class — the
+                            @media print break-inside exception in
+                            Locations.css targets `.location-card.active`. */}
+                        <div
+                            className={`card outer w-100 location-card ${shownCard === location.index ? 'active' : ''}`}
                             id={location.index}
                         >
                             <div 
