@@ -479,11 +479,28 @@ function checkDiceNotationTypos(data, file) {
 // `te_grants` holds structured effect keys, not prose. Scoped to monsters.json — the
 // leak class was confirmed there; a bare `\bte\b` or `picker` hit in another dataset has
 // not been vetted as illegitimate.
+//
+// The last four patterns lock the RESIDUAL engine-vocab classes from
+// bug-upstream-monster-residual-engine-vocab-leaks — fragments the 904314a strip missed
+// because they rode inside sentences that ALSO carry a kept "GM-enforced" phrase, so the
+// sentence-anchored replacement rules never matched them: "〈condition〉 is the mechanical
+// marker" engine notes (four monsters; the succubus one also "no automatic-control
+// subsystem"), "no movement-distance producer" (one dragon), and the "selection advisory —
+// single armed target resolves" target-resolution model (two dragons). The broad
+// `\bproducer\b` is safe because a census of the whole file (excluded subtrees included)
+// found exactly one occurrence — the leak itself. None of the four touches the KEPT
+// GM-facing register ("…is GM-enforced", "GM picks targets", "GM clears the charmed
+// marker", "movement advisory — GM moves the token", "duration is advisory") — verified
+// against the synced corpus: zero findings, no false positives.
 const INTERNAL_METADATA_PATTERNS = [
     { name: 'ticket-id', re: /\b(?:MA|CLA)-\d{4}\b/g },
     { name: 'consumer-note', re: /\(no [a-z -]+ consumer\)/gi },
     { name: 'te-token', re: /(?<![A-Za-z0-9_])te(?![A-Za-z0-9_])/g },
     { name: 'picker-note', re: /\bpicker\b/gi },
+    { name: 'mechanical-marker', re: /\bmechanical marker\b/gi },
+    { name: 'producer-note', re: /\bproducer\b/gi },
+    { name: 'selection-advisory', re: /selection advisory/gi },
+    { name: 'armed-target-note', re: /armed target resolves/gi },
 ];
 
 function checkInternalMetadataLeaks(data, file) {

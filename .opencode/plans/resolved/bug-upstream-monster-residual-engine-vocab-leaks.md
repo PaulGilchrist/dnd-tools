@@ -51,3 +51,42 @@ Then here: `npm run sync-data` (+ `sync-data:check` drift=0) → commit the sync
 
 ### Severity
 Minor UX issue — cosmetic/content-quality defect on 6 cards (four iconic dragons + succubus); no functional, filtering, or data-integrity impact (structured fields are correct; only prose strings carry the residual fragments). Companion follow-up to `resolved/bug-upstream-monster-internal-metadata-leaks.md`; consolidated into one file so the upstream fix ships in a single sync loop.
+
+## Resolution
+
+**FIXED — full loop completed 2026-12-11 (upstream data fix + sync + regression lock + live re-verification).** The original diagnosis was CONFIRMED as filed: the `904314a` strip left nine engine-vocab values in six monsters' rendered prose fields; the fragments rode inside sentences that also carry a kept "GM-enforced" phrase, so the strip's sentence-anchored rules never matched them. Nothing beyond the filed scope was found (census script-derived, not transcribed: 9 hits / 7 distinct values / 6 distinct monsters — the red-dragon pair shares one identical value; the succubus value carries two fragments in one parenthetical).
+
+### Census (script-derived, rendered-prose fields only, `automation`/`te_grants` excluded)
+- BEFORE (upstream `../dnd-campaign-suite/public/data/monsters.json`): 9 hits — `mechanical marker` ×4 values (succubus, adult-silver-dragon, adult-red-dragon, ancient-red-dragon), `producer` ×1 (adult-black-dragon), `selection advisory` ×2 + `armed target resolves` ×2 (adult-black-dragon, adult-blue-dragon). 6 distinct monsters, 6 distinct values.
+- `\bproducer\b` appears exactly ONCE in the entire file (the Pounce value, excluded subtrees included) → zero false-positive risk → the lock uses the broad pattern.
+- AFTER (upstream AND synced `public/data/monsters.json`): 0 hits for all four patterns.
+
+### Upstream edit (the ONLY data file touched: `../dnd-campaign-suite/public/data/monsters.json`)
+Field paths located by CONTENT (grep of the fragments — bug-file indices confirmed accurate). Exact deletions / keeps:
+- **succubus** `actions[2].save_effect` — deleted ` (charmed is the mechanical marker; no automatic-control subsystem)`; kept `…domination and command-control are GM-enforced.`
+- **adult-silver-dragon** `legendary_actions[1].save_effect` — deleted ` (paralyzed is the mechanical marker)`; kept `…concentration and duration are GM-enforced for monsters.`
+- **adult-red-dragon** + **ancient-red-dragon** `legendary_actions[1].save_effect` (identical values, one replaceAll edit) — deleted ` (charmed is the mechanical marker)`; KEPT `Command 1-round duration is advisory (GM clears the charmed marker after the target's next turn).`
+- **adult-black-dragon** `legendary_actions[3].description` (Pounce) — deleted `; no movement-distance producer`; kept `(movement advisory — GM moves the token), and it makes one Rend attack.`
+- **adult-black-dragon** `legendary_actions[2].description` (Frightful Presence) — deleted `60-ft selection advisory — single armed target resolves; ` (clause + trailing separator); kept `GM picks targets.`
+- **adult-blue-dragon** `legendary_actions[2].description` (Sonic Boom) — deleted `10-ft-radius sphere selection advisory — single armed target resolves; `; kept `GM picks targets.`
+- Out-of-scope GM register untouched: `git diff` shows only the seven fragment deletions; kept-phrase greps post-edit: `GM clears the charmed marker…` ×2, `movement advisory — GM moves the token` ×1, `GM picks targets` ×5, `GM-enforced` ×141.
+
+### Sync + lock
+- `npm run sync-data`: copied=1 (`monsters.json` only), unchanged=17, drift=0. `npm run sync-data:check`: exit 0, drift=0.
+- Regression lock — `scripts/check-data-quality.mjs` `INTERNAL_METADATA_PATTERNS` extended (+4, mirroring the existing structure): `mechanical-marker` `/\bmechanical marker\b/gi`, `producer-note` `/\bproducer\b/gi`, `selection-advisory` `/selection advisory/gi`, `armed-target-note` `/armed target resolves/gi`. Comment block documents the residual classes + why the strip missed them + the kept-register boundary. `automation`/`te_grants` exclusions unchanged.
+- Synthetic probes (regexes EXTRACTED from the shipped script, not copies): all 5 bad values fire the expected new patterns (`mechanical-marker` ×2, `producer-note` ×1, `selection-advisory`+`armed-target-note` ×2); all 6 kept GM-register values (`GM-enforced`/`GM picks targets`/`GM clears the charmed marker`/`movement advisory — GM moves the token`/`duration is advisory`/range-gate-advisory) fire NOTHING.
+- Corpus verification: `npm run check-data-quality` — 104 findings across 13 rules, ZERO `internal-metadata-leak` findings with the new patterns on the synced corpus; `docs/data-quality-report.md` rewritten byte-identical (git: unmodified).
+- `npm run lint`: 0 errors, 0 warnings, exit 0.
+- No vitest convention exists for `scripts/` (no test files under it; the `a6d66e6`/`9bf8839` precedent locks relied on the script rule + corpus verification) — the lock is the script rule itself, verified as above.
+
+### Live re-verification (all six URLs, fresh `qa-residual` isolatedContext tab, hard loads against the synced JSON; tab closed = exact cleanup, mount-written `theme`+`monsterFilter` keys deleted before close)
+1. `?index=succubus` → Charm: `(charmed is the mechanical marker; no automatic-control subsystem)` GONE; `domination and command-control are GM-enforced.` intact. ✓
+2. `?index=adult-silver-dragon` → Chill: `(paralyzed is the mechanical marker)` GONE; `concentration and duration are GM-enforced for monsters.` intact. ✓
+3. `?index=adult-red-dragon` → Commanding Presence: parenthetical GONE; `command word, movement, and compliance are GM-enforced. Command 1-round duration is advisory (GM clears the charmed marker after the target's next turn).` intact. ✓
+4. `?index=ancient-red-dragon` → same as #3. ✓
+5. `?index=adult-black-dragon` → Pounce: `no movement-distance producer` GONE, `(movement advisory — GM moves the token), and it makes one Rend attack.` intact; Frightful Presence: `60-ft selection advisory — single armed target resolves` GONE, `GM picks targets.` intact. ✓
+6. `?index=adult-blue-dragon` → Sonic Boom: `10-ft-radius sphere selection advisory — single armed target resolves` GONE, `GM picks targets.` intact. ✓
+- Sanity (no regression): `?index=beholder` (previously-stripped card, `904314a`) re-opened — card renders, 10 rays, ZERO signatures across all eight lock patterns (old + new classes).
+
+### Commits
+Upstream (`../dnd-campaign-suite/public/data/monsters.json`) and dnd-tools (synced `public/data/monsters.json`, `scripts/check-data-quality.mjs`) commits are PENDING — handled by the primary agent per the run contract.
