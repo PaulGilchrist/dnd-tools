@@ -42,4 +42,33 @@ describe('EmptyFilterState', () => {
         expect(screen.getByRole('status')).toHaveTextContent('No spells match your filters');
         expect(screen.getByText('Try broadening your search or resetting the filters.')).toBeInTheDocument();
     });
+
+    // Optional hint line (2026-12-11 inverted-level-range backlog): a lane
+    // with a self-explanatory empty cause passes `hint` — rendered inside the
+    // same role=status region, between the message and the Reset button.
+    it('renders the optional hint line when provided, standard copy unchanged', () => {
+        render(
+            <EmptyFilterState
+                subject="spells"
+                onReset={vi.fn()}
+                hint="Your minimum level (9) is higher than your maximum level (5)."
+            />
+        );
+
+        const status = screen.getByRole('status');
+        expect(status).toHaveTextContent('Your minimum level (9) is higher than your maximum level (5).');
+        expect(status).toHaveTextContent('No spells match your filters');
+        expect(status).toHaveTextContent('Try broadening your search or resetting the filters.');
+    });
+
+    it('renders exactly one text line when the hint prop is omitted (sibling lanes unchanged)', () => {
+        render(<EmptyFilterState subject="equipment items" onReset={vi.fn()} />);
+
+        // Additive-prop safety lock: every lane that does NOT pass a hint
+        // renders the pre-hint DOM exactly — one .state-text (the message),
+        // no extra explanation line.
+        const status = screen.getByRole('status');
+        expect(status.querySelectorAll('.state-text')).toHaveLength(1);
+        expect(screen.getByRole('button', { name: /reset filters/i })).toBeInTheDocument();
+    });
 });

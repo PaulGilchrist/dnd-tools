@@ -39,6 +39,22 @@ function loadSpellFilter(filterKey, searchParams) {
     return { ...sanitized, name: clampFilterName(sanitized.name) };
 }
 
+// An inverted level range (levelMin > levelMax) passes through the URL and
+// UI handlers UNCLAMPED by design (filterUrl.js URL-vs-UI parity: the
+// handlers coerce 0/NaN only, never compare min to max), so the lane
+// genuinely matches 0 cards. The shared empty state carries an inline hint
+// explaining the inversion (2026-12-11 backlog — unexplained EmptyFilterState).
+// Equal bounds are NOT inverted; the Number.isFinite guard skips the
+// cleared-numeric sentinel ('' survives sanitizeFilter) and NaN, which carry
+// no speakable numbers. Well-ranged filters get no hint line (undefined).
+function invertedLevelRangeHint(filter) {
+    const { levelMin, levelMax } = filter;
+    if (Number.isFinite(levelMin) && Number.isFinite(levelMax) && levelMin > levelMax) {
+        return `Your minimum level (${levelMin}) is higher than your maximum level (${levelMax}).`;
+    }
+    return undefined;
+}
+
 function Spells() {
     const { ruleVersion, setRuleVersion } = useRuleVersion();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -218,7 +234,7 @@ function Spells() {
             {/* Spells List */}
             <div className="list">
                 {filteredSpells.length === 0 && !showHiddenTargetNotice && (
-                    <EmptyFilterState subject="spells" onReset={() => setFilter({ ...DEFAULT_SPELL_FILTER })} />
+                    <EmptyFilterState subject="spells" onReset={() => setFilter({ ...DEFAULT_SPELL_FILTER })} hint={invertedLevelRangeHint(filter)} />
                 )}
                 {filteredSpells.map((spell) => (
                     /* No id here: the inner SpellCard carries id={spell.index};

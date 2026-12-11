@@ -78,5 +78,3 @@ _(Depth legend: **deep** = multiple probe classes exercised live this cycle; **s
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **2026-12-11 (run 19): Spells level range — inverted/out-of-range ranges render an unexplained EmptyFilterState.** `?levelMin=9&levelMax=5` passes through unclamped (documented in `filterUrl.js`: "inverted NON-zero ranges pass through — the UI allows those too"); verified IDENTICAL via URL and via typing into the UI (0 cards + EmptyFilterState + Reset). Consistent and recoverable — but a user who mistypes min/max gets a silently empty list. Consider clamping/swapping in the `SpellFilter` handlers (or an inline hint when min > max). Files: `src/components/common/SpellFilter.jsx`, `src/utils/filterUrl.js`. LOW priority — the behavior is deliberate URL/UI parity, not a defect.

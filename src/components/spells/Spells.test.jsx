@@ -641,6 +641,118 @@ describe('Spells — genuine-zero-match empty state', () => {
   });
 });
 
+// Inverted level range (2026-12-11 backlog — unexplained EmptyFilterState):
+// levelMin=9 + levelMax=5 (via URL OR typed into the UI) passes through
+// UNCLAMPED by design (filterUrl.js URL-vs-UI parity — the handlers coerce
+// 0/NaN only, never compare min to max), so the lane renders 0 cards + the
+// shared EmptyFilterState. The empty state now carries an inline hint
+// explaining the inversion; the filter behavior itself is unchanged (no
+// clamp, no swap — the inputs and the persisted key keep 9/5 verbatim).
+describe('Spells — inverted level-range empty-state hint', () => {
+  const levelThree = { index: 'level-three-spell', name: 'Level Three Spell', level: 3, school: 'Evocation', classes: [], casting_time: '1 action', ritual: false };
+  const hintFor = (min, max) => `Your minimum level (${min}) is higher than your maximum level (${max}).`;
+  const noHint = () => expect(screen.queryByText(/higher than your maximum level/)).not.toBeInTheDocument();
+
+  const urlElement = (query) => (
+    <MemoryRouter initialEntries={[`/spells?${query}`]}><Spells /></MemoryRouter>
+  );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getLocalStorageItem.mockImplementation(() => null);
+    useVersionedDataState.data = [...mockSpells, levelThree];
+    useVersionedDataState.loading = false;
+    mockRuleVersionState.ruleVersion = '5e';
+  });
+
+  it('renders the inversion hint with the empty state for an inverted URL range, Reset still works', () => {
+    render(urlElement('levelMin=9&levelMax=5'));
+
+    // 0 cards + the shared empty state ...
+    expect(screen.getByRole('status')).toHaveTextContent('No spells match your filters');
+    expect(screen.queryByTestId('spell-fire-bolt')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('spell-level-three-spell')).not.toBeInTheDocument();
+    // ... WITH the explanatory hint carrying the filter's own numbers.
+    expect(screen.getByText(hintFor(9, 5))).toBeInTheDocument();
+
+    // The Reset affordance survives alongside the hint and clears the list.
+    fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+    expect(screen.queryByText(/higher than your maximum level/)).not.toBeInTheDocument();
+  });
+
+  it('the inverted range passes through unclamped: inputs and persistence keep 9/5', () => {
+    const { container } = render(urlElement('levelMin=9&levelMax=5'));
+
+    // The controls echo the unclamped state exactly (pass-through contract —
+    // no clamp, no swap anywhere in the lane).
+    expect(screen.getByLabelText('Level Range')).toHaveValue(9);
+    expect(container.querySelector('input[name="levelMax"]')).toHaveValue(5);
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter',
+      expect.objectContaining({ levelMin: 9, levelMax: 5 })
+    );
+  });
+
+  it('typing the inverted range into the UI produces the identical hint', () => {
+    const { container } = render(spellsElement());
+
+    fireEvent.change(screen.getByLabelText('Level Range'), { target: { value: '9' } });
+    fireEvent.change(container.querySelector('input[name="levelMax"]'), { target: { value: '5' } });
+
+    // Identical result to the URL path: 0 cards, empty state WITH the hint.
+    expect(screen.queryByTestId('spell-fire-bolt')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('No spells match your filters');
+    expect(screen.getByText(hintFor(9, 5))).toBeInTheDocument();
+  });
+
+  it('shows no hint for a valid-range zero match (name filter)', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') {
+        return { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: 'zzqx', status: 'All' };
+      }
+      return null;
+    });
+
+    render(spellsElement());
+
+    expect(screen.getByRole('status')).toHaveTextContent('No spells match your filters');
+    noHint();
+  });
+
+  it('treats equal bounds as NOT inverted: a matching level renders cards, no empty state', () => {
+    render(urlElement('levelMin=3&levelMax=3'));
+
+    expect(screen.getByTestId('spell-level-three-spell')).toBeInTheDocument();
+    expect(screen.queryByTestId('spell-fire-bolt')).not.toBeInTheDocument();
+    expect(screen.queryByText('No spells match your filters')).not.toBeInTheDocument();
+    noHint();
+  });
+
+  it('shows no hint for an equal-bounds zero match (min == max is not an inversion)', () => {
+    render(urlElement('levelMin=8&levelMax=8'));
+
+    // No level-8 spell in the mocks — the empty state renders, but the
+    // bounds are equal, so NO hint line appears.
+    expect(screen.getByRole('status')).toHaveTextContent('No spells match your filters');
+    noHint();
+  });
+
+  it('works under the 2024 lane too — the hint path is version-agnostic', () => {
+    mockRuleVersionState.ruleVersion = '2024';
+
+    render(urlElement('levelMin=9&levelMax=5'));
+
+    expect(screen.getByText(hintFor(9, 5))).toBeInTheDocument();
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter2024',
+      expect.objectContaining({ levelMin: 9, levelMax: 5 })
+    );
+    // The 5e base key is never written under 2024.
+    expect(setLocalStorageItem.mock.calls.every(([key]) => key !== 'spellFilter')).toBe(true);
+  });
+});
+
 // Regression (2026-12-10 QA run 5 — URL-vs-UI level-range clamp parity):
 // ?levelMin=9&levelMax=0 persisted min>max unclamped, while the UI's levelMax
 // handler (`parseInt(v) || 9`) can never produce levelMax=0 — typing 0 yields
