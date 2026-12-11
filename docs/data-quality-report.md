@@ -5,7 +5,7 @@ every run. These are flagged for fixing in `dnd-campaign-suite` (the authoritati
 then brought across with `npm run sync-data`. Per the agreed decision, the UI does not
 paper over any of them.
 
-Files checked: 25. Findings: 104 across 13 rules.
+Files checked: 23. Findings: 104 across 13 rules.
 
 ## always-empty (4)
 
