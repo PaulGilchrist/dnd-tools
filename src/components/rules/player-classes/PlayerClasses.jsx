@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useVersionedData } from '../../../hooks/useVersionedData';
 import { useRuleVersion } from '../../../context/RuleVersionContext';
 import { scrollIntoView } from '../../../data/utils';
+import { normaliseIndexParam } from '../../../utils/slug';
 import PlayerClass from './PlayerClass';
 import PlayerClass2024 from '../../2024/rules/player-classes/PlayerClass2024';
 import StateMessage from '../../common/StateMessage';
@@ -23,8 +24,11 @@ function PlayerClasses() {
     const [searchParams, setSearchParams] = useSearchParams();
     const { ruleVersion } = useRuleVersion();
 
-    // Derive shownCard from URL params (normalize spaces to hyphens to match card indices)
-    const shownCard = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
+    // Derive shownCard from URL params through the shared slug normaliser — same contract
+    // as the races/maneuvers/backgrounds lanes (Races.jsx): ?index=BARBARIAN and
+    // ?index=barbarian both resolve to the card's lowercase index (previously a local
+    // .replace(/[\s+]/g,'-') made uppercase params a silent no-op).
+    const shownCard = normaliseIndexParam(searchParams.get('index') || '');
 
     // Scroll to shown card when it changes
     useEffect(() => {

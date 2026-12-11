@@ -106,5 +106,3 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **(2026-12-11 run 28) Classes-lane `?index=` normalization diverges from sibling rules lanes** — `src/components/rules/player-classes/PlayerClasses.jsx` normalizes only spaces→hyphens (`.replace(/[\s+]/g, '-')`), so `?index=BARBARIAN` is a silent no-op, while races/maneuvers/backgrounds use `normaliseIndexParam` (= `slugify`, case+space tolerant — verified live both ways run 28). Unify on `normaliseIndexParam` for consistency (one-line change in PlayerClasses.jsx + a case-tolerance test), or document the case-strictness as deliberate.
-

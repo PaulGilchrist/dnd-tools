@@ -120,3 +120,57 @@ describe('PlayerClasses — deep-link scroll landing', () => {
     expect(document.querySelectorAll('#barbarian')).toHaveLength(1);
   });
 });
+
+// 2026-12-11 run-28 backlog: the lane normalized ?index= with a local .replace(/[\s+]/g,'-')
+// only, so an uppercase param was a silent no-op while the races/maneuvers/backgrounds lanes
+// resolved any case. The lane now shares normaliseIndexParam (= slugify, Races.jsx pattern) —
+// these tests lock BOTH case forms resolving to the same expansion under BOTH rule versions
+// (the 2024 roster renders through the SAME container), plus the garbage-index no-op.
+describe('PlayerClasses — deep-link ?index= case tolerance', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useRuleVersionState.ruleVersion = '5e';
+    useVersionedDataState.data = [barbarian];
+    useVersionedDataState.loading = false;
+  });
+
+  const classesElement = (path) => (
+    <MemoryRouter initialEntries={[path]}>
+      <PlayerClasses />
+    </MemoryRouter>
+  );
+
+  it('resolves an UPPERCASE ?index= param under 5e (silent no-op pre-fix)', async () => {
+    render(classesElement('/rules/classes?index=BARBARIAN'));
+
+    expect(document.querySelector('.card.active')?.id).toBe('barbarian');
+    await waitFor(() => expect(scrollIntoView).toHaveBeenLastCalledWith('barbarian'));
+  });
+
+  it('resolves a lowercase ?index= param under 5e to the same expansion', async () => {
+    render(classesElement('/rules/classes?index=barbarian'));
+
+    expect(document.querySelector('.card.active')?.id).toBe('barbarian');
+    await waitFor(() => expect(scrollIntoView).toHaveBeenLastCalledWith('barbarian'));
+  });
+
+  it('resolves an UPPERCASE ?index= param under 2024 to the same expansion (shared container)', async () => {
+    useRuleVersionState.ruleVersion = '2024';
+
+    render(classesElement('/rules/classes?index=BARBARIAN'));
+
+    expect(document.querySelector('.card.active')?.id).toBe('barbarian');
+    // PlayerClass2024Header scrolls to the card id when expanded — same target either way.
+    await waitFor(() => expect(scrollIntoView).toHaveBeenLastCalledWith('barbarian'));
+  });
+
+  it('keeps a garbage ?index= a silent no-op — no card expands', async () => {
+    render(classesElement('/rules/classes?index=zzqx'));
+
+    // The lane still requests the scroll for any non-empty param (pre-existing behavior),
+    // but the scroll util silently ignores unknown ids (getElementById guard in
+    // data/utils.js) — the visible contract is: nothing expands, nothing errors.
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('zzqx'));
+    expect(document.querySelector('.card.active')).toBeNull();
+  });
+});
