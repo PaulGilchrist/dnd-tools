@@ -5,7 +5,7 @@ every run. These are flagged for fixing in `dnd-campaign-suite` (the authoritati
 then brought across with `npm run sync-data`. Per the agreed decision, the UI does not
 paper over any of them.
 
-Files checked: 23. Findings: 104 across 13 rules.
+Files checked: 23. Findings: 103 across 13 rules.
 
 ## always-empty (4)
 
@@ -39,11 +39,10 @@ Files checked: 23. Findings: 104 across 13 rules.
 
 - `magic-items.json` — disadvantage_disadvantage
 
-## duplicate-level (3)
+## duplicate-level (2)
 
 - `classes.json` — Paladin/Ancients: level 3 appears 2 times
 - `classes.json` — Paladin/Vengeance: level 3 appears 2 times
-- `2024/classes.json` — Barbarian: level 3 appears 2 times
 
 ## empty-placeholder-object (1)
 
