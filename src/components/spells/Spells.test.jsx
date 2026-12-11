@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { StrictMode } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useSearchParams } from 'react-router-dom';
 import Spells from './Spells';
 
 const useVersionedDataState = { data: [], loading: false };
@@ -76,6 +76,19 @@ const mockSpells = [
 // reference makes React bail out of re-rendering the subtree, so the mocked
 // useRuleVersion change would never be picked up.
 const spellsElement = () => (<MemoryRouter><Spells /></MemoryRouter>);
+
+// URL probe: renders the live search params under MemoryRouter (the router's
+// location is the only URL authority there — MonsterLore.urlSync.test.jsx
+// pattern). Entries join as key=value pairs so tests can assert the exact
+// surviving param set after a setSearchParams rewrite.
+function UrlParamsProbe() {
+  const [searchParams] = useSearchParams();
+  return (
+    <div data-testid="url-params">
+      {[...searchParams.entries()].map(([key, value]) => `${key}=${value}`).join('&')}
+    </div>
+  );
+}
 
 // Regression: bug-version-toggle-spells-state-bleed — toggling the rule
 // version while on /spells must swap the visible filter/known/prepared/
@@ -640,6 +653,120 @@ describe('Spells — genuine-zero-match empty state', () => {
     expect(setLocalStorageItem).toHaveBeenCalledWith('spellFilter', {
       castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All', bookmarked: 'All',
     });
+  });
+});
+
+// Reset-path URL cleanup (2026-12-11 QA — a reload reverted a deep-link-loaded
+// reset): Reset restored the filter state AND localStorage, but the query
+// stayed in the address bar — and the URL takes precedence over localStorage
+// on load, so reloading the deep link re-applied the old params and undid the
+// reset. Reset — and the hidden-notice Reveal, the same filter-reset action —
+// now strips EXACTLY the FILTER_PARAM_KEYS params via stripFilterParams;
+// ?index= (an expansion param, not a filter) survives. The hasFilterParams
+// guard keeps a typed-filter Reset off the history stack entirely.
+describe('Spells — Reset clears the URL filter params', () => {
+  // The full deep-link query from the QA scenario.
+  const deepLinkQuery = 'name=zzqx&class=All&levelMin=0&levelMax=9&castingTime=All&status=All&bookmarked=true';
+  const filterParamKeys = ['name', 'class', 'levelMin', 'levelMax', 'castingTime', 'status', 'bookmarked'];
+
+  const urlElement = (query) => (
+    <MemoryRouter initialEntries={[`/spells?${query}`]}>
+      <Spells />
+      <UrlParamsProbe />
+    </MemoryRouter>
+  );
+
+  const urlParams = () => new URLSearchParams(screen.getByTestId('url-params').textContent);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getLocalStorageItem.mockImplementation(() => null);
+    useVersionedDataState.data = mockSpells;
+    useVersionedDataState.loading = false;
+    mockRuleVersionState.ruleVersion = '5e';
+  });
+
+  it('Reset strips EVERY filter param and preserves the ?index= param', () => {
+    // Dead index + zero-match name filter => EmptyFilterState WITH the dead
+    // ?index= still in the URL — the live-UI shape where Reset and ?index=
+    // coexist (a filter-HIDDEN target gets the DeepLinkHiddenNotice instead,
+    // which suppresses the empty state).
+    render(urlElement(`${deepLinkQuery}&index=zzqx-nonexistent`));
+
+    expect(screen.getByRole('status')).toHaveTextContent('No spells match your filters');
+    fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
+
+    // Defaults restored ...
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+    expect(screen.getByTestId('spell-acid-splash')).toBeInTheDocument();
+    // ... every FILTER_PARAM_KEYS entry gone from the router location ...
+    filterParamKeys.forEach((key) => {
+      expect(urlParams().get(key)).toBeNull();
+    });
+    // ... and the expansion param SURVIVES the reset (selective removal,
+    // never a blanket setSearchParams({})).
+    expect(urlParams().get('index')).toBe('zzqx-nonexistent');
+    // The reset still persists the defaults (no regression of the storage
+    // contract the suite above locks).
+    expect(setLocalStorageItem).toHaveBeenCalledWith('spellFilter', {
+      castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All', bookmarked: 'All',
+    });
+  });
+
+  it('persists the defaults under the 2024 key too — the reset is version-agnostic', () => {
+    mockRuleVersionState.ruleVersion = '2024';
+
+    render(urlElement(deepLinkQuery));
+    setLocalStorageItem.mockClear(); // drop the mount-time seed write
+
+    fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
+
+    expect(setLocalStorageItem).toHaveBeenCalledWith('spellFilter2024', {
+      castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All', bookmarked: 'All',
+    });
+    expect(urlParams().toString()).toBe('');
+  });
+
+  it('Reveal strips the URL filter params too — the reveal survives a reload (?index= preserved)', () => {
+    // The URL carries the filter params that hide the target — the live
+    // deep-link shape behind the notice. The reload-revert applies to Reveal
+    // exactly as it did to Reset, so the params must go with it.
+    render(
+      <MemoryRouter initialEntries={['/spells?index=fire-bolt&name=zzqx']}>
+        <Spells />
+        <UrlParamsProbe />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId('deep-link-hidden-notice')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('deep-link-reveal'));
+
+    // Target revealed under the reset filter ...
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+    // ... the hiding filter param is gone ...
+    expect(urlParams().get('name')).toBeNull();
+    // ... and the expansion param survives (the revealed card stays targeted).
+    expect(urlParams().get('index')).toBe('fire-bolt');
+  });
+
+  it('leaves a clean URL untouched on a typed-filter Reset (no history churn)', () => {
+    // The common path: filter typed into the UI (address bar stays clean).
+    // hasFilterParams gates the URL write — the Reset must not push a
+    // duplicate history entry for a URL that carries nothing to strip.
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') {
+        return { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: 'zzqx', status: 'All' };
+      }
+      return null;
+    });
+
+    render(urlElement(''));
+
+    expect(screen.getByRole('status')).toHaveTextContent('No spells match your filters');
+    fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
+
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+    expect(screen.getByTestId('url-params')).toHaveTextContent('');
   });
 });
 

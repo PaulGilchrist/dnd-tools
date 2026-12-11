@@ -16,7 +16,7 @@ import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import { useBookmarks } from '../../hooks/useBookmarks';
 import { useCopyLink } from '../../hooks/useCopyLink';
-import { paramsToFilter, normalizeNameParam } from '../../utils/filterUrl';
+import { paramsToFilter, normalizeNameParam, hasFilterParams, stripFilterParams } from '../../utils/filterUrl';
 import { clampFilterName } from '../../utils/filterName';
 import { normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 import './Spells.css';
@@ -62,6 +62,22 @@ function invertedLevelRangeHint(filter) {
         return `Your minimum level (${levelMin}) is higher than your maximum level (${levelMax}).`;
     }
     return undefined;
+}
+
+// Reset path (2026-12-11 QA — a reload reverted a deep-link-loaded reset):
+// the URL takes precedence over localStorage on load, so a Reset that only
+// restored the filter state left the old query in the address bar and the
+// next reload re-applied it. Reset — and the hidden-notice Reveal, the same
+// filter-reset action — now ALSO strips the URL's filter params, keeping
+// non-filter params (?index=) alive via stripFilterParams. The hasFilterParams
+// guard skips the URL write when the address bar carries no filter params
+// (the typed-filter case — no duplicate history entry, the lane's no-churn
+// discipline).
+function resetSpellFilters(setFilter, setSearchParams, searchParams) {
+    setFilter({ ...DEFAULT_SPELL_FILTER });
+    if (hasFilterParams(searchParams)) {
+        setSearchParams(stripFilterParams(searchParams));
+    }
 }
 
 function Spells() {
@@ -131,7 +147,7 @@ function Spells() {
     const showHiddenTargetNotice = !versionGatedTarget && Boolean(hiddenTarget);
 
     const revealHiddenTarget = () => {
-        setFilter({ ...DEFAULT_SPELL_FILTER });
+        resetSpellFilters(setFilter, setSearchParams, searchParams);
         requestAnimationFrame(() => scrollIntoView(shownCard));
     };
     const switchToContentVersion = () => {
@@ -243,7 +259,7 @@ function Spells() {
             {/* Spells List */}
             <div className="list">
                 {filteredSpells.length === 0 && !showHiddenTargetNotice && (
-                    <EmptyFilterState subject="spells" onReset={() => setFilter({ ...DEFAULT_SPELL_FILTER })} hint={invertedLevelRangeHint(filter)} />
+                    <EmptyFilterState subject="spells" onReset={() => resetSpellFilters(setFilter, setSearchParams, searchParams)} hint={invertedLevelRangeHint(filter)} />
                 )}
                 {filteredSpells.map((spell) => (
                     /* No id here: the inner SpellCard carries id={spell.index};

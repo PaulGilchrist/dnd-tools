@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { filterToParams, paramsToFilter, normalizeNameParam } from './filterUrl';
+import { filterToParams, paramsToFilter, hasFilterParams, stripFilterParams, normalizeNameParam } from './filterUrl';
 
 // Mirrors DEFAULT_SPELL_FILTER (src/components/spells/Spells.jsx) — the only
 // caller of paramsToFilter today.
@@ -129,6 +129,55 @@ describe('filterToParams', () => {
     const reparsed = paramsToFilter(search(filterToParams(clamped)), DEFAULTS);
     expect(reparsed).toEqual(clamped);
     expect(reparsed.name).toHaveLength(49);
+  });
+});
+
+// Reset-path URL cleanup (2026-12-11 QA — a reload reverted a deep-link-loaded
+// reset): Reset restored the filter state but left the query in the address
+// bar, and the URL takes precedence over localStorage on load — the reload
+// re-applied the old params and undid the reset. stripFilterParams removes
+// EXACTLY the FILTER_PARAM_KEYS entries and preserves everything else
+// (?index= is an expansion param, not a filter); hasFilterParams gates the
+// lane's URL write so a typed-filter Reset never churns history.
+describe('stripFilterParams', () => {
+  const fullFilterQuery = 'name=zzqx&class=All&levelMin=0&levelMax=9&castingTime=All&status=All&bookmarked=true';
+
+  it('removes every filter param — the empty result re-parses to no filter', () => {
+    const stripped = stripFilterParams(search(fullFilterQuery));
+    expect(stripped.toString()).toBe('');
+    expect(paramsToFilter(stripped, DEFAULTS)).toBeNull();
+    expect(hasFilterParams(stripped)).toBe(false);
+  });
+
+  it('preserves non-filter params (?index=) — selective removal, never a blanket clear', () => {
+    const stripped = stripFilterParams(search(`${fullFilterQuery}&index=zzqx-nonexistent`));
+    expect([...stripped.entries()]).toEqual([['index', 'zzqx-nonexistent']]);
+  });
+
+  it('leaves an index-only URL byte-identical', () => {
+    const stripped = stripFilterParams(search('index=fire-bolt'));
+    expect(stripped.toString()).toBe('index=fire-bolt');
+  });
+
+  it('does not mutate the input params', () => {
+    const input = search(`${fullFilterQuery}&index=fire-bolt`);
+    stripFilterParams(input);
+    expect(input.get('name')).toBe('zzqx');
+    expect(input.get('index')).toBe('fire-bolt');
+  });
+});
+
+describe('hasFilterParams', () => {
+  it('is false for empty and index-only params (the typed-filter Reset shape)', () => {
+    expect(hasFilterParams(search(''))).toBe(false);
+    expect(hasFilterParams(search('index=fire-bolt'))).toBe(false);
+  });
+
+  it('is true for any single filter key — mirrors paramsToFilter\'s null check', () => {
+    expect(hasFilterParams(search('name='))).toBe(true);
+    expect(hasFilterParams(search('levelMax=0'))).toBe(true);
+    expect(hasFilterParams(search('bookmarked=true'))).toBe(true);
+    expect(paramsToFilter(search('index=fire-bolt'), DEFAULTS)).toBeNull();
   });
 });
 

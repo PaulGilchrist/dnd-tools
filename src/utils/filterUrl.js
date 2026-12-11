@@ -17,13 +17,22 @@ export function filterToParams(filter) {
 }
 
 /**
+ * True when the params carry at least one filter field — the presence check
+ * shared by paramsToFilter (the load path) and the lanes' Reset path (skip
+ * the URL write when the address bar carries no filter params — no history
+ * churn on the typed-filter case).
+ */
+export function hasFilterParams(searchParams) {
+    return FILTER_PARAM_KEYS.some((key) => searchParams.get(key) !== null);
+}
+
+/**
  * Parse filter fields out of URL search params. Returns null when no filter
  * params are present (so callers can fall back to localStorage/defaults).
  * URL takes precedence over stored state on load.
  */
 export function paramsToFilter(searchParams, defaults) {
-    const present = FILTER_PARAM_KEYS.some((key) => searchParams.get(key) !== null);
-    if (!present) {
+    if (!hasFilterParams(searchParams)) {
         return null;
     }
     const values = {};
@@ -61,6 +70,19 @@ export function paramsToFilter(searchParams, defaults) {
         values.name = clampFilterName(values.name);
     }
     return sanitizeFilter(defaults, values);
+}
+
+/**
+ * Strip every filter param from a COPY of the given URLSearchParams — the
+ * Reset path's URL cleanup. Non-filter params (?index= expansion targets and
+ * any future keys) survive: selective removal keyed on FILTER_PARAM_KEYS,
+ * never a blanket clear, mirroring normalizeNameParam's sibling-preservation
+ * contract. The input params are untouched.
+ */
+export function stripFilterParams(searchParams) {
+    const next = new URLSearchParams(searchParams);
+    FILTER_PARAM_KEYS.forEach((key) => next.delete(key));
+    return next;
 }
 
 /**
