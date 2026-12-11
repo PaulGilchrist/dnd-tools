@@ -204,3 +204,54 @@ describe('Locations — page heading (one h1 per page)', () => {
     expect(pageHeader.closest('.list')).not.toBeNull();
   });
 });
+
+// Print-only map image (2026-12-11 QA backlog): the full-screen overlay is
+// no-print on both consumers, so a printed location handout carried text
+// only. The expanded card body now renders a print-only <img> of the map —
+// hidden on screen (.location-print-map in Locations.css), revealed by
+// print.css's `body .force-print` rule. jsdom does not apply print.css, so
+// the unit lock is the class/src contract; the screen-vs-print visibility
+// proof is the live print-emulation probe (docs/test-setup-playbook.md
+// "Print-layout probe").
+describe('Locations — print-only map image', () => {
+  beforeEach(() => {
+    useLocationsState.data = mockLocations;
+    useLocationsState.loading = false;
+    vi.clearAllMocks();
+  });
+
+  const renderWithRouter = (component, initialEntries) =>
+    render(<MemoryRouter initialEntries={initialEntries}>{component}</MemoryRouter>);
+
+  // mockLocations: neverwinter carries image:'neverwinter-map.jpg';
+  // balders-gate and waterdeep have no image field.
+  it('expanded location WITH an image renders the print-only map img in the card body', () => {
+    renderWithRouter(<Locations />, ['/locations?index=neverwinter']);
+    const body = document.querySelector('#neverwinter-body');
+    expect(body).not.toBeNull();
+    const img = body.querySelector('img.location-print-map');
+    expect(img).not.toBeNull();
+    // force-print is the print.css reveal contract; src mirrors the overlay
+    // derivation (BASE_URL + images/<file>) — asserted with toContain because
+    // vitest's BASE_URL differs from the app's (sibling convention:
+    // MonsterStats.imageFallback.test.jsx).
+    expect(img).toHaveClass('force-print');
+    expect(img.getAttribute('src')).toContain('images/neverwinter-map.jpg');
+    expect(img).toHaveAttribute('alt', 'Neverwinter map');
+  });
+
+  it('expanded location WITHOUT an image renders no print-only map img', () => {
+    renderWithRouter(<Locations />, ['/locations?index=balders-gate']);
+    const body = document.querySelector('#balders-gate-body');
+    // Sanity: the expanded body itself renders — just no map inside it.
+    expect(body).not.toBeNull();
+    expect(body.querySelector('img.location-print-map')).toBeNull();
+  });
+
+  it('collapsed cards render no print-only map img', () => {
+    renderWithRouter(<Locations />);
+    // Neverwinter HAS an image but stays collapsed — the img lives only
+    // inside the expanded card body.
+    expect(document.querySelectorAll('img.location-print-map')).toHaveLength(0);
+  });
+});

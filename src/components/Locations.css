@@ -9,3 +9,19 @@
   text-align: right;
 }
 
+/* Print-only location map (2026-12-11 QA backlog): the full-screen
+ * .cover-overlay is no-print, so a printed handout would lose the map.
+ * This img is hidden on screen; print.css's `body .force-print` rule
+ * (higher specificity, @media print only) reveals it for print.
+ * The 2in cap keeps the expanded card inside one printed page so
+ * `body .card { break-inside: avoid }` stays sane: at the ~724px print
+ * column the tallest image-bearing text-only card measures ~750px and
+ * 750 + 192 = 942 <= the 984px content box. (Chromium fragments an
+ * over-page avoid-box into ghost/blank pages — locations whose TEXT
+ * alone exceeds a page, neverwinter/silverymoon/waterdeep, already did
+ * that before this img existed; keep image-bearing cards under the line.) */
+.location-print-map {
+  display: none;
+  max-width: 100%;
+  max-height: 2in;
+}

@@ -41,11 +41,15 @@ function Locations() {
         }
     };
 
+    // Single src derivation for the location map — shared by the
+    // full-screen overlay and the print-only img in the card body.
+    const locationMapSrc = (loc) => `${import.meta.env.BASE_URL}images/${loc.image}`;
+
     const showImage = (locationIndex) => {
         // Show full-screen image when clicking the Image button
         const location = locationsData.find(loc => loc.index === locationIndex);
         if (location && location.image) {
-            setImage(`${import.meta.env.BASE_URL}images/${location.image}`);
+            setImage(locationMapSrc(location));
         }
     };
 
@@ -137,6 +141,21 @@ function Locations() {
                                     <div dangerouslySetInnerHTML={renderHtmlContent(location.description)}></div>
                                     <br />
                                     {location.book && `(${location.book} page ${location.page})`}
+                                    {/* Print-only map (2026-12-11 QA backlog): the
+                                        full-screen overlay is no-print on both
+                                        consumers, so a printed handout carried text
+                                        only. This img is hidden on screen
+                                        (.location-print-map in Locations.css) and
+                                        revealed by print.css's body .force-print
+                                        rule; the scoped caps keep the card sane
+                                        under break-inside: avoid. */}
+                                    {location.image && (
+                                        <img
+                                            className="location-print-map force-print"
+                                            src={locationMapSrc(location)}
+                                            alt={`${location.name} map`}
+                                        />
+                                    )}
                                 </div>
                             )}
                         </div>

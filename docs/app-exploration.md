@@ -55,5 +55,3 @@ _(Depth legend: **deep** = multiple probe classes exercised live this cycle; **s
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- **Locations expanded-card print carries text only — the map image lives solely in the no-print overlay** *(2026-12-11, run 14)*: verified by design (`.cover-overlay no-print` on both consumers, run 14), but a printed location handout loses the map. Optional enhancement: render a print-only `<img>` of the location map inside the expanded card body (hidden on screen, `force-print` class pattern already exists in print.css) for the 7 of 10 locations that have an `image` field. Non-blocking.
