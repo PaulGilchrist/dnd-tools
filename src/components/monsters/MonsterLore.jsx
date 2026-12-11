@@ -74,18 +74,38 @@ function MonsterLore() {
     // Derive URL index at render time (normalize spaces to hyphens to match subtype indices)
     const urlIndex = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
 
+    // Subtype-level expansion keeps ?index= in sync — same deepest-live-target
+    // contract as the group-header (showSubtype) and monster (expandMonsterCard)
+    // paths: expand writes { index } (the cold deep-link effect already resolves
+    // subtype-granularity targets, so subtypes are first-class URL targets),
+    // collapse clears it. Collapse also drops shownMonster — monster cards only
+    // render inside an expanded subtype, so re-expanding must not resurrect the
+    // stale monster from the dead subtree.
     const expandCard = (index, expanded) => {
-        if (expanded) { setShownCard(index); setShownMonster(''); scrollIntoView(index); }
-        else { setShownCard(''); }
+        if (expanded) {
+            setShownCard(index); setShownMonster(''); scrollIntoView(index);
+            setSearchParams({ index });
+        } else {
+            setShownCard(''); setShownMonster('');
+            setSearchParams({});
+        }
     };
 
     // In-place monster expansion keeps ?index= in sync — sibling parity with
-    // MonsterSearch.expandCard (expand writes { index }, collapse clears it),
-    // so a reload re-expands the CURRENTLY expanded monster instead of the
-    // stale deep-link target. Same push semantics as the group-header path.
+    // MonsterSearch.expandCard (expand writes { index }), so a reload
+    // re-expands the CURRENTLY expanded monster instead of the stale deep-link
+    // target. Collapse rewrites the URL to the deepest live target instead of
+    // clearing outright: the monster's parent subtype stays expanded, so the
+    // URL keeps pointing at it (the same lookup the deep-link effect's
+    // parentSubtype logic uses) and a reload restores the open subtree.
+    // Monsters without a subtype still clear.
     const expandMonsterCard = (index, expanded) => {
         if (expanded) { setShownMonster(index); scrollIntoView(index); setSearchParams({ index }); }
-        else { setShownMonster(''); setSearchParams({}); }
+        else {
+            setShownMonster('');
+            const parentSubtype = (subtypesData || []).find(subtype => subtype.monsters?.includes(index));
+            setSearchParams(parentSubtype ? { index: parentSubtype.index } : {});
+        }
     };
 
     const showSubtype = useCallback((index, updateUrl = true) => {

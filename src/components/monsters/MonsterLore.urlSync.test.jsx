@@ -3,13 +3,16 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, useSearchParams } from 'react-router-dom';
 import { RuleVersionProvider } from '../../context/RuleVersionContext';
 
-// ?index= URL-sync contract for in-place monster expansion (2026-12-11 QA
-// backlog item): expandMonsterCard only set shownMonster state, so after a
-// cold deep link an in-place expansion left the URL naming the STALE target
-// and a reload re-expanded it. The fix mirrors the sibling MonsterSearch
-// .expandCard contract exactly — expand writes setSearchParams({ index }),
-// collapse clears it with setSearchParams({}) — matching the lane's group-
-// header path (push semantics). These tests lock the new contract.
+// ?index= URL-sync contract for in-place monster AND subtype expansion
+// (2026-12-11 QA backlog item): expandMonsterCard only set shownMonster state,
+// so after a cold deep link an in-place expansion left the URL naming the
+// STALE target and a reload re-expanded it. The fix mirrors the sibling
+// MonsterSearch.expandCard contract — expand writes setSearchParams({ index }),
+// matching the lane's group-header path (push semantics). The subtype level
+// joined the contract in .opencode/plans/resolved/bug-monster-lore-subtype-url-sync:
+// subtype expand writes { index }, subtype collapse clears it, and monster
+// collapse REWRITES to the still-expanded parent subtype (deepest-live-target)
+// instead of clearing while the subtree is live. These tests lock the contract.
 // Multiple test files per component follow the repo's established pattern
 // (MonsterLore.dataError.test.jsx / MonsterLore.noFlash.test.jsx). This file
 // uses the REAL SubtypeCard so monsters INSIDE a subtype — the acceptance
@@ -60,16 +63,20 @@ function UrlIndexProbe() {
 describe('MonsterLore — in-place monster expansion ?index= URL sync', () => {
     // Mirrors the acceptance scenario: subtype black-dragons under the Dragon
     // group owns ancient-black-dragon + adult-black-dragon; a second (Beast)
-    // group exists for the group-header accordion contract lock.
+    // group exists for the group-header accordion contract lock. shadow-drake
+    // belongs to the Dragon type but NO subtype, so it renders in the group's
+    // "Monsters without Subtype" section — the monster-collapse case with no
+    // parent subtype to rewrite the URL to.
     const loreMonsters = [
         { index: 'ancient-black-dragon', name: 'Ancient Black Dragon' },
         { index: 'adult-black-dragon', name: 'Adult Black Dragon' },
+        { index: 'shadow-drake', name: 'Shadow Drake' },
     ];
     const loreTypes = [
         // The type's monsters array is the AUTHORITATIVE parent mapping
         // (resolveParentType) — without it the subtype orphans into an
         // undefined-named group.
-        { index: 'dragon', name: 'Dragon', description: '', monsters: ['ancient-black-dragon', 'adult-black-dragon'], book: 'MM', page: 1 },
+        { index: 'dragon', name: 'Dragon', description: '', monsters: ['ancient-black-dragon', 'adult-black-dragon', 'shadow-drake'], book: 'MM', page: 1 },
         { index: 'beast', name: 'Beast', description: '', monsters: [], book: 'MM', page: 2 },
     ];
     const loreSubtypes = [
@@ -131,16 +138,18 @@ describe('MonsterLore — in-place monster expansion ?index= URL sync', () => {
         expect(container.querySelector('#black-dragons .card.active')).toBeInTheDocument();
     });
 
-    it('collapsing the in-place-expanded monster CLEARS ?index= (MonsterSearch collapse contract)', () => {
+    it('collapsing the in-place-expanded monster REWRITES ?index= to the still-expanded parent subtype, not clear (deepest-live-target)', () => {
         renderWithIndex('ancient-black-dragon');
         fireEvent.click(screen.getByTestId('expand-monster2024-adult-black-dragon'));
         expect(screen.getByTestId('url-index')).toHaveTextContent('adult-black-dragon');
 
         fireEvent.click(screen.getByTestId('expand-monster2024-adult-black-dragon'));
-        // sibling contract: collapse writes setSearchParams({}) — the URL must
-        // NOT still name the collapsed monster as if expanded. Exact-text
-        // assertion: toHaveTextContent('') would be vacuously true.
-        expect(screen.getByTestId('url-index').textContent).toBe('');
+        // bug-monster-lore-subtype-url-sync: the old collapse wrote setSearchParams({})
+        // and wiped the URL while the parent subtype stayed expanded — a reload
+        // then lost the live subtree. The collapse now rewrites to the deepest
+        // live target (the monster's parent subtype). Exact-text assertion:
+        // toHaveTextContent('') would be vacuously true.
+        expect(screen.getByTestId('url-index').textContent).toBe('black-dragons');
         expect(screen.getByTestId('expand-monster2024-adult-black-dragon')).toHaveAttribute('aria-expanded', 'false');
         // the group/subtype accordion state survives the monster collapse
         expect(document.querySelector('.outer.card.active')?.id).toBe('Dragon');
@@ -188,5 +197,82 @@ describe('MonsterLore — in-place monster expansion ?index= URL sync', () => {
         fireEvent.click(screen.getByTestId('expand-monster2024-adult-black-dragon'));
         expect(screen.getByTestId('url-index')).toHaveTextContent('adult-black-dragon');
         expect(screen.getByTestId('expand-monster2024-adult-black-dragon')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    // bug-monster-lore-subtype-url-sync: the subtype level never URL-synced —
+    // expand wrote nothing (reload lost it), collapse left a stale target that
+    // re-expanded the collapsed subtree on reload. The subtype handlers now
+    // carry the same deepest-live-target contract as the group/monster levels.
+    describe('subtype-level ?index= URL sync', () => {
+        // The whole subtype .card div owns the toggle (SubtypeCard.jsx onClick
+        // + stopPropagation) — same click convention as the test above.
+        const clickSubtype = () => fireEvent.click(screen.getByText('Black Dragons').closest('.card'));
+
+        it('expanding a subtype in place writes ?index=<subtype-index>', () => {
+            const { container } = renderWithIndex('dragon');
+            expect(screen.getByTestId('url-index').textContent).toBe('dragon');
+
+            clickSubtype();
+            expect(screen.getByTestId('url-index').textContent).toBe('black-dragons');
+            expect(container.querySelector('#black-dragons .card.active')).toBeInTheDocument();
+            expect(container.querySelector('.outer.card.active')?.id).toBe('Dragon');
+        });
+
+        it('a reload at the subtype URL the expansion wrote re-expands the subtype (no lost expansion)', () => {
+            // Reload simulation: fresh render AT the URL expandCard wrote above.
+            const { container } = renderWithIndex('black-dragons');
+            expect(container.querySelector('.outer.card.active')?.id).toBe('Dragon');
+            expect(container.querySelector('#black-dragons .card.active')).toBeInTheDocument();
+        });
+
+        it('collapsing a subtype clears ?index= so a reload cannot resurrect it', () => {
+            const { container } = renderWithIndex('dragon');
+            clickSubtype();
+            expect(screen.getByTestId('url-index').textContent).toBe('black-dragons');
+
+            clickSubtype();
+            expect(screen.getByTestId('url-index').textContent).toBe('');
+            expect(container.querySelector('#black-dragons .card.active')).not.toBeInTheDocument();
+            // the group itself stays expanded — only the subtype target clears
+            expect(container.querySelector('.outer.card.active')?.id).toBe('Dragon');
+        });
+
+        it('collapsing the cold deep-linked subtype clears its target (no stale re-expansion on reload)', () => {
+            const { container } = renderWithIndex('black-dragons');
+            expect(container.querySelector('#black-dragons .card.active')).toBeInTheDocument();
+
+            clickSubtype();
+            // The stale-target lock: before the fix the collapse wrote nothing
+            // and ?index=black-dragons re-expanded the collapsed subtree.
+            expect(screen.getByTestId('url-index').textContent).toBe('');
+            expect(container.querySelector('#black-dragons .card.active')).not.toBeInTheDocument();
+        });
+
+        it('collapsing a subtype drops a monster expanded inside it — re-expanding shows it collapsed', () => {
+            const { container } = renderWithIndex('adult-black-dragon');
+            expect(screen.getByTestId('expand-monster2024-adult-black-dragon')).toHaveAttribute('aria-expanded', 'true');
+
+            clickSubtype();
+            expect(screen.getByTestId('url-index').textContent).toBe('');
+            expect(screen.queryByTestId('expand-monster2024-adult-black-dragon')).not.toBeInTheDocument();
+
+            // Secondary-observation lock: the subtype collapse resets shownMonster
+            // too, so re-expanding the subtype never resurrects the old monster.
+            clickSubtype();
+            expect(screen.getByTestId('expand-monster2024-adult-black-dragon')).toHaveAttribute('aria-expanded', 'false');
+            expect(container.querySelector('#black-dragons .card.active')).toBeInTheDocument();
+        });
+
+        it('collapsing a monster WITHOUT a subtype still clears ?index= (no parent to rewrite to)', () => {
+            const { container } = renderWithIndex('dragon');
+            // shadow-drake renders in the group's "Monsters without Subtype"
+            // section — its collapse has no parent-subtype target to rewrite to.
+            fireEvent.click(screen.getByTestId('expand-monster2024-shadow-drake'));
+            expect(screen.getByTestId('url-index').textContent).toBe('shadow-drake');
+
+            fireEvent.click(screen.getByTestId('expand-monster2024-shadow-drake'));
+            expect(screen.getByTestId('url-index').textContent).toBe('');
+            expect(container.querySelector('.outer.card.active')?.id).toBe('Dragon');
+        });
     });
 });

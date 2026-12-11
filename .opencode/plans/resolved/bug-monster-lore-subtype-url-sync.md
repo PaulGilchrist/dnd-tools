@@ -49,3 +49,35 @@ Lock the three directions in a colocated test alongside `MonsterLore.urlSync.tes
 
 ### Severity
 Minor UX issue — state-persistence/shareability gap, not data integrity. The expansion controls themselves work (real clicks expand/collapse correctly); what's broken is the URL contract's consistency across the accordion's three levels, which degrades reload fidelity, back-button semantics, and shareable links for subtype-level browsing. `e6b503d` explicitly targeted sibling parity and missed this level.
+
+## Resolution
+
+**FIXED 2026-12-11.** The "Likely location" diagnosis was confirmed verbatim against the code — all three manifestation classes reproduced live in the browser before the fix (isolated `qa-bugfix-subtype-sync` context; persistent profile untouched) and all three were re-verified fixed after it.
+
+### What was wrong
+`src/components/monsters/MonsterLore.jsx`, both handlers, exactly as the bug file guessed:
+1. `expandCard` (subtype level) never called `setSearchParams` — expand wrote nothing (A), collapse left the stale target that re-expanded on reload (B), and its collapse branch also never cleared `shownMonster` (the line-41 secondary observation).
+2. `expandMonsterCard`'s collapse branch wrote `setSearchParams({})` unconditionally, wiping the URL while the parent subtype stayed expanded (C). This superseded part of the `e6b503d` contract: at the monster level, collapse-clears is only correct when NO parent subtree is live.
+
+The read side (cold deep-link effect's `foundSubtype` branch) was already correct, as the bug file noted — only the write side was missing.
+
+### Fix (files changed)
+- `src/components/monsters/MonsterLore.jsx` — minimal, sibling-consistent:
+  - `expandCard` expand branch: `setSearchParams({ index })` alongside `setShownCard(index)`.
+  - `expandCard` collapse branch: `setSearchParams({})` (clear — per the fix-verification seed "subtype collapse clears it") + `setShownMonster('')` (secondary observation: the collapse branch now mirrors the expand branch's reset, so a re-expanded subtype never resurrects a monster from the dead subtree).
+  - `expandMonsterCard` collapse branch: rewrites to the deepest live target — the monster's parent subtype looked up from raw `subtypesData` (`subtype.monsters?.includes(index)`, the same shape the deep-link effect's `parentSubtype` logic matches on) — and still clears for monsters without a subtype (`monstersWithoutSubtype`).
+- `src/components/monsters/MonsterLore.urlSync.test.jsx` — the existing "collapsing the in-place-expanded monster CLEARS ?index=" test locked the OLD (buggy) contract and was rewritten to the new one (collapse → `?index=black-dragons`, subtype still `.active`); fixture gained `shadow-drake` (Dragon-type monster in NO subtype → exercises the no-parent clear branch); 6 new tests lock: subtype expand writes, reload-at-written-URL re-expands, subtype collapse clears, cold-deep-linked subtype collapse clears (no stale resurrection), subtype collapse drops the inner monster (re-expand shows it collapsed), and monster-without-subtype collapse still clears. 13/13 in the file.
+
+No data changes — `public/data/` untouched (`git status --porcelain public/data/` empty). The lane is version-agnostic (consolidated `monsters.json` + `monster-types.json` + `monster-subtypes.json`; single route `/monsters/lore`), so there is no dual-ruleset sibling to fix; `SubtypeCard.jsx` needed no changes (the handlers it receives live in MonsterLore).
+
+### Verification
+- **Live re-repro (Playwright, isolated context, real clicks)** — all three classes now behave as Expected:
+  - A: `?index=dragon` → click Red Dragons header → URL rewrites to `?index=red-dragons`; reload → group + subtype both re-expand.
+  - B: cold `?index=red-dragons` → collapse subtype → URL clears to ``; reload → `groupActive: null`, collapsed subtype does NOT re-expand.
+  - C: cold `?index=red-dragons` → expand Adult Red Dragon (`?index=adult-red-dragon`) → collapse monster → URL rewrites to `?index=red-dragons` (NOT empty), subtype stays `.active`; reload → Dragon group + Red Dragons subtype restored.
+  - Adjacent sanity: group-header accordion unchanged (toggle-off clears, toggle-on writes `Dragon`); monster cold deep link still expands group+subtype+monster with the URL kept; zero console errors.
+- **Tests**: `MonsterLore.urlSync.test.jsx` 13/13; `src/components/monsters/` folder 131/131; `src/components/2024/monsters/` 37/37 (SubtypeCard consumer sanity). Lint: zero errors, zero warnings.
+
+### Residual notes (pre-existing, out of scope — same stale-state family)
+- The line-41 secondary observation's fully-stale path (browser BACK onto a subtype-granularity URL while `shownMonster` is stale) also involves the deep-link effect's `foundSubtype` branch not resetting `shownMonster`; the in-place paths are now clean (both `expandCard` branches reset it). Not unit-lockable in the MemoryRouter harness without a history object.
+- Group-level toggle (`showSubtype`) likewise never clears `shownCard`/`shownMonster` — collapsing and re-expanding a GROUP resurrects the subtype/monster expansion from stale state (observed live during sanity checks). Pre-existing, unchanged by this fix, and not part of any filed bug.
