@@ -58,6 +58,10 @@ function RulesSearch({ rules, ruleVersion }) {
     const [searchText, setSearchText] = useState('');
     const [searchState, dispatch] = useReducer(searchReducer, { matches: [], highlightIndex: -1 });
     const { matches, highlightIndex } = searchState;
+    // Single trimmed source of truth for the query: findRuleMatches trims
+    // internally, so a whitespace-only query expresses no query — both
+    // zero-match feedback gates key on the trimmed value, never the raw text.
+    const trimmedSearch = searchText.trim();
     const containerRef = useRef(null);
     const inputRef = useRef(null);
 
@@ -201,7 +205,7 @@ function RulesSearch({ rules, ruleVersion }) {
                     matches nothing is visibly distinguished from "search not
                     working". Gated on the TRIMMED query: empty and whitespace-
                     only queries stay silent (findRuleMatches trims too). */}
-                {searchText.trim() !== '' && matches.length === 0 && (
+                {trimmedSearch !== '' && matches.length === 0 && (
                     <div className="rules-search-no-matches" role="status">No matches</div>
                 )}
             </div>
@@ -222,8 +226,10 @@ function RulesSearch({ rules, ruleVersion }) {
                 })}
             </div>
             
-            {/* Empty State */}
-            {matches.length === 0 && searchText && (
+            {/* Bottom empty state for a genuine zero-match query — gated on the
+                TRIMMED query like the sticky-bar indicator, so whitespace-only
+                queries (which express no query) stay silent lane-wide. */}
+            {matches.length === 0 && trimmedSearch !== '' && (
                 <div className="empty-search-results">
                     <p>No rules found matching &quot;{searchText}&quot;</p>
                 </div>

@@ -33,3 +33,21 @@ Gate the bottom state on the trimmed query, mirroring line 204 — e.g. hoist `c
 
 ### Severity
 Minor UX issue — no data-integrity risk and search itself works, but the lane renders a false blame message ("No rules found matching …") for an input that expresses no query, directly contradicting the surface's own documented contract, and the missing test coverage let the inconsistency ship. One-line fix.
+
+## Resolution
+
+**FIXED 2026-12-11.** Root cause confirmed exactly as the bug file's "Likely location" guessed (source-read diagnosis was accurate, not stale): `RulesSearch.jsx`'s bottom empty-state gate used the RAW query's truthiness (`{matches.length === 0 && searchText && …}`) while the sticky-bar indicator's later-added gate used `searchText.trim() !== ''`; `findRuleMatches` trims internally (`ruleSearchUtils.js:77-78`), so a whitespace-only query yields `matches.length === 0` and the untrimmed gate fired the blame message while the bar stayed silent. Not a data issue — `public/data/` untouched (`git status --porcelain public/data/` empty).
+
+Version-agnostic claim VERIFIED: a single `RulesSearch` component serves both rule versions (`Rules.jsx` passes `ruleVersion` through; `flattenRules` filters per version), and `.empty-search-results` exists nowhere else in `src/` — one fix covers 5e and 2024; no sibling adapter needed the same change.
+
+**Fix** (mirrors the established trim-gate pattern at the sibling sticky-bar indicator — no new architecture): hoisted `const trimmedSearch = searchText.trim()` in `RulesSearch.jsx` as one trimmed source of truth and gated BOTH feedback surfaces on it — sticky bar `{trimmedSearch !== '' && matches.length === 0 && …}` (semantically identical to its previous inline `.trim()`) and bottom state `{matches.length === 0 && trimmedSearch !== '' && …}` with a comment documenting the lane-wide silence contract. The bottom state's quoted display text remains the raw `searchText` (pre-existing behavior, out of scope).
+
+**Files changed:**
+- `src/components/rules/RulesSearch.jsx` — hoisted `trimmedSearch`, both gates keyed on it, bottom-gate comment added.
+- `src/components/rules/RulesSearch.test.jsx` — new `describe('bottom empty state (.empty-search-results)')` block (3 tests) locking: `.empty-search-results` absent for whitespace-only queries (spaces AND tab, bar indicator also absent — lane-wide silence), absent for an empty query, and still rendered for a genuine zero-match query (`zzqxnotarule`) alongside the bar indicator. Added to the existing file per convention (the bug file's referenced line-369 whitespace test lives there; a second test file for the same component was not needed).
+
+**Verification:**
+- Live repro PRE-fix (isolated `qa-wsfix` partition tab, `http://localhost:5173/dnd-tools/rules/general`, 54 sections): 3 spaces → `.empty-search-results` = `No rules found matching "   "`; 1 space → `" "`; tab → `"\t"`; all with `.rules-search-no-matches` null, `.match-count-display` null, 0 marks. Controls: `zzqxnotarule` → BOTH surfaces; cleared → NEITHER; `saving throw` → "1 / 21" + 93 marks.
+- Live re-run POST-fix (full reload of the same tab): 3 spaces / tab / 1 space → ALL surfaces silent lane-wide (`.empty-search-results` null, `.rules-search-no-matches` null, 0 marks); cleared → NEITHER; `zzqxnotarule` → BOTH `No rules found matching "zzqxnotarule"` and sticky-bar `No matches`; `saving throw` → "1 / 21" + 93 marks (adjacent behavior intact). Zero console errors (0 errors, 0 warnings).
+- Cleanup: no localStorage keys were manually created or changed (the isolated partition's only key was the app's mount-write `theme`; tab closed = exact partition discard; persistent profile untouched).
+- Tests: `npx vitest run src/components/rules/RulesSearch.test.jsx` → 24/24 passed (21 existing + 3 new); `npx vitest run src/components/rules/` → 439/439 passed (no unrelated failures); `npm run lint` → zero errors, zero warnings.

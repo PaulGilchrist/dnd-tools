@@ -404,6 +404,51 @@ describe('RulesSearch', () => {
         });
     });
 
+    // Regression (bug-rules-general-whitespace-query-bottom-empty-state): the
+    // bottom "No rules found matching …" empty state was gated on the RAW
+    // query's truthiness while the sticky-bar indicator above had already been
+    // gated on the TRIMMED query — a whitespace-only query rendered a false
+    // blame message (`No rules found matching "   "`) while the bar stayed
+    // silent. Both gates now key on one trimmed source of truth
+    // (trimmedSearch), so a whitespace-only query stays silent lane-wide.
+    describe('bottom empty state (.empty-search-results)', () => {
+        const typeQuery = (value) => {
+            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
+                target: { value }
+            });
+        };
+
+        it('is absent for a whitespace-only query (spaces and tab)', () => {
+            renderRulesSearch();
+
+            typeQuery('   ');
+            expect(document.querySelector('.empty-search-results')).toBeNull();
+            // Lane-wide silence: the sticky-bar indicator stays absent too
+            expect(document.querySelector('.rules-search-no-matches')).toBeNull();
+
+            typeQuery('\t');
+            expect(document.querySelector('.empty-search-results')).toBeNull();
+            expect(document.querySelector('.rules-search-no-matches')).toBeNull();
+        });
+
+        it('is absent for an empty query', () => {
+            renderRulesSearch();
+
+            expect(document.querySelector('.empty-search-results')).toBeNull();
+        });
+
+        it('still renders for a genuine zero-match query, alongside the bar indicator', () => {
+            renderRulesSearch();
+            typeQuery('zzqxnotarule');
+
+            const emptyState = document.querySelector('.empty-search-results');
+            expect(emptyState).not.toBeNull();
+            expect(emptyState.textContent).toBe('No rules found matching "zzqxnotarule"');
+            // Both feedback surfaces agree on a real zero-match query
+            expect(document.querySelector('.rules-search-no-matches')).not.toBeNull();
+        });
+    });
+
     // Regression: the sticky search bar is a bare <div> (no <form>), so
     // print.css's form-based hide list never matched it and the input +
     // match counter + ▲▼ nav leaked into print output. The no-print utility
