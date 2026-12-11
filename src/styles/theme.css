@@ -130,6 +130,15 @@
     /* Offset for the fixed top navbar (dnd-tools has no campaign-suite equivalent). */
     --nav-padding-top: 61px;
 
+    /* Generic border token consumed by RulesSearch.css (sticky-bar bottom
+       edge, .rules-flow-item boxes, .rules-flow-title underline). Neither
+       theme port ever defined it, so those borders computed to zero width
+       and the last item's trailing 14px bottom margin collapsed out of the
+       sticky wrapper — rules-general deep links settled at 61 + barHeight
+       + 14 instead of 61 + barHeight. Aliased onto --border-color (defined
+       on all three theme faces) so it resolves per theme. */
+    --border: var(--border-color);
+
     /* Card-header hover/active highlight. Aliased onto campaign-suite's
        card-hover tokens so the expanded state rides the shared design
        language. Because these are var() references they resolve per theme. */
@@ -208,6 +217,10 @@
 
     /* Borders */
     --border-color: #aaa;
+    /* dnd-tools generic border token, re-aliased per face: the :root copy
+       computes on html (where face overrides do not reach), so each face
+       that defines --border-color must re-declare the alias to track it. */
+    --border: var(--border-color);
     --border-color-light: #bbb;
     --border-color-input: #bbb;
     --border-color-error: #ef9a9a;
@@ -307,6 +320,9 @@
 
         /* Borders */
         --border-color: #aaa;
+        /* dnd-tools generic border token — re-aliased per face (see the
+           [data-theme="light"] block for the rationale). */
+        --border: var(--border-color);
         --border-color-light: #bbb;
         --border-color-input: #bbb;
         --border-color-error: #ef9a9a;
