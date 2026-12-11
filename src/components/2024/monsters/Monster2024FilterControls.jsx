@@ -12,7 +12,12 @@ const SIZE_OPTIONS = [
     { value: 'Gargantuan', label: 'Gargantuan' }
 ];
 
-// Type options for 2024 monsters
+// Type options for monsters — the vocabulary must cover every `type` value in
+// the consolidated monsters.json (the useMonsterFilter predicate is a
+// case-insensitive exact match). Swarm joined on 2026-12-11 with the upstream
+// normalization of "swarm of Tiny beasts" into "Swarm" (dnd-tools QA
+// bug-monster-type-filter-vocabulary); drift is locked two-way by
+// Monster2024FilterControls.typeVocabulary.test.jsx.
 const TYPE_OPTIONS = [
     { value: 'All', label: 'All Types' },
     { value: 'Aberration', label: 'Aberration' },
@@ -28,6 +33,7 @@ const TYPE_OPTIONS = [
     { value: 'Monstrosity', label: 'Monstrosity' },
     { value: 'Ooze', label: 'Ooze' },
     { value: 'Plant', label: 'Plant' },
+    { value: 'Swarm', label: 'Swarm' },
     { value: 'Undead', label: 'Undead' }
 ];
 
