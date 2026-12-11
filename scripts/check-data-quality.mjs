@@ -448,6 +448,25 @@ function checkOcrSuspect(data, file) {
     });
 }
 
+// ─── Rule: dice notation with a letter (l/I/O) where a digit belongs ───────────────
+// "12dl0" / "1dlO" / "1dl2" — OCR-style corruption of dice tokens (12d10, 1d10, 1d12) that
+// survives into rendered card prose. Whole-string scan like the OCR rule, but no length guard:
+// the corrupted tokens are short. Verified against the whole dataset post-fix: zero findings,
+// no false positives (the pattern requires digit + `d` + letter, which no legitimate token has).
+function checkDiceNotationTypos(data, file) {
+    const pattern = /\d+d[lIO]\d*/g;
+    walk(data, (key, value, path) => {
+        if (typeof value !== 'string') return;
+        const match = value.match(pattern);
+        if (match) {
+            const unique = [...new Set(match)];
+            // `walk` passes the ANCESTOR path, so the key has to be appended here.
+            const where = [...path, key].join('.');
+            add('dice-notation-typo', file, `${where}: ${unique.slice(0, 3).join(', ')}`);
+        }
+    });
+}
+
 // ─── Rule: soft-hyphen corruption — an invisible U+00AD smuggled into text ────────
 // A soft hyphen is an invisible line-break hint that editors render as nothing, so it
 // survives copy/paste into prose and then reads as a lost letter or a stray space
@@ -508,6 +527,7 @@ async function main() {
         checkSpellAbilityMismatch(data, file);
         checkUnknownSkills(data, file);
         checkOcrSuspect(data, file);
+        checkDiceNotationTypos(data, file);
         checkSoftHyphen(data, file);
         checkDuplicateListValues(data, file);
     });
