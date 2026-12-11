@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useVersionedData } from '../../hooks/useVersionedData';
 import { useVersionGatedDeepLinkTarget } from '../../hooks/useVersionGatedDeepLinkTarget';
+import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
 import { useRuleVersion } from '../../context/RuleVersionContext';
 import { scrollIntoView } from '../../data/utils';
 import { LOCAL_STORAGE_KEYS, getVersionedStorageKey, getLocalStorageItem, setLocalStorageItem, sanitizeFilter, savedFilterNeedsRewrite } from '../../utils/localStorage';
@@ -10,12 +11,47 @@ import Feat from './Feat';
 import Feat2024 from '../2024/feats/Feat2024';
 import Feat2024Filter from '../2024/feats/Feat2024Filter';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
+import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import EmptyFilterState from '../common/EmptyFilterState';
 import StateMessage from '../common/StateMessage';
 
 // Canonical 2024 filter defaults — mirrors EquipmentItems.jsx's
 // DEFAULT_EQUIPMENT_FILTER; the empty-state Reset restores exactly these.
 const DEFAULT_FEAT_FILTER = { name: '', type: 'All', repeatable: 'All', minLevel: 0, abilityScore: 'All' };
+
+// Filter predicate — module-level (filter passed in) like the magic-items
+// lane's showMagicItem, so the list render and the hidden-target check share
+// ONE predicate (the shared hook calls it per item).
+function showFeat(feat, filter, ruleVersion) {
+    // The feats filter UI is 2024-only — 5e passes everything through.
+    if (ruleVersion !== '2024') return true;
+
+    if (filter.name && !feat.name.toLowerCase().includes(filter.name.toLowerCase())) {
+        return false;
+    }
+    if (filter.type !== 'All' && feat.type !== filter.type) {
+        return false;
+    }
+    if (filter.repeatable === 'Yes' && !feat.repeatable) {
+        return false;
+    }
+    if (filter.repeatable === 'No' && feat.repeatable) {
+        return false;
+    }
+    const minLevel = filter.minLevel || 0;
+    if (feat.prerequisites?.level && feat.prerequisites.level < minLevel) {
+        return false;
+    }
+    if (filter.abilityScore !== 'All') {
+        if (!feat.prerequisites?.ability_scores) return false;
+        const hasAbility = feat.prerequisites.ability_scores.some(
+            abs => abs.name === filter.abilityScore
+        );
+        if (!hasAbility) return false;
+    }
+
+    return true;
+}
 
 function Feats() {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -76,6 +112,17 @@ function Feats() {
         requestAnimationFrame(() => scrollIntoView(shownCard));
     };
 
+    // Deep-link index derivation: the lane keys cards and ?index= params on
+    // slugify(name) — mirror that key space for the shared hidden-target hook.
+    const indexedFeats = useMemo(
+        () => (featsData || []).map((feat) => ({ ...feat, index: slugify(feat.name) })),
+        [featsData]
+    );
+
+    // Deep-link target hidden by the active filter(s): notice + user-initiated
+    // reveal instead of a silent no-op (sibling-lane contract). Inert under 5e.
+    const hiddenTarget = useHiddenDeepLinkTarget(shownCard, indexedFeats, (item) => showFeat(item, filter, ruleVersion));
+
     const expandCard = (key, expanded) => {
         if (expanded) {
             setSearchParams({ index: key });
@@ -98,34 +145,11 @@ function Feats() {
         filterChanged({ ...DEFAULT_FEAT_FILTER });
     };
 
-    const filterFeats = (feat) => {
-        if (ruleVersion !== '2024') return true;
-
-        if (filter.name && !feat.name.toLowerCase().includes(filter.name.toLowerCase())) {
-            return false;
-        }
-        if (filter.type !== 'All' && feat.type !== filter.type) {
-            return false;
-        }
-        if (filter.repeatable === 'Yes' && !feat.repeatable) {
-            return false;
-        }
-        if (filter.repeatable === 'No' && feat.repeatable) {
-            return false;
-        }
-        const minLevel = filter.minLevel || 0;
-        if (feat.prerequisites?.level && feat.prerequisites.level < minLevel) {
-            return false;
-        }
-        if (filter.abilityScore !== 'All') {
-            if (!feat.prerequisites?.ability_scores) return false;
-            const hasAbility = feat.prerequisites.ability_scores.some(
-                abs => abs.name === filter.abilityScore
-            );
-            if (!hasAbility) return false;
-        }
-
-        return true;
+    // Deep-link Reveal: reset to canonical defaults (write-through persists),
+    // then scroll once the target renders — the URL keeps ?index=.
+    const revealHiddenTarget = () => {
+        resetFilters();
+        requestAnimationFrame(() => scrollIntoView(shownCard));
     };
 
     if (featsLoading) {
@@ -145,7 +169,7 @@ function Feats() {
         );
     }
 
-    const filteredFeats = featsData ? featsData.filter(filterFeats) : [];
+    const filteredFeats = featsData ? featsData.filter((feat) => showFeat(feat, filter, ruleVersion)) : [];
     const is2024 = ruleVersion === '2024';
 
     return (
@@ -176,13 +200,23 @@ function Feats() {
                     onSwitchVersion={switchToContentVersion}
                 />
             )}
+            {/* Deep-link target hidden by the active filter(s): notice +
+                user-initiated reveal instead of a silent no-op — the
+                sibling-lane contract (d62976c). Mutually exclusive with the
+                gated notice above: a gated target is absent from this
+                dataset, so the hidden hook can never see it. */}
+            {hiddenTarget && (
+                <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />
+            )}
             {/* Genuine zero-match under 2024: the feats lane rendered a SILENT
                 empty list here (bug-feats-lane-silent-empty-state) — the same
                 UX as spells/monsters/magic-items/equipment since the
                 empty-state-parity work. The featsData gate is now
                 defense-in-depth (the error early return above already keeps a
-                failed fetch from blaming the filters); 5e has no filter UI. */}
-            {is2024 && featsData && filteredFeats.length === 0 && (
+                failed fetch from blaming the filters); 5e has no filter UI.
+                Suppressed while the hidden-target notice shows — its Reveal
+                already resets the filters (one reset affordance per screen). */}
+            {is2024 && featsData && filteredFeats.length === 0 && !hiddenTarget && (
                 <EmptyFilterState subject="feats" onReset={resetFilters} />
             )}
             {is2024 ? (
