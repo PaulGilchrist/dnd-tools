@@ -97,9 +97,9 @@ describe('--border token (rules-general deep-link landing slack lock)', () => {
 });
 
 describe('--accent / --accent-rgb tokens (RulesSearch accent-family lock)', () => {
-    // RulesSearch.css consumes --accent (search-input focus/hover
-    // border-color, .rules-flow-item:hover border, .has-matches 4px
-    // left-border, .highlighted-rule border) and --accent-rgb (the
+    // RulesSearch.css consumes --accent (search-input focus
+    // border-color, .rules-flow-item:hover border, .highlighted-rule
+    // border) and --accent-rgb (the
     // rgba() glow/background variants). Both were defined NOWHERE in the
     // repo, so every consumer fell back silently (border-color →
     // currentColor, box-shadows/backgrounds → none). Owner decision: alias

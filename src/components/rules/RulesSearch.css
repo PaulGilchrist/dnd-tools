@@ -88,10 +88,6 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
-.rules-flow-item.has-matches {
-    border-left: 4px solid var(--accent);
-}
-
 .rules-flow-item.highlighted-rule {
     background-color: rgba(var(--accent-rgb), 0.1);
     border-color: var(--accent);
@@ -108,17 +104,6 @@
 }
 
 /* Subsection Styles */
-.subsection-content {
-    margin-bottom: 20px;
-    padding: 15px;
-    background-color: rgba(0, 0, 0, 0.02);
-    border-radius: 4px;
-}
-
-.subsection-content.has-matches {
-    background-color: rgba(var(--accent-rgb), 0.05);
-}
-
 .subsection-title {
     font-size: 18px;
     font-weight: 600;
@@ -183,10 +168,6 @@ mark.search-highlight {
     
     .rules-flow-title {
         font-size: 20px;
-    }
-    
-    .subsection-content {
-        padding: 10px;
     }
 }
 

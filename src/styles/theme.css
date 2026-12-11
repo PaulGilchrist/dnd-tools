@@ -139,8 +139,8 @@
        on all three theme faces) so it resolves per theme. */
     --border: var(--border-color);
 
-    /* Accent family consumed by RulesSearch.css (search-input focus/hover
-       border-color, .has-matches 4px left-border, .highlighted-rule
+    /* Accent family consumed by RulesSearch.css (search-input focus
+       border-color, .rules-flow-item:hover border, .highlighted-rule
        background/border/glow, pulseHighlight keyframes). Both were defined
        NOWHERE while consumers fell back silently (border-color →
        currentColor, box-shadows/backgrounds → none). --accent aliases onto
