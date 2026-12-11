@@ -86,5 +86,3 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 ## Improvement backlog
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
-
-- 2026-12-11 (run 25): **spells-lane bookmarks are a dead-end affordance** — `spellsBookmarked`/`spellsBookmarked2024` persist and version-separate correctly (re-verified run 25), but NOTHING consumes the lists: the spell filter form has no `select[name="bookmarked"]`, while monsters/magic-items/equipment all carry the shared 3-option All/Bookmarked-Only/Not-Bookmarked select. Parity path already exists in shared utils (`SelectFilter`, `BOOKMARKED_FILTER_OPTIONS`, `matchesBookmarkedFilter`): add the select to `SpellFilter.jsx`, a `bookmarked` field to `DEFAULT_SPELL_FILTER`, and the predicate branch in `filterSpells`. Non-blocking (the checkbox itself works).

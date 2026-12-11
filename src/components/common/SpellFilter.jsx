@@ -1,4 +1,6 @@
 import './SpellFilter.css';
+import SelectFilter from '../monsters/SelectFilter';
+import { BOOKMARKED_FILTER_OPTIONS, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 import { MAX_NAME_LENGTH } from '../../utils/filterName';
 
 /**
@@ -116,6 +118,21 @@ function SpellFilter({ filter, onFilterChange }) {
                                   <option value="Known">Known</option>
                                   <option value="Prepared or Known Ritual">Prepared or Known Ritual</option>
                               </select>
+
+                {/* Bookmarked — shares the sibling lanes' (monsters/magic-items/
+                    equipment) 3-option contract via the same SelectFilter control
+                    and BOOKMARKED_FILTER_OPTIONS vocabulary. The lane normalizes
+                    the legacy persisted 'Bookmarked' value to 'true' on load; the
+                    normalize call here is display-level defense-in-depth so the
+                    select always shows the option matching the predicate's
+                    semantics. */}
+                <SelectFilter
+                    label="Bookmarked"
+                    name="bookmarked"
+                    value={normalizeBookmarkedFilterValue(filter.bookmarked) ?? 'All'}
+                    options={BOOKMARKED_FILTER_OPTIONS}
+                    onChange={(value) => handleChange('bookmarked', value)}
+                />
            </form>
        );
 }

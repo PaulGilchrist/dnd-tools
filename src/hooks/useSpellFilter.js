@@ -1,3 +1,5 @@
+import { matchesBookmarkedFilter } from '../utils/bookmarkedFilter';
+
 export function filterSpells(filter, spell) {
     // Casting Time filter
     if (filter.castingTime !== 'All') {
@@ -58,6 +60,14 @@ export function filterSpells(filter, spell) {
         (filter.status === 'Known' && !spell.known) ||
         (filter.status === 'Prepared or Known Ritual' && (!spell.known || (!spell.prepared && !spell.ritual)))
     )) {
+        return false;
+    }
+
+    // Bookmarked filter — shared All / 'true' / 'false' vocabulary via the
+    // shared predicate (mirrors showMagicItem/showEquipmentItem; the legacy
+    // persisted 'Bookmarked' value keeps its Bookmarked Only meaning).
+    // The 'All' fallback covers filters loaded without the field.
+    if (!matchesBookmarkedFilter(spell.bookmarked, filter.bookmarked || 'All')) {
         return false;
     }
 

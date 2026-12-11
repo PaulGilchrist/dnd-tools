@@ -18,16 +18,21 @@ import { useBookmarks } from '../../hooks/useBookmarks';
 import { useCopyLink } from '../../hooks/useCopyLink';
 import { paramsToFilter, normalizeNameParam } from '../../utils/filterUrl';
 import { clampFilterName } from '../../utils/filterName';
+import { normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 import './Spells.css';
 
-const DEFAULT_SPELL_FILTER = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All' };
+const DEFAULT_SPELL_FILTER = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All', bookmarked: 'All' };
 
 // Load the filter for a versioned storage key: URL params take precedence,
-// then the version's saved filter, then defaults.
+// then the version's saved filter, then defaults. Both untrusted paths
+// normalize the legacy persisted 'Bookmarked' value to 'true' (same
+// Bookmarked Only meaning — the 2026-12-10 contract) so the select and the
+// predicate agree; the mount-time save persists the normalized value.
 function loadSpellFilter(filterKey, searchParams) {
     const fromUrl = paramsToFilter(searchParams, DEFAULT_SPELL_FILTER);
     if (fromUrl) {
-        return fromUrl; // paramsToFilter already clamps the name
+        // paramsToFilter already clamps the name
+        return { ...fromUrl, bookmarked: normalizeBookmarkedFilterValue(fromUrl.bookmarked) };
     }
     const savedFilter = getLocalStorageItem(filterKey);
     if (!savedFilter) {
@@ -36,7 +41,11 @@ function loadSpellFilter(filterKey, searchParams) {
     const sanitized = sanitizeFilter(DEFAULT_SPELL_FILTER, savedFilter);
     // Persisted names bypass the input's maxLength (hand-edited storage or
     // pre-clamp writes) — clamp so the length alert can't survive a reload.
-    return { ...sanitized, name: clampFilterName(sanitized.name) };
+    return {
+        ...sanitized,
+        name: clampFilterName(sanitized.name),
+        bookmarked: normalizeBookmarkedFilterValue(sanitized.bookmarked)
+    };
 }
 
 // An inverted level range (levelMin > levelMax) passes through the URL and

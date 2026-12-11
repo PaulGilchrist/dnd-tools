@@ -10,6 +10,7 @@ const createSpell = (overrides = {}) => ({
    level: 3,
    known: false,
    prepared: false,
+   bookmarked: false,
    ...overrides,
 });
 
@@ -20,6 +21,7 @@ const createFilter = (overrides = {}) => ({
    levelMax: 9,
    name: '',
    status: 'All',
+   bookmarked: 'All',
    ...overrides,
 });
 
@@ -171,6 +173,47 @@ describe('filterSpells', () => {
          expect(filterSpells(filter, spell)).toBe(false);
        });
      });
+
+   // Bookmarked filter (2026-12-11 parity work): shared All / 'true' /
+   // 'false' vocabulary via matchesBookmarkedFilter — the same predicate the
+   // monster/magic-items/equipment lanes use. The legacy persisted
+   // 'Bookmarked' value keeps its Bookmarked Only meaning here as
+   // defense-in-depth for filters that bypass the load-path normalization.
+   describe('bookmarked filter', () => {
+      it('passes every spell when bookmarked is All', () => {
+         expect(filterSpells(createFilter(), createSpell({ bookmarked: true }))).toBe(true);
+         expect(filterSpells(createFilter(), createSpell({ bookmarked: false }))).toBe(true);
+      });
+
+      it('shows only bookmarked spells for Bookmarked Only', () => {
+         expect(filterSpells(createFilter({ bookmarked: 'true' }), createSpell({ bookmarked: true }))).toBe(true);
+         expect(filterSpells(createFilter({ bookmarked: 'true' }), createSpell({ bookmarked: false }))).toBe(false);
+      });
+
+      it('hides bookmarked spells for Not Bookmarked', () => {
+         expect(filterSpells(createFilter({ bookmarked: 'false' }), createSpell({ bookmarked: false }))).toBe(true);
+         expect(filterSpells(createFilter({ bookmarked: 'false' }), createSpell({ bookmarked: true }))).toBe(false);
+      });
+
+      it('treats the legacy persisted value as Bookmarked Only (defense-in-depth carve-out)', () => {
+         expect(filterSpells(createFilter({ bookmarked: 'Bookmarked' }), createSpell({ bookmarked: true }))).toBe(true);
+         expect(filterSpells(createFilter({ bookmarked: 'Bookmarked' }), createSpell({ bookmarked: false }))).toBe(false);
+      });
+
+      it('defaults a missing bookmarked field to All (filters loaded without the field)', () => {
+         const filter = createFilter();
+         delete filter.bookmarked;
+         expect(filterSpells(filter, createSpell({ bookmarked: true }))).toBe(true);
+         expect(filterSpells(filter, createSpell({ bookmarked: false }))).toBe(true);
+      });
+
+      it('combines with the other filters', () => {
+         const spell = createSpell({ name: 'Fire Bolt', bookmarked: true });
+         expect(filterSpells(createFilter({ name: 'fire', bookmarked: 'true' }), spell)).toBe(true);
+         expect(filterSpells(createFilter({ name: 'ice', bookmarked: 'true' }), spell)).toBe(false);
+         expect(filterSpells(createFilter({ name: 'fire', bookmarked: 'false' }), spell)).toBe(false);
+      });
+   });
 
    describe('combined filters', () => {
       it('applies all filters together', () => {

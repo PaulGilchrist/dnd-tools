@@ -10,6 +10,7 @@ describe('SpellFilter', () => {
       levelMax: 9,
       name: '',
       status: 'All',
+      bookmarked: 'All',
    };
 
    it('renders all filter inputs', () => {
@@ -20,6 +21,7 @@ describe('SpellFilter', () => {
       expect(screen.getByText('Level Range')).toBeInTheDocument();
       expect(screen.getByText('Casting Time')).toBeInTheDocument();
       expect(screen.getByText('Status')).toBeInTheDocument();
+      expect(screen.getByText('Bookmarked')).toBeInTheDocument();
    });
 
    it('displays current filter values', () => {
@@ -135,5 +137,58 @@ describe('SpellFilter', () => {
       const submitEvent = new Event('submit', { bubbles: true, cancelable: true });
       form.dispatchEvent(submitEvent);
       expect(submitEvent.defaultPrevented).toBe(true);
+   });
+
+   // Bookmarked filter (2026-12-11 parity work): the same 3-option contract
+   // as the sibling lanes (monsters/magic-items/equipment) — All / 'true'
+   // (Bookmarked Only) / 'false' (Not Bookmarked) via the shared SelectFilter
+   // + BOOKMARKED_FILTER_OPTIONS. Mirrors EquipmentFilterForm.test.jsx.
+   describe('bookmarked filter', () => {
+      it('calls onFilterChange when bookmarked changes', () => {
+         const onFilterChange = vi.fn();
+         render(<SpellFilter filter={defaultFilter} onFilterChange={onFilterChange} />);
+
+         fireEvent.change(document.querySelector('select[name="bookmarked"]'), { target: { value: 'false' } });
+
+         expect(onFilterChange).toHaveBeenCalledWith(
+            expect.objectContaining({ bookmarked: 'false' })
+         );
+      });
+
+      it('bookmarked select offers the sibling lanes\' three options', () => {
+         render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
+
+         const select = document.querySelector('select[name="bookmarked"]');
+         expect(select.options.length).toBe(3);
+         expect(Array.from(select.options).map((o) => o.value)).toEqual(['All', 'true', 'false']);
+         expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['All', 'Bookmarked Only', 'Not Bookmarked']);
+      });
+
+      it('bookmarked select defaults to All', () => {
+         render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
+
+         expect(document.querySelector('select[name="bookmarked"]')).toHaveValue('All');
+      });
+
+      it('reflects the bookmarked values in the select', () => {
+         const trueRender = render(<SpellFilter filter={{ ...defaultFilter, bookmarked: 'true' }} onFilterChange={() => {}} />);
+         expect(trueRender.container.querySelector('select[name="bookmarked"]')).toHaveValue('true');
+
+         const falseRender = render(<SpellFilter filter={{ ...defaultFilter, bookmarked: 'false' }} onFilterChange={() => {}} />);
+         expect(falseRender.container.querySelector('select[name="bookmarked"]')).toHaveValue('false');
+      });
+
+      it("legacy 'Bookmarked' value displays as Bookmarked Only ('true'), not 'All'", () => {
+         // The lane normalizes the legacy value to 'true' on load; the
+         // form's display-level normalize is defense-in-depth, so the select
+         // reads back 'true' instead of falling back to index 0 ("All") and
+         // contradicting the list. No option carries the raw legacy value.
+         const { container } = render(<SpellFilter filter={{ ...defaultFilter, bookmarked: 'Bookmarked' }} onFilterChange={() => {}} />);
+
+         const select = container.querySelector('select[name="bookmarked"]');
+         expect(Array.from(select.options).map((o) => o.value)).not.toContain('Bookmarked');
+         expect(select).toHaveValue('true');
+         expect(select.options[select.selectedIndex].textContent).toBe('Bookmarked Only');
+      });
    });
 });

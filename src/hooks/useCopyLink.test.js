@@ -3,7 +3,9 @@ import { renderHook, act } from '@testing-library/react';
 
 import { useCopyLink } from './useCopyLink';
 
-const filter = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: 'fire', status: 'All' };
+// Mirrors DEFAULT_SPELL_FILTER (src/components/spells/Spells.jsx) — the
+// bookmarked key round-trips through filterToParams like every other axis.
+const filter = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: 'fire', status: 'All', bookmarked: 'All' };
 const writeText = vi.fn();
 const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
 
@@ -40,7 +42,7 @@ describe('useCopyLink', () => {
 
       const [written] = writeText.mock.calls[0];
       expect(written).toBe(
-         `${window.location.origin}${window.location.pathname}?name=fire&class=All&levelMin=0&levelMax=9&castingTime=All&status=All`
+         `${window.location.origin}${window.location.pathname}?name=fire&class=All&levelMin=0&levelMax=9&castingTime=All&status=All&bookmarked=All`
       );
       expect(result.current.copied).toBe(true);
       expect(result.current.copyFailedUrl).toBeNull();

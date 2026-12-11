@@ -2,7 +2,10 @@ import { sanitizeFilter } from './localStorage';
 import { clampFilterName } from './filterName';
 
 // Filter fields that can round-trip through the URL (Plan 03, item 6).
-const FILTER_PARAM_KEYS = ['name', 'class', 'levelMin', 'levelMax', 'castingTime', 'status'];
+// 'bookmarked' joins with the spells lane's bookmark-filter parity work
+// (2026-12-11): the share row carries the same 3-option axis the sibling
+// lanes' filter forms expose; the lane normalizes legacy values on load.
+const FILTER_PARAM_KEYS = ['name', 'class', 'levelMin', 'levelMax', 'castingTime', 'status', 'bookmarked'];
 
 /**
  * Serialize a filter object to a URL query string (shareable deep link).

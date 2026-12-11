@@ -635,8 +635,10 @@ describe('Spells — genuine-zero-match empty state', () => {
     expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
     expect(screen.getByTestId('spell-acid-splash')).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    // Reset restores DEFAULT_SPELL_FILTER verbatim — including the
+    // bookmarked field added by the 2026-12-11 bookmark-filter parity work.
     expect(setLocalStorageItem).toHaveBeenCalledWith('spellFilter', {
-      castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All',
+      castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All', bookmarked: 'All',
     });
   });
 });
@@ -1022,5 +1024,126 @@ describe('Spells — page heading (one h1 per page)', () => {
     expect(headings[0].closest('.page-header')).not.toBeNull();
     // The list still renders under the sibling version.
     expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+  });
+});
+
+// Bookmarked-filter parity (2026-12-11 backlog): the lane persisted
+// spellsBookmarked/spellsBookmarked2024 with NO filter consumer. It now
+// mirrors the sibling bookmark lanes (monsters/magic-items/equipment):
+// DEFAULT_SPELL_FILTER carries bookmarked:'All', SpellFilter renders the
+// shared 3-option select, BOTH load paths normalize the legacy 'Bookmarked'
+// value to 'true', and filterSpells branches through matchesBookmarkedFilter.
+describe('Spells — bookmarked filter parity', () => {
+  const filterWith = (bookmarked) => ({ castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All', bookmarked });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getLocalStorageItem.mockImplementation(() => null);
+    useVersionedDataState.data = mockSpells;
+    useVersionedDataState.loading = false;
+    mockRuleVersionState.ruleVersion = '5e';
+  });
+
+  it('seeds the default bookmarked field on a bare visit (mount-write lock)', () => {
+    render(spellsElement());
+
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter',
+      expect.objectContaining({ bookmarked: 'All' })
+    );
+  });
+
+  it('Bookmarked Only shows only the bookmarked spells', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return filterWith('true');
+      if (key === 'spellsBookmarked') return ['fire-bolt'];
+      return null;
+    });
+
+    render(spellsElement());
+
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+    expect(screen.queryByTestId('spell-acid-splash')).not.toBeInTheDocument();
+  });
+
+  it('Not Bookmarked hides the bookmarked spells', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return filterWith('false');
+      if (key === 'spellsBookmarked') return ['fire-bolt'];
+      return null;
+    });
+
+    render(spellsElement());
+
+    expect(screen.queryByTestId('spell-fire-bolt')).not.toBeInTheDocument();
+    expect(screen.getByTestId('spell-acid-splash')).toBeInTheDocument();
+  });
+
+  it('normalizes a legacy persisted "Bookmarked" value to "true" (storage path)', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return filterWith('Bookmarked');
+      if (key === 'spellsBookmarked') return ['fire-bolt'];
+      return null;
+    });
+
+    const { container } = render(spellsElement());
+
+    // The select displays Bookmarked Only (never the raw legacy value), the
+    // list is filtered by the Bookmarked Only semantics, and the mount-time
+    // save persists the normalized value.
+    const select = container.querySelector('select[name="bookmarked"]');
+    expect(select).toHaveValue('true');
+    expect(select.options[select.selectedIndex].textContent).toBe('Bookmarked Only');
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+    expect(screen.queryByTestId('spell-acid-splash')).not.toBeInTheDocument();
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter',
+      expect.objectContaining({ bookmarked: 'true' })
+    );
+  });
+
+  it('normalizes a legacy "Bookmarked" URL param to "true" (URL path)', () => {
+    render(
+      <MemoryRouter initialEntries={['/spells?bookmarked=Bookmarked']}>
+        <Spells />
+      </MemoryRouter>
+    );
+
+    const select = document.querySelector('select[name="bookmarked"]');
+    expect(select).toHaveValue('true');
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter',
+      expect.objectContaining({ bookmarked: 'true' })
+    );
+  });
+
+  it('reads the version-scoped bookmark list under 2024 — no cross-version bleed', () => {
+    mockRuleVersionState.ruleVersion = '2024';
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter2024') return filterWith('true');
+      if (key === 'spellsBookmarked2024') return ['acid-splash'];
+      // The 5e keys hold values the 2024 view must NOT consume:
+      if (key === 'spellsBookmarked') return ['fire-bolt'];
+      return null;
+    });
+
+    render(spellsElement());
+
+    expect(screen.getByTestId('spell-acid-splash')).toBeInTheDocument();
+    expect(screen.queryByTestId('spell-fire-bolt')).not.toBeInTheDocument();
+  });
+
+  it('and vice versa — the 5e view reads the unsuffixed key only', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return filterWith('true');
+      if (key === 'spellsBookmarked') return ['fire-bolt'];
+      if (key === 'spellsBookmarked2024') return ['acid-splash'];
+      return null;
+    });
+
+    render(spellsElement());
+
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+    expect(screen.queryByTestId('spell-acid-splash')).not.toBeInTheDocument();
   });
 });

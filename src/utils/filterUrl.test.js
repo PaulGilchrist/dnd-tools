@@ -3,7 +3,7 @@ import { filterToParams, paramsToFilter, normalizeNameParam } from './filterUrl'
 
 // Mirrors DEFAULT_SPELL_FILTER (src/components/spells/Spells.jsx) — the only
 // caller of paramsToFilter today.
-const DEFAULTS = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All' };
+const DEFAULTS = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All', bookmarked: 'All' };
 
 const search = (qs) => new URLSearchParams(qs);
 
@@ -70,6 +70,21 @@ describe('paramsToFilter', () => {
     expect(filter).toEqual({ ...DEFAULTS, name: 'fire', class: 'Wizard' });
   });
 
+  // Bookmarked joins FILTER_PARAM_KEYS with the spells lane's bookmark-filter
+  // parity work (2026-12-11): the share row carries the same 3-option axis
+  // the sibling lanes expose. The raw value passes through here — the legacy
+  // 'Bookmarked' normalization to 'true' happens in the lane's load path
+  // (loadSpellFilter), locked in Spells.test.jsx.
+  it('carries the bookmarked param through and fills the rest from defaults', () => {
+    const filter = paramsToFilter(search('bookmarked=true'), DEFAULTS);
+    expect(filter).toEqual({ ...DEFAULTS, bookmarked: 'true' });
+  });
+
+  it('treats a lone bookmarked param as a present filter (not null)', () => {
+    const filter = paramsToFilter(search('bookmarked=false'), DEFAULTS);
+    expect(filter).toEqual({ ...DEFAULTS, bookmarked: 'false' });
+  });
+
   // URL-vs-UI name-length parity (2026-12-10 QA): ?name= bypassed the
   // input's maxLength, rendered the "Name should be less than 50
   // characters" alert, AND persisted the over-length value — the next bare
@@ -95,6 +110,12 @@ describe('filterToParams', () => {
     expect(parsed.get('name')).toBe('fire');
     expect(parsed.get('levelMin')).toBe('0');
     expect(parsed.get('levelMax')).toBe('9');
+  });
+
+  it('serializes the bookmarked key (share links carry the 3-option axis)', () => {
+    const params = filterToParams({ ...DEFAULTS, bookmarked: 'true' });
+    const parsed = new URLSearchParams(params);
+    expect(parsed.get('bookmarked')).toBe('true');
   });
 
   it('round-trips a clamped filter identically', () => {
