@@ -1,9 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { use2024Maneuvers } from '../../../../data/dataService';
 import { scrollIntoView } from '../../../../data/utils';
+import { useHiddenDeepLinkTarget } from '../../../../hooks/useHiddenDeepLinkTarget';
 import { slugify, normaliseIndexParam } from '../../../../utils/slug';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../../../utils/localStorage';
+import DeepLinkHiddenNotice from '../../../common/DeepLinkHiddenNotice';
 import EmptyFilterState from '../../../common/EmptyFilterState';
 import Only2024ContentNotice from '../../../common/Only2024ContentNotice';
 import StateMessage from '../../../common/StateMessage';
@@ -34,6 +36,17 @@ const ACTION_TYPES = [
 // renders under EITHER rule version over a single shared dataset, so versioned
 // suffixes don't apply (same shared-dataset semantics as monsterFilter/magicItemsFilter).
 const defaultFilter = { name: '', actionType: 'All' };
+
+// Filter predicate — module-level (filter passed in) like the magic-items
+// lane's showMagicItem, so the list render and the hidden-target check share
+// ONE predicate (the shared hook calls it per item).
+function showManeuver(maneuver, filter) {
+    if (filter.actionType !== 'All' && maneuver.actionType !== filter.actionType) return false;
+    if (filter.name !== '' && !maneuver.name.toLowerCase().includes(filter.name.toLowerCase())) {
+        return false;
+    }
+    return true;
+}
 
 function Maneuvers2024() {
     // Derive shownCard from the URL so a cold ?index= deep link expands + scrolls the card and
@@ -83,6 +96,21 @@ function Maneuvers2024() {
         }
     }, [maneuvers, shownCard]);
 
+    // The shared hidden-target hook keys items on `index`, but
+    // 2024/maneuvers.json carries NO index field — derive the same
+    // slugify(name) key the card ids and ?index= params already use, so the
+    // hook's contract holds unchanged.
+    const indexedManeuvers = useMemo(
+        () => (maneuvers || []).map((maneuver) => ({ ...maneuver, index: slugify(maneuver.name) })),
+        [maneuvers]
+    );
+
+    // Deep-link target hidden by the active filter(s): surface a notice with
+    // a user-initiated reveal instead of a silent no-op. Filters are never
+    // changed on load — only when the user clicks Reveal (the sibling-lane
+    // contract: spells/magic-items/monsters/equipment).
+    const hiddenTarget = useHiddenDeepLinkTarget(shownCard, indexedManeuvers, (item) => showManeuver(item, filter));
+
     if (loading) {
         return <div className="list"><div>Loading maneuvers...</div></div>;
     }
@@ -120,13 +148,15 @@ function Maneuvers2024() {
     // setFilter alone suffices — the change-save effect above persists it.
     const resetFilters = () => setFilter({ ...defaultFilter });
 
-    const filtered = maneuvers.filter((maneuver) => {
-        if (filter.actionType !== 'All' && maneuver.actionType !== filter.actionType) return false;
-        if (filter.name !== '' && !maneuver.name.toLowerCase().includes(filter.name.toLowerCase())) {
-            return false;
-        }
-        return true;
-    });
+    // Deep-link Reveal: reset to canonical defaults (the effect-persist write
+    // above persists it), then scroll once the target card has rendered. The
+    // URL keeps ?index=, so the reset filter expands the card on its own.
+    const revealHiddenTarget = () => {
+        resetFilters();
+        requestAnimationFrame(() => scrollIntoView(shownCard));
+    };
+
+    const filtered = maneuvers.filter((maneuver) => showManeuver(maneuver, filter));
 
     return (
         <div className="list">
@@ -166,10 +196,19 @@ function Maneuvers2024() {
                 </select>
             </form>
 
+            {/* Deep-link target hidden by the active filter(s): surface a notice
+                with a user-initiated reveal instead of a silent no-op — the
+                sibling-lane contract (spells/magic-items/monsters/equipment). */}
+            {hiddenTarget && (
+                <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />
+            )}
+
             {/* Genuine zero-match: same empty-state UX as the spells/magic-items
                 lanes (filter-empty-state parity). Renders only after the
-                loading/error early returns above. */}
-            {filtered.length === 0 && <EmptyFilterState subject="maneuvers" onReset={resetFilters} />}
+                loading/error early returns above. Suppressed while the
+                hidden-target notice shows — its Reveal already resets the
+                filters (one reset affordance per screen). */}
+            {filtered.length === 0 && !hiddenTarget && <EmptyFilterState subject="maneuvers" onReset={resetFilters} />}
 
             {filtered.map((maneuver) => {
                 // The card's DOM id (and the ?index= value) is the slugified name — Maneuver2024 keys
