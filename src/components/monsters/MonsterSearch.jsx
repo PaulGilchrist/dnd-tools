@@ -14,6 +14,28 @@ import Monster2024FilterForm from '../2024/monsters/Monster2024FilterForm';
 import Monster2024FilterControls from '../2024/monsters/Monster2024FilterControls';
 import Loading from './Loading';
 
+// An inverted numeric range (CR or XP min > max) passes through the UI
+// handlers UNCLAMPED by design (the handlers store '' for cleared inputs and
+// never compare min to max), so the lane genuinely matches 0 cards. The
+// shared empty state carries an inline hint explaining the inversion —
+// spells parity (3e9d9cb, 2026-12-11 backlog). Challenge rating takes
+// precedence when BOTH ranges are inverted: exactly ONE hint line renders.
+// Equal bounds are NOT inverted; the Number.isFinite guard skips the
+// cleared-numeric sentinel ('' survives sanitizeFilter — a number min > ''
+// would otherwise interpolate an empty "maximum") and NaN, which carry no
+// speakable numbers. Well-ranged filters get no hint line (undefined).
+function invertedRangeHint(filter) {
+    const { challengeRatingMin, challengeRatingMax, xpMin, xpMax } = filter;
+    if (Number.isFinite(challengeRatingMin) && Number.isFinite(challengeRatingMax)
+        && challengeRatingMin > challengeRatingMax) {
+        return `Your minimum challenge rating (${challengeRatingMin}) is higher than your maximum challenge rating (${challengeRatingMax}).`;
+    }
+    if (Number.isFinite(xpMin) && Number.isFinite(xpMax) && xpMin > xpMax) {
+        return `Your minimum XP (${xpMin}) is higher than your maximum XP (${xpMax}).`;
+    }
+    return undefined;
+}
+
 function MonsterSearch() {
     const [searchParams, setSearchParams] = useSearchParams();
 
@@ -111,14 +133,15 @@ function MonsterSearch() {
                 <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />
             )}
 
-            {/* Genuine zero-match: same empty-state UX as the spells lane.
-                Renders only after the loading/error early returns, so a
-                failed fetch never shows it. Suppressed while the hidden-target
-                notice shows — its Reveal already resets the filters (one reset
+            {/* Genuine zero-match: same empty-state UX as the spells lane,
+                including its inverted-range hint (spells parity). Renders
+                only after the loading/error early returns, so a failed fetch
+                never shows it. Suppressed while the hidden-target notice
+                shows — its Reveal already resets the filters (one reset
                 affordance per screen). */}
             {filteredMonsters.length === 0 && !hiddenTarget && (
                 <div className="list">
-                    <EmptyFilterState subject="monsters" onReset={resetFilters} />
+                    <EmptyFilterState subject="monsters" onReset={resetFilters} hint={invertedRangeHint(filter)} />
                 </div>
             )}
 
