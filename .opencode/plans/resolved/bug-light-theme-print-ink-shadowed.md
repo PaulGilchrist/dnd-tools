@@ -40,3 +40,22 @@ Verify with the computed-styles probe from this bug file (light + dark × print)
 
 ### Severity
 Broken feature — the print stylesheet exists to produce readable handouts; light-theme users (a first-class nav-toggle setting) get 2.02:1 ink on every printed stat-block label and header, across every lane (shared tokens). Not a data-integrity risk; the dark face prints correctly, so this is a light-face-only print-legibility break.
+
+## Resolution
+
+**FIXED — 2026-12-11.** Diagnosis confirmed exactly as filed (cascade shadowing, not data; `public/data/` untouched).
+
+### What was actually wrong
+- `src/context/ThemeContext.jsx:57` sets `data-theme` on `document.body`, so theme.css's `[data-theme="light"]` token block (line 209: `--color-header: rgb(123, 200, 123)`, `--color-header-inner: #070`) computes on BODY. A custom property resolves where it is DECLARED, so body's own declaration shadowed print.css's `@media print { :root { … } }` override for every descendant — the html-level token read `black` while body-level read green (reproduced live exactly as documented: `<i>` = `rgb(123,200,123)`, 15/15 aarakocra `<b>` green, dark control all black).
+- One correction to the bug file's suggested-fix specificity note: `body:not([data-theme])` is **(0,1,1)**, not (0,2,1) — `:not()` carries the specificity of its argument. The reasoning is unaffected: it TIES theme.css's identically-shaped fallback-face selector and wins on import order (main.jsx: theme.css → index.css → print.css, last). A bare `body` (0,0,1) would indeed lose to the light face's (0,1,0) regardless of order.
+
+### Files changed
+- `src/styles/print.css` — the `@media print` token block selector changed from `:root` to `:root, [data-theme], body:not([data-theme])` (+ explanatory comment). Token values unchanged; dark face unchanged by construction (`[data-theme]` also matches `body[data-theme="dark"]`, declaring the same black it previously inherited from `:root`).
+- `src/styles/printTokens.test.js` (NEW) — regression lock, co-located with the existing `theme.tokens.test.js`/`spellBadgeContrast.test.js` source-level-scan convention (jsdom has no media-emulation seam). Four assertions: (1) exactly one `--color-header` token block, inside `@media print`; (2) the block covers all three faces (`:root`, `[data-theme]`, `body:not([data-theme])`); (3) conditional-coverage non-vacuity — every theme.css face that declares `--color-header` on a body-level selector must have matching print coverage; (4) the block still maps the key tokens to black/white and keeps `font-size: 12px`.
+
+### Verification
+- **Lock proven against pre-fix state**: temporarily restored the `:root`-only selector → 2 of 4 tests failed; restored the fix → 4/4 pass.
+- **Tests**: `npx vitest run src/styles/printTokens.test.js` 4/4; `npx vitest run src/styles/` 20/20 (3 files, incl. `theme.tokens.test.js` + `spellBadgeContrast.test.js` — no regressions); `npm run lint` zero errors/warnings.
+- **Live re-verification** (Playwright, isolated `qa-printfix` partition — closed, partition discarded; persistent profile untouched; only key touched was `theme`):
+  - LIGHT + print emulation (`matchMedia('print')` true, root font 12px): `.card-header > div > i` = `rgb(0, 0, 0)` (was green); body `--color-header` = `black` (was green); 15/15 expanded-aarakocra stat-block `<b>` = `rgb(0, 0, 0)` (was 15/15 green); rules-general heading census H2×6 + H3×48 + H5×172 = 226/226 `rgb(0, 0, 0)`; `.card-title` still black.
+  - DARK + print CONTROL: 15/15 `<b>` black, `<i>` black — no regression.

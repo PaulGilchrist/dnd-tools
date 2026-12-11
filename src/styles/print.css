@@ -11,7 +11,23 @@
         margin: 0.375in;
     }
 
-    :root {
+    /* The light face declares its tokens on BODY ([data-theme="light"] in
+     * theme.css — ThemeContext sets data-theme on document.body), which
+     * shadows an html-level (:root) custom property for every descendant:
+     * the print :root override never reached body's --color-header, so all
+     * <b> stat-block labels, h3–h6 headings and card-header chrome printed
+     * light-green on white (2.02:1). Re-declare on all three faces:
+     *   - :root keeps the html coverage (dark face + no-JS root level);
+     *   - [data-theme] (0,1,0) TIES the light-face block and wins on import
+     *     order (main.jsx loads theme.css → index.css → print.css, last);
+     *   - body:not([data-theme]) (0,1,1) covers the no-JS fallback face,
+     *     mirroring theme.css's own three-face structure.
+     * A bare `body` selector would NOT suffice — (0,0,1) loses to the
+     * light face's (0,1,0) regardless of order. Locked by
+     * printTokens.test.js. */
+    :root,
+    [data-theme],
+    body:not([data-theme]) {
         --color-header: black;
         --color-header-inner: black;
         --color-main: black;
