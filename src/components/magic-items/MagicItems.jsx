@@ -7,7 +7,7 @@ import { useUrlFilterReapply } from '../../hooks/useUrlFilterReapply';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 import { filterToParams, hasFilterParams, paramsToFilter, resetUrlParams } from '../../utils/magicItemFilterUrl';
-import { cardIndexParams } from '../../utils/cardIndexParams';
+import { cardIndexParams, cardIndexFromParams } from '../../utils/cardIndexParams';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import EmptyFilterState from '../common/EmptyFilterState';
 import FilterShareRow from '../common/FilterShareRow';
@@ -136,7 +136,9 @@ function MagicItems() {
     // Bookmarked indexes state with localStorage persistence
     const [bookmarkedIndexes, setBookmarkedIndexes] = useState(() => getLocalStorageList(bookmarkedKey));
 
-    const [shownCard, setShownCard] = useState('');
+    // Shown card DERIVED from the URL (cardIndexFromParams) — the URL is the
+    // source of truth for expansion on Back/Forward (2026-12-12 run-61 backlog).
+    const shownCard = cardIndexFromParams(searchParams);
 
     // Process data: deduplicate, merge bookmarks, handle URL index param
     const processedItems = useMemo(() => {
@@ -159,8 +161,8 @@ function MagicItems() {
             bookmarked: bookmarkedIndexes.includes(item.index)
         }));
 
-        // Check for index parameter in URL to expand/scroll to specific item
-        const index = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
+        // Validate the URL index against the dataset (shared cardIndexFromParams normalization)
+        const index = cardIndexFromParams(searchParams);
         let foundIndex = null;
         if (index) {
             const found = itemsWithBookmarks.find(item => item.index === index);
@@ -174,13 +176,10 @@ function MagicItems() {
 
     const magicItems = processedItems.items;
 
-    // Expand/collapse card handler — cardIndexParams updater: expand merges ?index= into the existing params, collapse strips only it.
+    // Expand/collapse card handler — cardIndexParams updater: expand merges ?index= into the existing params, collapse strips only it. The scroll rides the derived shownCard (the URL write drives it).
     const expandCard = useCallback((index, expanded) => {
         if (expanded) {
-            setShownCard(index);
             requestAnimationFrame(() => scrollIntoView(index));
-        } else {
-            setShownCard('');
         }
         setSearchParams((prev) => cardIndexParams(prev, index, expanded));
     }, [setSearchParams]);
@@ -218,10 +217,10 @@ function MagicItems() {
         [magicItems, filter]
     );
 
-    // Process URL index when data is available
+    // Scroll to the URL index target when data is available — cold deep links,
+    // manual expands, and Back/Forward re-lands share this path (run-61 backlog).
     useEffect(() => {
         if (processedItems.index) {
-            setShownCard(processedItems.index); // eslint-disable-line react-hooks/set-state-in-effect
             requestAnimationFrame(() => scrollIntoView(processedItems.index));
         }
     }, [processedItems.index]);

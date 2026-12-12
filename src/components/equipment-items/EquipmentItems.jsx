@@ -9,7 +9,7 @@ import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalS
 import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 import { filterByRuleVersion } from '../../utils/equipmentRuleVersionFilter';
 import { filterToParams, hasFilterParams, paramsToFilter, resetUrlParams } from '../../utils/equipmentFilterUrl';
-import { cardIndexParams } from '../../utils/cardIndexParams';
+import { cardIndexParams, cardIndexFromParams } from '../../utils/cardIndexParams';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import FilterShareRow from '../common/FilterShareRow';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
@@ -95,7 +95,9 @@ function EquipmentItems() {
     // effect persists whatever loaded.
     const [filter, setFilter] = useState(() => loadEquipmentFilter(filterKey, searchParams));
     const [bookmarkedIndexes, setBookmarkedIndexes] = useState(() => getLocalStorageList(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED));
-    const [shownCard, setShownCard] = useState('');
+    // Shown card DERIVED from the URL (cardIndexFromParams) — the URL is the
+    // source of truth for expansion on Back/Forward (2026-12-12 run-61 backlog).
+    const shownCard = cardIndexFromParams(searchParams);
 
     // Fetch data
     const { data: equipmentData, loading: equipmentLoading, error: equipmentError, retry: retryEquipmentData } = useEquipment();
@@ -103,10 +105,7 @@ function EquipmentItems() {
 
     const expandCard = (index, expanded) => {
         if (expanded) {
-            setShownCard(index);
             requestAnimationFrame(() => scrollIntoView(index));
-        } else {
-            setShownCard('');
         }
 
         // Update URL query params through the shared cardIndexParams updater:
@@ -125,31 +124,26 @@ function EquipmentItems() {
         setLocalStorageItem(filterKey, newFilter);
     };
 
-    // Process URL index when data is available (moved to effect to avoid setState during render)
+    // Scroll to the shown card once the data is available (the shown card is
+    // URL-derived — no setState: the URL drives expansion, so Back/Forward
+    // re-lands scroll through this path too). The convergence write runs
+    // REGARDLESS of the ?index= deep link (parity with Feats.jsx's
+    // unconditional seed): persist when nothing is stored or the saved value
+    // differs from the cleaned in-memory filter (repairs, bookmarked
+    // normalization, dropped stale keys). Compare-before-write: idempotent.
+    // Also persists a Back/Forward re-applied filter (the shared re-apply
+    // hook below changes `filter`, re-running this effect).
     useEffect(() => {
         if (equipmentData && equipmentData.length > 0) {
-            const index = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
-            if (index) {
-                const equipmentItem = equipmentData.find(item => item.index === index);
-                if (equipmentItem) {
-                    // eslint-disable-next-line react-hooks/set-state-in-effect
-                    setShownCard(index);
-                    requestAnimationFrame(() => scrollIntoView(index));
-                }
+            if (shownCard && equipmentData.some((item) => item.index === shownCard)) {
+                requestAnimationFrame(() => scrollIntoView(shownCard));
             }
-            // Convergence write runs REGARDLESS of the ?index= deep link
-            // (parity with Feats.jsx's unconditional seed): persist when
-            // nothing is stored or the saved value differs from the cleaned
-            // in-memory filter (repairs, bookmarked normalization, dropped
-            // stale keys). Compare-before-write: idempotent. Also persists
-            // a Back/Forward re-applied filter (the shared re-apply hook
-            // below changes `filter`, re-running this effect).
             const savedFilter = getLocalStorageItem(filterKey);
             if (savedFilterNeedsRewrite(savedFilter, filter)) {
                 setLocalStorageItem(filterKey, filter);
             }
         }
-    }, [equipmentData, filter, searchParams, filterKey]);
+    }, [equipmentData, shownCard, filter, filterKey]);
 
     // Back/Forward onto a filter-param URL re-applies it (shared hook — spells parity).
     useUrlFilterReapply({ filterKey, searchParams, setFilter, hasFilterParams, loadFilter: loadEquipmentFilter, defaults: DEFAULT_EQUIPMENT_FILTER });
@@ -165,19 +159,17 @@ function EquipmentItems() {
         .filter(item => showEquipmentItem(item, filter))
         .filter(item => filterByRuleVersion(item, ruleVersion));
 
-    const shownCardIndex = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
-
     // Deep-link target hidden by the active filter(s): surface a notice with
     // a user-initiated reveal instead of a silent no-op. Filters are never
     // changed on load — only when the user clicks Reveal.
-    const hiddenTarget = useHiddenDeepLinkTarget(shownCardIndex, processedItems, (item) => showEquipmentItem(item, filter));
+    const hiddenTarget = useHiddenDeepLinkTarget(shownCard, processedItems, (item) => showEquipmentItem(item, filter));
 
     // Deep-link target gated out by the ACTIVE rule version (single shared
     // dataset, `rules` field): version notice wins over the filter-reset
     // notice — revealing filters cannot uncover a version-gated item.
     // Shape matches useVersionGatedDeepLinkTarget: { target, contentVersion }.
-    const gatedItem = shownCardIndex
-        ? processedItems.find((item) => item.index === shownCardIndex && !filterByRuleVersion(item, ruleVersion)) || null
+    const gatedItem = shownCard
+        ? processedItems.find((item) => item.index === shownCard && !filterByRuleVersion(item, ruleVersion)) || null
         : null;
     const versionGatedTarget = gatedItem ? { target: gatedItem, contentVersion: gatedItem.rules } : null;
 
@@ -193,12 +185,12 @@ function EquipmentItems() {
 
     const revealHiddenTarget = () => {
         resetFilters();
-        requestAnimationFrame(() => scrollIntoView(shownCardIndex));
+        requestAnimationFrame(() => scrollIntoView(shownCard));
     };
 
     const switchToContentVersion = () => {
         setRuleVersion(versionGatedTarget.contentVersion);
-        requestAnimationFrame(() => scrollIntoView(shownCardIndex));
+        requestAnimationFrame(() => scrollIntoView(shownCard));
     };
 
     if (equipmentLoading || wpLoading) {

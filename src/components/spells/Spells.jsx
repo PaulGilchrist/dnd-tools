@@ -18,7 +18,7 @@ import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import { useBookmarks } from '../../hooks/useBookmarks';
 import FilterShareRow from '../common/FilterShareRow';
 import { filterToParams, paramsToFilter, normalizeNameParam, hasFilterParams, stripFilterParams } from '../../utils/filterUrl';
-import { cardIndexParams } from '../../utils/cardIndexParams';
+import { cardIndexParams, cardIndexFromParams } from '../../utils/cardIndexParams';
 import { clampFilterName } from '../../utils/filterName';
 import { normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 
@@ -119,8 +119,8 @@ function Spells() {
         setLocalStorageItem(filterKey, filter);
     }, [filterKey, filter]);
 
-    // Derive shownCard from URL params (normalize spaces to hyphens to match card indices)
-    const shownCard = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
+    // Derive shownCard from URL params (shared cardIndexFromParams) — URL-derived, never state: the URL is the source of truth for expansion on Back/Forward.
+    const shownCard = cardIndexFromParams(searchParams);
 
     // Scroll to shown card when it changes
     useEffect(() => {

@@ -32,3 +32,17 @@ export function cardIndexParams(prev, index, expanded) {
     }
     return next;
 }
+
+// Read side of the same contract: the shown card IS the ?index= param,
+// normalized to card-index form (spaces/'+' → hyphens, matching the card ids
+// the lanes render). Deriving the shown card from the params — never copying
+// it into lane state — is what keeps the URL the source of truth for
+// expansion on Back/Forward (2026-12-12 run-61 backlog: the magic-items and
+// equipment lanes copied ?index= into a useState and the copy diverged from
+// the address bar — Back to a param-less entry left the card expanded).
+//
+// @param {URLSearchParams} searchParams - the router's current search params
+// @returns {string} the card index to expand ('' when no ?index= is present)
+export function cardIndexFromParams(searchParams) {
+    return (searchParams.get('index') || '').replace(/[\s+]/g, '-');
+}

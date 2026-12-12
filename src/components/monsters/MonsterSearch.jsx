@@ -13,7 +13,7 @@ import EmptyFilterState from '../common/EmptyFilterState';
 import FilterShareRow from '../common/FilterShareRow';
 import StateMessage from '../common/StateMessage';
 import { filterToParams, hasFilterParams, resetUrlParams } from '../../utils/monsterFilterUrl';
-import { cardIndexParams } from '../../utils/cardIndexParams';
+import { cardIndexParams, cardIndexFromParams } from '../../utils/cardIndexParams';
 import Monster2024List from '../2024/monsters/Monster2024List';
 import Monster2024FilterForm from '../2024/monsters/Monster2024FilterForm';
 import Monster2024FilterControls from '../2024/monsters/Monster2024FilterControls';
@@ -47,8 +47,8 @@ function MonsterSearch() {
     // Fetch the consolidated monster list
     const { data: monstersData, loading: monstersLoading, error: monstersError, retry: retryMonstersData } = useMonsters();
 
-    // Derive shownCard from URL params (normalize spaces to hyphens to match card indices)
-    const shownCard = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
+    // Derive shownCard from URL params (shared cardIndexFromParams) — URL-derived, never state: the URL is the source of truth for expansion on Back/Forward.
+    const shownCard = cardIndexFromParams(searchParams);
 
     // Scroll to shown card when it changes. Keyed on monstersLoading so a cold
     // deep link (?index=) scrolls once the list has rendered — on mount the list

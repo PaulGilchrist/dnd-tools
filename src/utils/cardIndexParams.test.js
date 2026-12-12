@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cardIndexParams } from './cardIndexParams';
+import { cardIndexParams, cardIndexFromParams } from './cardIndexParams';
 
 // Card-expansion ?index= writer for the four filter lanes' expandCard
 // (2026-12-12 run-60 backlog): expand merges ?index= into the existing
@@ -37,5 +37,32 @@ describe('cardIndexParams', () => {
         cardIndexParams(prev, 'goblin', true);
         cardIndexParams(prev, 'goblin', false);
         expect(prev.toString()).toBe('name=goblin&index=orc');
+    });
+});
+
+// Read side of the contract (2026-12-12 run-61 backlog): the lanes DERIVE the
+// shown card from ?index= — never copy it into state — so the URL is the
+// source of truth for expansion on Back/Forward (a state copy diverged from
+// the address bar: Back to a param-less entry left the card expanded).
+describe('cardIndexFromParams', () => {
+    it('returns the ?index= value', () => {
+        expect(cardIndexFromParams(new URLSearchParams('name=goblin&index=goblin'))).toBe('goblin');
+    });
+
+    it('returns "" when no ?index= is present (Back to a param-less entry collapses)', () => {
+        expect(cardIndexFromParams(new URLSearchParams('name=goblin&size=Small'))).toBe('');
+        expect(cardIndexFromParams(new URLSearchParams())).toBe('');
+    });
+
+    it('normalizes spaces and + to hyphens (card-index form)', () => {
+        expect(cardIndexFromParams(new URLSearchParams('index=bag of beans'))).toBe('bag-of-beans');
+        expect(cardIndexFromParams(new URLSearchParams('index=bag+of+beans'))).toBe('bag-of-beans');
+    });
+
+    it('is a pure derivation — the input params are untouched and repeatable', () => {
+        const params = new URLSearchParams('index=goblin');
+        expect(cardIndexFromParams(params)).toBe('goblin');
+        expect(cardIndexFromParams(params)).toBe('goblin');
+        expect(params.toString()).toBe('index=goblin');
     });
 });
