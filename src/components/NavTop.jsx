@@ -37,6 +37,8 @@ function NavTop({ onOpenSearch }) {
                 type="button" 
                 data-bs-toggle="collapse" 
                 data-bs-target="#navbarSupportedContent"
+                aria-label="Toggle navigation"
+                aria-expanded={false}
             >
                 <span className="navbar-toggler-icon"></span>
             </button>

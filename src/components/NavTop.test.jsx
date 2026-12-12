@@ -157,6 +157,39 @@ describe('NavTop theme toggle', () => {
     });
 });
 
+describe('NavTop nav toggler accessible name (run-45 improvement)', () => {
+    // Bootstrap (main.jsx bundle) manages the DOM `aria-expanded` on toggle;
+    // the JSX value is a STATIC initial `false` that React never re-writes
+    // (virtual-DOM diff sees no change), so it must survive re-renders and
+    // never fight Bootstrap's attribute updates.
+    const getToggler = () => document.querySelector('.navbar-toggler');
+
+    it('carries the accessible name and initial collapsed aria-expanded', () => {
+        renderNavTop();
+        const toggler = getToggler();
+        expect(toggler).toHaveAttribute('aria-label', 'Toggle navigation');
+        expect(toggler).toHaveAttribute('aria-expanded', 'false');
+        // The accessible name comes SOLELY from the aria-label — the button
+        // stays icon-only (no text node, no visually-hidden text).
+        expect(toggler.textContent).toBe('');
+        expect(toggler.querySelector('.navbar-toggler-icon')).not.toBeNull();
+        expect(screen.getByRole('button', { name: 'Toggle navigation' })).toBe(toggler);
+    });
+
+    it('keeps both attributes stable across re-renders (version + theme flips)', () => {
+        renderNavTop();
+        const toggler = getToggler();
+
+        fireEvent.click(screen.getByRole('button', { name: '2024' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Theme: dark' }));
+
+        // Same DOM node, attributes untouched by the re-renders
+        expect(getToggler()).toBe(toggler);
+        expect(toggler).toHaveAttribute('aria-label', 'Toggle navigation');
+        expect(toggler).toHaveAttribute('aria-expanded', 'false');
+    });
+});
+
 describe('NavTop rules dropdown 2024-only lanes', () => {
     beforeEach(() => {
         mockRuleVersionState.ruleVersion = '5e';
