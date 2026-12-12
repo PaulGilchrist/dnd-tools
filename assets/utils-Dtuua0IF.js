@@ -1,1 +1,0 @@
-import{Cr as e}from"./index-DL9WV_7U.js";var t=t=>{setTimeout(()=>{let n=document.getElementById(t);if(n){let t=n.getBoundingClientRect(),r=(window.pageYOffset||document.documentElement.scrollTop)+t.top-61;window.scrollTo({top:r,behavior:e()})}},300)};export{t};

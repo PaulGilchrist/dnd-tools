@@ -1,0 +1,1 @@
+var e=(e,t)=>({role:`button`,tabIndex:0,"aria-expanded":e,onClick:t,onKeyDown:e=>{(e.key===`Enter`||e.key===` `)&&(e.preventDefault(),t(e))}});export{e as t};

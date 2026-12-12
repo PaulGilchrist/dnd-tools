@@ -8,9 +8,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#000000" />
     <title>D&D Tools</title>
-    <script type="module" crossorigin src="/dnd-tools/assets/index-DL9WV_7U.js"></script>
+    <script type="module" crossorigin src="/dnd-tools/assets/index-7wcx8LM4.js"></script>
     <link rel="modulepreload" crossorigin href="/dnd-tools/assets/rolldown-runtime-Dl_DZoUm.js">
-    <link rel="stylesheet" crossorigin href="/dnd-tools/assets/index-CDcjhqdL.css">
+    <link rel="stylesheet" crossorigin href="/dnd-tools/assets/index-tZzA6aP_.css">
   </head>
   <body>
     <div id="root"></div>
@@ -33,7 +33,25 @@
             theme = param;
           }
         } catch (e) {
-          /* unreadable search — fall through to the stored value */
+          /* unreadable search — fall through to the redirect/stored value */
+        }
+        if (theme === undefined) {
+          try {
+            // GH-Pages redirect flow: sessionStorage.redirect carries the
+            // deep link the restore script BELOW has not applied yet, so the
+            // boot must read the redirect target's own ?theme= param. READ
+            // ONLY — the restore script owns (and deletes) the key.
+            var redirect = sessionStorage.getItem('redirect');
+            var queryIndex = redirect ? redirect.indexOf('?') : -1;
+            if (queryIndex !== -1) {
+              var redirectParam = new URLSearchParams(redirect.slice(queryIndex)).get('theme');
+              if (redirectParam === 'light' || redirectParam === 'dark') {
+                theme = redirectParam;
+              }
+            }
+          } catch (e) {
+            /* no sessionStorage — fall through to the stored value */
+          }
         }
         if (theme === undefined) {
           try {
