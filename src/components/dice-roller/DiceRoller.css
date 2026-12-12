@@ -1,0 +1,136 @@
+/*
+ * DiceRoller.css — fixed die tray (bottom-left) and the rolled-die overlay.
+ * Both ride the theme tokens so dark/light faces stay consistent; z-index sits
+ * below Bootstrap modals (1050+) so dialogs cover the tray.
+ */
+
+.dice-roller {
+    position: fixed;
+    left: 16px;
+    bottom: 16px;
+    z-index: 1000;
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    background-color: var(--background-color-button);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    box-shadow: 0 2px 10px var(--shadow-color);
+}
+
+.dice-roll-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    width: 42px;
+    padding: 5px 0 3px;
+    background-color: transparent;
+    border: none;
+    border-radius: 999px;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+}
+
+.dice-roll-btn svg {
+    width: 22px;
+    height: 22px;
+}
+
+.dice-roll-btn span {
+    font-size: 10px;
+    line-height: 1;
+}
+
+.dice-roll-btn:hover {
+    color: var(--color-header);
+    background-color: var(--background-color-button-secondary);
+}
+
+.dice-roll-btn.active {
+    color: var(--color-header);
+    background-color: var(--background-color-selected);
+}
+
+.dice-roll-btn:focus-visible {
+    outline: 2px solid var(--border-color-focus);
+    outline-offset: -2px;
+}
+
+/* Rolled die: transparent full-window overlay above page content. Only the
+   projected hit-box over the die takes pointer events, so the page stays
+   usable while a die is on screen. */
+.dice-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    pointer-events: none;
+}
+
+.dice-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.dice-hit {
+    position: absolute;
+    padding: 0;
+    background-color: transparent;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.dice-hit:focus-visible {
+    outline: 2px solid var(--border-color-focus);
+    outline-offset: 2px;
+}
+
+.dice-result {
+    position: absolute;
+    transform: translateX(-50%);
+    padding: 2px 12px;
+    background-color: var(--background-color-button);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    color: var(--color-text);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 150ms;
+    pointer-events: none;
+}
+
+.dice-result.shown {
+    opacity: 1;
+}
+
+.dice-stage-message {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: 6px 10px;
+    background-color: var(--background-color-error);
+    border: 1px solid var(--border-color-error);
+    border-radius: 8px;
+    color: var(--color-text);
+    font-size: 12px;
+    text-align: center;
+}
+
+@media (max-width: 480px) {
+    .dice-roller {
+        left: 8px;
+        bottom: 8px;
+    }
+
+    .dice-roll-btn {
+        width: 38px;
+    }
+}

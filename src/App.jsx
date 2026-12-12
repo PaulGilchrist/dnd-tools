@@ -6,6 +6,7 @@ import { getBaseUrl } from './data/dataService.js'
 import NavTop from './components/NavTop'
 import ErrorBoundary from './components/common/ErrorBoundary'
 import BackToTop from './components/common/BackToTop'
+import DiceRoller from './components/dice-roller/DiceRoller'
 import CommandPalette from './components/common/CommandPalette'
 import NotFound from './components/common/NotFound'
 import LegacyRedirect from './components/common/LegacyRedirect'
@@ -100,6 +101,7 @@ function App() {
                     </ErrorBoundary>
                 </div>
                 <BackToTop />
+                <DiceRoller />
                 {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
             </BrowserRouter>
         </RuleVersionProvider>
