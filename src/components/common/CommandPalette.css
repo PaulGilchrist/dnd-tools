@@ -58,6 +58,12 @@
     color: var(--color-text-muted);
 }
 
+/* Cold-open loading affordance: the lazy index is still streaming in */
+.command-palette-loading {
+    padding: 10px 12px;
+    color: var(--color-text-muted);
+}
+
 /* Overflow hint: shown only when the displayed slice is truncated */
 .command-palette-result-count {
     padding: 8px 12px;

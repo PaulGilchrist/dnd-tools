@@ -532,6 +532,9 @@ describe('useSearchIndex', () => {
 
     describe('empty and missing data', () => {
         it('returns an empty result set when all datasets are null', () => {
+            // data:null + loading:false is ALSO the settled-ERROR shape (the
+            // useDataCache catch path clears loading) — isLoading must be
+            // false there too, so a failed dataset never pins the loading state.
             mockSpellsState.data = null;
             mockFeatsState.data = null;
             mockRacesState.data = null;
@@ -547,13 +550,13 @@ describe('useSearchIndex', () => {
 
             const { result } = renderHook(() => useSearchIndex());
 
-            expect(result.current).toEqual({ results: [], totalMatches: 0 });
+            expect(result.current).toEqual({ results: [], totalMatches: 0, isLoading: false });
         });
 
         it('returns an empty result set when all datasets are empty', () => {
             const { result } = renderHook(() => useSearchIndex());
 
-            expect(result.current).toEqual({ results: [], totalMatches: 0 });
+            expect(result.current).toEqual({ results: [], totalMatches: 0, isLoading: false });
         });
     });
 
@@ -836,6 +839,57 @@ describe('useSearchIndex', () => {
             expect(result.current.totalMatches).toBe(52);
             expect(result.current.results).toHaveLength(50);
             expect(result.current.results[0].name).toBe('Dragon');
+        });
+    });
+
+    describe('isLoading', () => {
+        // The loading flags ride the SAME mutable fixtures the data fields use
+        // (the real hooks return them side by side); reset them here so every
+        // test starts from the fully-resolved state.
+        const loadingFixtures = [
+            mockSpellsState, mockFeatsState, mockRacesState, mockClassesState,
+            mockMonstersState, mockMagicItemsState, mockEquipmentState,
+            mockBackgroundsState, mockWeaponMasteryState, mockManeuversState,
+            mockConditionsState, mockFightingStylesState,
+        ];
+
+        beforeEach(() => {
+            loadingFixtures.forEach((state) => { state.loading = false; });
+        });
+
+        it('is false when every dataset has resolved', () => {
+            mockSpellsState.data = [{ index: 'fireball', name: 'Fireball' }];
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.isLoading).toBe(false);
+        });
+
+        it('is true while a VERSIONED dataset is still loading', () => {
+            mockSpellsState.loading = true;
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.isLoading).toBe(true);
+        });
+
+        it('is true while a NON-VERSIONED dataset is still loading', () => {
+            mockConditionsState.loading = true;
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.isLoading).toBe(true);
+        });
+
+        it('settles false once the last loading dataset resolves (warm reopen)', () => {
+            mockMonstersState.loading = true;
+            const { result, rerender } = renderHook(() => useSearchIndex());
+            expect(result.current.isLoading).toBe(true);
+
+            mockMonstersState.loading = false;
+            rerender();
+
+            expect(result.current.isLoading).toBe(false);
         });
     });
 });

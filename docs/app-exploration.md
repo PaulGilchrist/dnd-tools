@@ -132,6 +132,4 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **(2026-12-12 run 37) Command palette has no loading affordance while its lazy datasets stream in.** The palette mounts only while open and fetches ~12 datasets on demand; on the FIRST open after a page load the in-memory cache is empty, so the list renders a PARTIAL index that fills in over the next few hundred ms (observed live: a conditions-page open initially listed only cached conditions — "Blinded" first — until spells/monsters/items/etc. resolved to the full 1818). A user who types immediately can see fewer results than the final set, with no indication the list is still growing; probe/assert scripts must wait for the footer total before trusting default-list order (playbook pitfall recorded). Suggested approach: a lightweight loading state in `CommandPalette.jsx` (e.g. disable the input or show a "Loading index…" line until the versioned data hooks resolve — `useSearchIndex` could return an `isLoading` derived from the hooks' `loading` flags), or at minimum a skeleton count. Non-blocking; the list does converge correctly.
-
 

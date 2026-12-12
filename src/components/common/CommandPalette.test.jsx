@@ -8,15 +8,20 @@ vi.mock('react-router-dom', async (importOriginal) => ({
 }));
 
 // Mutable fixture the mocked hook filters/slices per call, mirroring the real
-// hook's contract: { results (capped display slice), totalMatches (true count) }.
-const mockIndexState = { entries: [] };
+// hook's contract: { results (capped display slice), totalMatches (true count),
+// isLoading (true while any dataset is unresolved — the cold-open window) }.
+const mockIndexState = { entries: [], loading: false };
 vi.mock('../../hooks/useSearchIndex', () => ({
     useSearchIndex: vi.fn((query = '', maxResults = 50) => {
         const q = query.trim().toLowerCase();
         const matched = q
             ? mockIndexState.entries.filter((entry) => entry.name.toLowerCase().includes(q))
             : mockIndexState.entries;
-        return { results: matched.slice(0, maxResults), totalMatches: matched.length };
+        return {
+            results: matched.slice(0, maxResults),
+            totalMatches: matched.length,
+            isLoading: mockIndexState.loading,
+        };
     }),
 }));
 
@@ -30,8 +35,11 @@ const makeEntries = (count, prefix) =>
     }));
 
 const renderPalette = (onClose = vi.fn()) => {
-    render(<CommandPalette onClose={onClose} />);
-    return { input: document.querySelector('.command-palette-input') };
+    const rendered = render(<CommandPalette onClose={onClose} />);
+    return {
+        input: document.querySelector('.command-palette-input'),
+        rerender: rendered.rerender,
+    };
 };
 
 const hint = () => document.querySelector('.command-palette-result-count');
@@ -42,6 +50,7 @@ describe('CommandPalette overflow hint', () => {
     beforeEach(() => {
         mockNavigate.mockClear();
         mockIndexState.entries = [];
+        mockIndexState.loading = false;
     });
 
     it('shows both the shown count and the true total when results are truncated', () => {
@@ -111,6 +120,7 @@ describe('CommandPalette existing behavior', () => {
     beforeEach(() => {
         mockNavigate.mockClear();
         mockIndexState.entries = [];
+        mockIndexState.loading = false;
     });
 
     it('arrow-key selection cycles within the shown results only, never past the cap', () => {
@@ -173,6 +183,7 @@ describe('CommandPalette untouched-selection contract', () => {
     beforeEach(() => {
         mockNavigate.mockClear();
         mockIndexState.entries = [];
+        mockIndexState.loading = false;
     });
 
     const activeItems = () => document.querySelectorAll('.command-palette-item.active');
@@ -287,6 +298,7 @@ describe('CommandPalette type badges', () => {
     beforeEach(() => {
         mockNavigate.mockClear();
         mockIndexState.entries = [];
+        mockIndexState.loading = false;
     });
 
     it('renders the entry type as a visible badge next to the name', () => {
@@ -302,5 +314,79 @@ describe('CommandPalette type badges', () => {
 
         const badges = Array.from(document.querySelectorAll('.command-palette-type')).map((el) => el.textContent);
         expect(badges).toEqual(['Monster', 'Background']);
+    });
+});
+
+describe('CommandPalette loading affordance', () => {
+    // Cold first open: the lazy datasets stream in and the hook reports
+    // isLoading — the list region must show the affordance INSTEAD of the
+    // partial/empty list as final (run-37 backlog item).
+    beforeEach(() => {
+        mockNavigate.mockClear();
+        mockIndexState.entries = [];
+        mockIndexState.loading = false;
+    });
+
+    const loadingLine = () => document.querySelector('.command-palette-loading');
+
+    it('renders the loading affordance instead of the list while the index streams in', () => {
+        // A partial result set exists behind the flag (60 entries) but must
+        // NOT render as final: no items, no "No matches", no truncation footer.
+        mockIndexState.entries = makeEntries(60, 'Fire');
+        mockIndexState.loading = true;
+
+        renderPalette();
+
+        expect(loadingLine()).toBeInTheDocument();
+        expect(shownItems()).toHaveLength(0);
+        expect(document.querySelector('.command-palette-empty')).toBeNull();
+        expect(hint()).toBeNull();
+    });
+
+    it('affordance disappears and the full list renders once loading completes', () => {
+        mockIndexState.entries = makeEntries(5, 'Dragon');
+        mockIndexState.loading = true;
+        const onClose = vi.fn();
+        const { rerender } = renderPalette(onClose);
+
+        expect(loadingLine()).toBeInTheDocument();
+
+        mockIndexState.loading = false;
+        rerender(<CommandPalette onClose={onClose} />);
+
+        expect(loadingLine()).toBeNull();
+        expect(shownItems()).toHaveLength(5);
+    });
+
+    it('Enter during loading is inert — no navigation to a partial result', () => {
+        mockIndexState.entries = makeEntries(5, 'Dragon');
+        mockIndexState.loading = true;
+        const onClose = vi.fn();
+        const { input } = renderPalette(onClose);
+
+        typeQuery(input, 'dragon');
+        fireEvent.keyDown(input, { key: 'Enter' });
+
+        expect(mockNavigate).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('selection invariant holds after loading: typed query selects the top result, Enter navigates', () => {
+        mockIndexState.entries = makeEntries(5, 'Dragon');
+        mockIndexState.loading = true;
+        const onClose = vi.fn();
+        const { input, rerender } = renderPalette(onClose);
+
+        typeQuery(input, 'dragon');
+        mockIndexState.loading = false;
+        rerender(<CommandPalette onClose={onClose} />);
+
+        const items = shownItems();
+        expect(document.querySelector('.command-palette-item.active')).toBe(items[0]);
+
+        fireEvent.keyDown(input, { key: 'Enter' });
+
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(mockNavigate).toHaveBeenCalledWith('/spells?index=dragon-0');
     });
 });

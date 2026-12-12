@@ -116,22 +116,38 @@ export function rankMatches(entries, query) {
  * @param {string} [query] - substring matched against entry names
  *   (hyphens and spaces equivalent — "arcane-hand" matches "Arcane Hand")
  * @param {number} [maxResults] - display cap (defaults to MAX_RESULTS)
- * @returns {{ results: Array<{type: string, name: string, path: string}>, totalMatches: number }}
+ * @returns {{ results: Array<{type: string, name: string, path: string}>, totalMatches: number, isLoading: boolean }}
+ *   `isLoading` is true while ANY of the twelve datasets is unresolved (the
+ *   cold-open window where the index is partial) and false once all have
+ *   resolved — failed datasets settle their loading flag, so they never pin
+ *   it; cached reopens start false.
  */
 export function useSearchIndex(query = '', maxResults = MAX_RESULTS) {
     const { ruleVersion } = useRuleVersion();
-    const { data: spells } = useVersionedData('spells');
-    const { data: feats } = useVersionedData('feats');
-    const { data: races } = useVersionedData('races');
-    const { data: classes } = useVersionedData('classes');
-    const { data: monsters } = useMonsters();
-    const { data: magicItems } = useMagicItems();
-    const { data: equipment } = useEquipment();
-    const { data: backgrounds } = use2024Backgrounds();
-    const { data: weaponMasteries } = useWeaponMastery2024();
-    const { data: maneuvers } = use2024Maneuvers();
-    const { data: conditions } = useConditions();
-    const { data: fightingStyles } = useFightingStyles();
+    const { data: spells, loading: spellsLoading } = useVersionedData('spells');
+    const { data: feats, loading: featsLoading } = useVersionedData('feats');
+    const { data: races, loading: racesLoading } = useVersionedData('races');
+    const { data: classes, loading: classesLoading } = useVersionedData('classes');
+    const { data: monsters, loading: monstersLoading } = useMonsters();
+    const { data: magicItems, loading: magicItemsLoading } = useMagicItems();
+    const { data: equipment, loading: equipmentLoading } = useEquipment();
+    const { data: backgrounds, loading: backgroundsLoading } = use2024Backgrounds();
+    const { data: weaponMasteries, loading: weaponMasteriesLoading } = useWeaponMastery2024();
+    const { data: maneuvers, loading: maneuversLoading } = use2024Maneuvers();
+    const { data: conditions, loading: conditionsLoading } = useConditions();
+    const { data: fightingStyles, loading: fightingStylesLoading } = useFightingStyles();
+
+    // True while ANY dataset is unresolved — a cold first open streams the
+    // twelve fetches and the index grows beneath the consumer (run-37 backlog:
+    // the partial list had no affordance). useDataCache settles loading:false
+    // on ERROR too (its catch path), so a failed dataset never pins consumers
+    // in the loading state; a cached hit returns loading:false synchronously,
+    // so warm reopens never flash this.
+    const isLoading =
+        spellsLoading || featsLoading || racesLoading || classesLoading ||
+        monstersLoading || magicItemsLoading || equipmentLoading ||
+        backgroundsLoading || weaponMasteriesLoading || maneuversLoading ||
+        conditionsLoading || fightingStylesLoading;
 
     const entries = useMemo(() => {
         const list = [];
@@ -205,6 +221,6 @@ export function useSearchIndex(query = '', maxResults = MAX_RESULTS) {
 
     return useMemo(() => {
         const ranked = rankMatches(entries, query);
-        return { results: ranked.slice(0, maxResults), totalMatches: ranked.length };
-    }, [entries, query, maxResults]);
+        return { results: ranked.slice(0, maxResults), totalMatches: ranked.length, isLoading };
+    }, [entries, query, maxResults, isLoading]);
 }

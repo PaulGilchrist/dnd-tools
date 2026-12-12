@@ -11,6 +11,12 @@ import './CommandPalette.css';
  * MAX_RESULTS; when the true match count exceeds the slice, a footer surfaces
  * the truncation ("Showing 50 of 55 matches") instead of hiding it.
  *
+ * On a COLD first open the lazy datasets stream in: while the hook reports
+ * `isLoading` the list region shows a "Loading index..." affordance
+ * (.command-palette-loading) instead of the partial index as final, and the
+ * selection keys stay inert until the index resolves. Warm reopens resolve
+ * from cache and never show it.
+ *
  * Selection invariant: a highlighted (`.active`) item means Enter navigates to
  * it. No item is highlighted until the user interacts — arrow keys, hover, or
  * a non-whitespace character in the query — so Enter on an untouched palette
@@ -23,7 +29,7 @@ function CommandPalette({ onClose }) {
     const [activeIndex, setActiveIndex] = useState(null);
     const inputRef = useRef(null);
     const navigate = useNavigate();
-    const { results, totalMatches } = useSearchIndex(query);
+    const { results, totalMatches, isLoading } = useSearchIndex(query);
 
     useEffect(() => {
         inputRef.current?.focus();
@@ -37,6 +43,11 @@ function CommandPalette({ onClose }) {
     const handleKeyDown = (e) => {
         if (e.key === 'Escape') {
             onClose();
+        } else if (isLoading && ['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) {
+            // The lazy index is still streaming — the list is not final, so
+            // selection keys stay inert: arrows can never latch onto a partial
+            // result set and Enter can never navigate to one.
+            e.preventDefault();
         } else if (e.key === 'ArrowDown') {
             e.preventDefault();
             setActiveIndex((i) => Math.min((i ?? -1) + 1, results.length - 1));
@@ -72,26 +83,34 @@ function CommandPalette({ onClose }) {
                     placeholder="Search spells, monsters, items..."
                     aria-label="Search"
                 />
-                <ul className="command-palette-list">
-                    {results.map((entry, idx) => (
-                        <li key={`${entry.type}-${entry.name}-${entry.path}`}>
-                            <button
-                                type="button"
-                                className={`command-palette-item${idx === activeIndex ? ' active' : ''}`}
-                                onClick={() => select(entry)}
-                                onMouseEnter={() => setActiveIndex(idx)}
-                            >
-                                <span className="command-palette-type">{entry.type}</span>
-                                <span className="command-palette-name">{entry.name}</span>
-                            </button>
-                        </li>
-                    ))}
-                    {results.length === 0 && <li className="command-palette-empty">No matches</li>}
-                </ul>
-                {totalMatches > results.length && (
-                    <div className="command-palette-result-count">
-                        Showing {results.length} of {totalMatches} matches
+                {isLoading ? (
+                    <div className="command-palette-loading" role="status">
+                        Loading index...
                     </div>
+                ) : (
+                    <>
+                        <ul className="command-palette-list">
+                            {results.map((entry, idx) => (
+                                <li key={`${entry.type}-${entry.name}-${entry.path}`}>
+                                    <button
+                                        type="button"
+                                        className={`command-palette-item${idx === activeIndex ? ' active' : ''}`}
+                                        onClick={() => select(entry)}
+                                        onMouseEnter={() => setActiveIndex(idx)}
+                                    >
+                                        <span className="command-palette-type">{entry.type}</span>
+                                        <span className="command-palette-name">{entry.name}</span>
+                                    </button>
+                                </li>
+                            ))}
+                            {results.length === 0 && <li className="command-palette-empty">No matches</li>}
+                        </ul>
+                        {totalMatches > results.length && (
+                            <div className="command-palette-result-count">
+                                Showing {results.length} of {totalMatches} matches
+                            </div>
+                        )}
+                    </>
                 )}
             </div>
         </div>
