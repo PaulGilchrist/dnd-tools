@@ -5,13 +5,15 @@ import { useLocations } from '../data/dataService.js';
 import { scrollIntoView } from '../data/utils';
 import { cardToggleProps } from '../utils/cardToggleProps';
 import { useEscapeClose } from '../hooks/useEscapeClose';
+import { useOverlayDialog } from '../hooks/useOverlayDialog';
 import { renderHtmlContent } from '../utils/htmlUtils';
 import StateMessage from './common/StateMessage';
 import './Locations.css';
 import './common/Cover.css';
 
 function Locations() {
-    const [image, setImage] = useState('');
+    // { src, name } while open, null when closed — the name feeds the dialog's aria-label.
+    const [overlayImage, setOverlayImage] = useState(null);
     // Image-load failure fallbacks (2026-12-12 QA backlog run 41, mirroring
     // MonsterStats' onError treatment): `failedMapSrc` drops the print-only
     // map whose source failed (src-keyed so sibling cards keep their own
@@ -25,8 +27,11 @@ function Locations() {
 
     // Escape closes the map overlay (backlog 2026-12-10 close-UX item); the
     // listener only lives while an image is shown. Shared with click-to-close.
-    const closeImageOverlay = () => setImage('');
-    useEscapeClose(image !== '', closeImageOverlay);
+    const closeImageOverlay = () => setOverlayImage(null);
+    // Dialog contract + focus management (run-48 backlog) wraps the close:
+    // dialog semantics, focus-into on open, Tab trap, focus return on dismiss.
+    const overlay = useOverlayDialog(overlayImage !== null, closeImageOverlay);
+    useEscapeClose(overlayImage !== null, overlay.dismiss);
 
     // Derive shownCard from URL params (normalize spaces to hyphens to match card indices)
     const shownCard = (searchParams.get('index') || '').replace(/[\s+]/g, '-');
@@ -55,14 +60,15 @@ function Locations() {
     // full-screen overlay and the print-only img in the card body.
     const locationMapSrc = (loc) => `${import.meta.env.BASE_URL}images/${loc.image}`;
 
-    const showImage = (locationIndex) => {
+    const showImage = (locationIndex, event) => {
         // Show full-screen image when clicking the Image button
         const location = locationsData.find(loc => loc.index === locationIndex);
         if (location && location.image) {
             // Fresh overlay attempt per open (a previous failure must not
             // pre-blank a map that may load now).
             setOverlayFailed(false);
-            setImage(locationMapSrc(location));
+            overlay.rememberOpener(event);
+            setOverlayImage({ src: locationMapSrc(location), name: location.name });
         }
     };
 
@@ -89,8 +95,13 @@ function Locations() {
 
     return (
         <>
-            {image && (
-                <div className="cover-overlay no-print" onClick={() => setImage('')}>
+            {overlayImage && (
+                <div className="cover-overlay no-print" {...overlay.dialogProps} aria-label={overlayImage.name} onClick={overlay.dismiss}>
+                    {/* Close button — the overlay's only focusable: focus lands
+                        here on open, Tab wraps inside around it, clicks bubble to dismiss. */}
+                    <button type="button" className="cover-overlay-close" aria-label="Close">
+                        <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
                     {/* Failed map loads render an explicit error instead of a
                         silent broken-image icon (backlog run 41 — the
                         MonsterStats onError pattern, message-in-overlay
@@ -103,7 +114,7 @@ function Locations() {
                         />
                     ) : (
                         <img
-                            src={image}
+                            src={overlayImage.src}
                             alt="Location map"
                             onError={() => setOverlayFailed(true)}
                         />
@@ -162,7 +173,7 @@ function Locations() {
                                                     className="btn btn-primary" 
                                                     onClick={(e) => {
                                                         e.stopPropagation();
-                                                        showImage(location.index);
+                                                        showImage(location.index, e);
                                                     }}
                                                 >
                                                     Image

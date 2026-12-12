@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, act } from '@testing-library/react';
 import MonsterStats from './MonsterStats';
 
 describe('MonsterStats', () => {
@@ -104,14 +104,57 @@ describe('MonsterStats', () => {
     it('always displays image thumbnail', () => {
         const monster = createMonster({ image: null });
         render(<MonsterStats monster={monster} handleImageClick={mockHandleImageClick} />);
-        expect(screen.getByRole('img', { name: 'Goblin' })).toBeInTheDocument();
-      });
+        expect(screen.getByRole('button', { name: 'View Goblin image' })).toBeInTheDocument();
+    });
 
     it('calls handleImageClick when image thumbnail is clicked', () => {
-       const monster = createMonster();
-       render(<MonsterStats monster={monster} handleImageClick={mockHandleImageClick} />);
-       const thumbnail = screen.getByRole('img', { name: 'Goblin' });
-       thumbnail.click();
-       expect(mockHandleImageClick).toHaveBeenCalled();
+        const monster = createMonster();
+        render(<MonsterStats monster={monster} handleImageClick={mockHandleImageClick} />);
+        const thumbnail = screen.getByRole('button', { name: 'View Goblin image' });
+        thumbnail.click();
+        expect(mockHandleImageClick).toHaveBeenCalled();
+    });
+
+    // Keyboard-operable opener contract (run-48 dialog/focus fix): the
+    // thumbnail is a real tab stop (role=button + tabIndex 0 + aria-label) so
+    // the cover overlay can return focus to it on close, and Enter/Space open
+    // it — pre-fix the fullscreen image was mouse-only. The Enter/Space +
+    // preventDefault key contract mirrors cardToggleProps (Space must never
+    // scroll the page).
+    it('thumbnail is a keyboard-focusable opener (tabIndex 0)', () => {
+        render(<MonsterStats monster={createMonster()} handleImageClick={mockHandleImageClick} />);
+        expect(screen.getByRole('button', { name: 'View Goblin image' }))
+            .toHaveAttribute('tabindex', '0');
+    });
+
+    const pressKey = (key) => {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        // act()-wrapped raw dispatch — the repo convention for keyboard
+        // contracts (React 19 does not flush state updates outside act; see
+        // MonsterCard.test.jsx's keyboard-toggle describe).
+        act(() => {
+            screen.getByRole('button', { name: 'View Goblin image' }).dispatchEvent(event);
         });
+        return event;
+    };
+
+    it('Enter on the thumbnail opens the image overlay', () => {
+        render(<MonsterStats monster={createMonster()} handleImageClick={mockHandleImageClick} />);
+        pressKey('Enter');
+        expect(mockHandleImageClick).toHaveBeenCalled();
+    });
+
+    it('Space on the thumbnail opens and prevents the page scroll', () => {
+        render(<MonsterStats monster={createMonster()} handleImageClick={mockHandleImageClick} />);
+        const event = pressKey(' ');
+        expect(event.defaultPrevented).toBe(true);
+        expect(mockHandleImageClick).toHaveBeenCalled();
+    });
+
+    it('other keys are inert — no open, no preventDefault', () => {
+        render(<MonsterStats monster={createMonster()} handleImageClick={mockHandleImageClick} />);
+        const event = pressKey('ArrowDown');
+        expect(event.defaultPrevented).toBe(false);
+        expect(mockHandleImageClick).not.toHaveBeenCalled();
+    });
 });

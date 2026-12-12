@@ -3,6 +3,7 @@ import { renderHtmlContent } from '../../utils/htmlUtils';
 import { getMonsterImageUrl } from '../../utils/monsterUtils';
 import { cardToggleProps } from '../../utils/cardToggleProps';
 import { useEscapeClose } from '../../hooks/useEscapeClose';
+import { useOverlayDialog } from '../../hooks/useOverlayDialog';
 import MonsterStats from './MonsterStats';
 import MonsterAbilityScores from './MonsterAbilityScores';
 import MonsterDefenses from './MonsterDefenses';
@@ -17,6 +18,34 @@ import './MonsterCard.css';
 // Whether a regional effects object has any content worth displaying
 const hasRegionalEffects = (regionalEffects) =>
     !!(regionalEffects.summary || (regionalEffects.effects && regionalEffects.effects.length > 0) || regionalEffects.usage);
+
+/**
+ * The full-screen monster-image overlay — extracted to module level because
+ * the run-48 dialog wiring pushed MonsterCard's render past the per-function
+ * line cap (the repo's under-cap pattern: module-level helpers). `overlay` is
+ * the consumer's useOverlayDialog result — dialogProps (role/aria-modal/ref/
+ * Tab-trap) + dismiss (close + focus return to the opener). The close button
+ * is the overlay's only focusable: focus lands on it when the overlay opens,
+ * Tab wraps inside around it, and its click (or Enter/Space activation)
+ * bubbles to the surface's click-to-close dismiss.
+ */
+function MonsterImageOverlay({ overlay, monster, monsterImage }) {
+    return (
+        <div className="cover-overlay no-print" {...overlay.dialogProps} aria-label={monster.name} onClick={overlay.dismiss}>
+            <button type="button" className="cover-overlay-close" aria-label="Close">
+                <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+            {monsterImage && (
+                <img src={monsterImage} alt={monster.name} />
+            )}
+            {monster.artist && (
+                <div className="cover-credit">
+                    <i>Artist: {monster.artist}</i>
+                </div>
+            )}
+        </div>
+    );
+}
 
 /**
  * Common Monster component that works with normalized monster data
@@ -49,7 +78,10 @@ function MonsterCard({ cardType = 'outer', expand, monster, onExpand, onBookmark
         setImageActive(false);
         setMonsterImage('');
     };
-    useEscapeClose(imageActive, closeImageOverlay);
+    // Dialog contract + focus management (run-48 backlog) wraps the close:
+    // dialog semantics, focus-into on open, Tab trap, focus return on dismiss.
+    const overlay = useOverlayDialog(imageActive, closeImageOverlay);
+    useEscapeClose(imageActive, overlay.dismiss);
 
     const toggleDetails = (e) => {
         e.stopPropagation();
@@ -78,6 +110,7 @@ function MonsterCard({ cardType = 'outer', expand, monster, onExpand, onBookmark
     const handleImageClick = (e) => {
         e.stopPropagation();
         if (monster) {
+            overlay.rememberOpener(e);
             setMonsterImage(getMonsterImageUrl(monster.index));
             setImageActive(true);
         }
@@ -86,16 +119,7 @@ function MonsterCard({ cardType = 'outer', expand, monster, onExpand, onBookmark
     return (
          <>
              {imageActive && (
-                 <div className="cover-overlay no-print" onClick={closeImageOverlay}>
-                     {monsterImage && (
-                         <img src={monsterImage} alt={monster.name} />
-                     )}
-                     {monster.artist && (
-                         <div className="cover-credit">
-                             <i>Artist: {monster.artist}</i>
-                         </div>
-                     )}
-                 </div>
+                 <MonsterImageOverlay overlay={overlay} monster={monster} monsterImage={monsterImage} />
              )}
              <div className={`card w-100 ${isExpanded ? 'active' : ''} ${cardType === 'inner' ? 'inner' : ''}`} id={monster.index}>
                  <div className="card-header clickable">

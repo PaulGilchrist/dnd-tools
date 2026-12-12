@@ -171,6 +171,5 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **Cover overlay lacks dialog semantics and focus management** (2026-12-12, run 48): the monster-image / location-map overlay (`.cover-overlay`, shared by MonsterCard + Locations) behaves modal-like (fixed z-index 1100, click-to-close, Escape-close) but has no `role="dialog"` / `aria-modal` / `aria-label`, contains zero focusables, leaves `document.activeElement` on BODY when open, and Tab moves focus to page content BEHIND the overlay (verified: a filter input on the monster-search lane). Likely fix: add `role="dialog"` + `aria-modal="true"` + `aria-label` (monster name / location name — the img alt already carries it), move focus into the overlay on open (a focusable close button would also give keyboard users the dismiss affordance that Escape currently provides only via the global `useEscapeClose` hook), and return focus to the triggering thumbnail / Image button on close. Escape + click-to-close contracts (runs 22/26) are intact, so non-blocking.
 
 

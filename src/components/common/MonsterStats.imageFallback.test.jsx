@@ -29,15 +29,15 @@ describe('MonsterStats — missing thumbnail fallback', () => {
 
     it('renders the thumbnail from the index-derived image URL', () => {
         renderStats(createMonster());
-        const thumbnail = screen.getByRole('img', { name: 'Fey Spirit (Trickster)' });
+        const thumbnail = screen.getByRole('button', { name: 'View Fey Spirit (Trickster) image' });
         expect(thumbnail).toHaveClass('monster-thumbnail');
         expect(thumbnail.getAttribute('src')).toContain('images/fey-spirit-trickster.jpg');
     });
 
     it('hides the whole image box when the thumbnail fails to load', () => {
         renderStats(createMonster());
-        fireEvent.error(screen.getByRole('img', { name: 'Fey Spirit (Trickster)' }));
-        expect(screen.queryByRole('img', { name: 'Fey Spirit (Trickster)' })).not.toBeInTheDocument();
+        fireEvent.error(screen.getByRole('button', { name: 'View Fey Spirit (Trickster) image' }));
+        expect(screen.queryByRole('button', { name: 'View Fey Spirit (Trickster) image' })).not.toBeInTheDocument();
         expect(document.querySelector('.monster-image')).toBeNull();
     });
 
@@ -45,21 +45,21 @@ describe('MonsterStats — missing thumbnail fallback', () => {
         // rhinoceros is one of the seven missing files yet carries artist "Polar Engine"
         renderStats(createMonster({ index: 'rhinoceros', name: 'Rhinoceros', artist: 'Polar Engine' }));
         expect(screen.getByText(/Artist: Polar Engine/)).toBeInTheDocument();
-        fireEvent.error(screen.getByRole('img', { name: 'Rhinoceros' }));
+        fireEvent.error(screen.getByRole('button', { name: 'View Rhinoceros image' }));
         expect(screen.queryByText(/Artist: Polar Engine/)).not.toBeInTheDocument();
         expect(document.querySelector('.monster-image-credit')).toBeNull();
     });
 
     it('leaves no clickable thumbnail behind, so the dead-image overlay cannot open', () => {
         renderStats(createMonster());
-        fireEvent.error(screen.getByRole('img', { name: 'Fey Spirit (Trickster)' }));
-        expect(screen.queryByRole('img')).not.toBeInTheDocument();
+        fireEvent.error(screen.getByRole('button', { name: 'View Fey Spirit (Trickster) image' }));
+        expect(screen.queryByRole('button')).not.toBeInTheDocument();
         expect(mockHandleImageClick).not.toHaveBeenCalled();
     });
 
     it('keeps rendering the stat block after an image load failure', () => {
         renderStats(createMonster());
-        fireEvent.error(screen.getByRole('img', { name: 'Fey Spirit (Trickster)' }));
+        fireEvent.error(screen.getByRole('button', { name: 'View Fey Spirit (Trickster) image' }));
         expect(screen.getByText(/Armor Class:/)).toBeInTheDocument();
         expect(screen.getByText(/Hit Points:/)).toBeInTheDocument();
         expect(screen.getByText(/Speed:/)).toBeInTheDocument();
@@ -68,7 +68,7 @@ describe('MonsterStats — missing thumbnail fallback', () => {
     it('still renders the thumbnail for monsters whose image exists', () => {
         // aarakocra.jpg exists — the healthy path must be unchanged
         renderStats(createMonster({ index: 'aarakocra', name: 'Aarakocra' }));
-        const thumbnail = screen.getByRole('img', { name: 'Aarakocra' });
+        const thumbnail = screen.getByRole('button', { name: 'View Aarakocra image' });
         expect(thumbnail.getAttribute('src')).toContain('images/aarakocra.jpg');
         fireEvent.click(thumbnail);
         expect(mockHandleImageClick).toHaveBeenCalled();

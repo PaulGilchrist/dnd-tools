@@ -60,11 +60,26 @@ function MonsterStats({ monster, handleImageClick }) {
             </div>
             {!imageFailed && (
                 <div className="monster-image">
+                    {/* Keyboard-operable overlay opener (run-48 dialog/focus
+                        fix): role=button + tabIndex make the thumbnail a real
+                        tab stop so closing the overlay can return focus to it,
+                        and Enter/Space open it — pre-fix the fullscreen image
+                        was mouse-only. The cardToggleProps Enter/Space +
+                        preventDefault contract (Space must never scroll). */}
                     <img
                         className="monster-thumbnail"
                         src={getMonsterImageUrl(monster.index)}
                         alt={monster.name}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`View ${monster.name} image`}
                         onClick={handleImageClick}
+                        onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault();
+                                handleImageClick(event);
+                            }
+                        }}
                         onError={() => setImageFailed(true)}
                     />
                     {/* Image attribution — 368 of 636 monsters carry an `artist`. Shown on the card and

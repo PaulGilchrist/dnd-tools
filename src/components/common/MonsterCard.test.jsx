@@ -1173,6 +1173,119 @@ describe('MonsterCard', () => {
         expect(overlay).toHaveClass('cover-overlay', 'no-print');
     });
 
+    // Dialog semantics + focus management (run-48 backlog fix): the overlay is
+    // modal-like (fixed z-index 1100, click/Escape-close) but pre-fix carried
+    // no dialog contract — no role/aria-modal/aria-label, zero focusables
+    // inside, document.activeElement stayed BODY on open, and Tab moved focus
+    // to page content BEHIND the overlay. The shared useOverlayDialog hook
+    // supplies the contract (src/hooks/useOverlayDialog.js); these are the
+    // monster-image consumer locks (Locations: Locations.overlayDialog.test.jsx).
+    describe('cover overlay dialog semantics', () => {
+        const openOverlay = () => {
+            render(
+                <MonsterCard
+                    monster={createMonster({ image: '/images/goblin.jpg' })}
+                    expand={true}
+                    onExpand={mockOnExpand}
+                />
+            );
+            fireEvent.click(screen.getByText('Image'));
+            const overlay = document.querySelector('.cover-overlay');
+            expect(overlay).not.toBeNull();
+            return overlay;
+        };
+
+        it('renders dialog semantics carrying the monster name', () => {
+            const overlay = openOverlay();
+            expect(overlay).toHaveAttribute('role', 'dialog');
+            expect(overlay).toHaveAttribute('aria-modal', 'true');
+            // The same source the img alt uses.
+            expect(overlay).toHaveAttribute('aria-label', 'Goblin');
+        });
+
+        it('contains a focusable close button and moves focus INTO the overlay on open', () => {
+            const overlay = openOverlay();
+            const closeButton = overlay.querySelector('.cover-overlay-close');
+            expect(closeButton).not.toBeNull();
+            expect(closeButton).toHaveAttribute('aria-label', 'Close');
+            // Focus landed inside — activeElement is not BODY while open.
+            expect(document.activeElement).toBe(closeButton);
+            expect(document.activeElement).not.toBe(document.body);
+        });
+
+        it('Tab wraps inside the overlay — focus never reaches content behind it', () => {
+            const overlay = openOverlay();
+            const closeButton = overlay.querySelector('.cover-overlay-close');
+            const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+            // act()-wrapped raw dispatch — the repo convention for keyboard
+            // contracts (see the keyboard-toggle describe below).
+            act(() => {
+                closeButton.dispatchEvent(event);
+            });
+            expect(event.defaultPrevented).toBe(true);
+            expect(document.activeElement).toBe(closeButton);
+            expect(overlay.contains(document.activeElement)).toBe(true);
+        });
+
+        it('the close button dismisses the overlay without collapsing the card', () => {
+            const overlay = openOverlay();
+            fireEvent.click(overlay.querySelector('.cover-overlay-close'));
+            expect(document.querySelector('.cover-overlay')).toBeNull();
+            expect(document.querySelector('.card.active')).not.toBeNull();
+        });
+
+        it('closing returns focus to the element that opened the overlay', () => {
+            render(
+                <MonsterCard
+                    monster={createMonster({ image: '/images/goblin.jpg' })}
+                    expand={true}
+                    onExpand={mockOnExpand}
+                />
+            );
+            const imageButton = screen.getByText('Image');
+            fireEvent.click(imageButton);
+            expect(document.querySelector('.cover-overlay')).not.toBeNull();
+
+            // Close-button path: focus returns to the opener...
+            fireEvent.click(document.querySelector('.cover-overlay-close'));
+            expect(document.querySelector('.cover-overlay')).toBeNull();
+            expect(document.activeElement).toBe(imageButton);
+
+            // ...and so does the Escape path (reopen first).
+            fireEvent.click(imageButton);
+            fireEvent.keyDown(document, { key: 'Escape' });
+            expect(document.querySelector('.cover-overlay')).toBeNull();
+            expect(document.activeElement).toBe(imageButton);
+        });
+
+        it('close is a no-throw when the opener unmounted while the overlay was open', () => {
+            const { rerender } = render(
+                <MonsterCard
+                    monster={createMonster({ image: '/images/goblin.jpg' })}
+                    expand={true}
+                    onExpand={mockOnExpand}
+                />
+            );
+            fireEvent.click(screen.getByText('Image'));
+            expect(document.querySelector('.cover-overlay')).not.toBeNull();
+
+            // Collapse the card under the open overlay (the back-button
+            // scenario): the opener leaves the DOM — dismiss must skip the
+            // focus return instead of throwing.
+            rerender(
+                <MonsterCard
+                    monster={createMonster({ image: '/images/goblin.jpg' })}
+                    expand={false}
+                    onExpand={mockOnExpand}
+                />
+            );
+            expect(screen.queryByText('Image')).not.toBeInTheDocument();
+
+            expect(() => fireEvent.keyDown(document, { key: 'Escape' })).not.toThrow();
+            expect(document.querySelector('.cover-overlay')).toBeNull();
+        });
+    });
+
     it('stops propagation when bookmark label is clicked', () => {
         render(
               <MonsterCard
