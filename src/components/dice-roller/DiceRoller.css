@@ -115,6 +115,9 @@
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
     padding: 6px 10px;
     background-color: var(--background-color-error);
     border: 1px solid var(--border-color-error);
@@ -122,6 +125,37 @@
     color: var(--color-text);
     font-size: 12px;
     text-align: center;
+}
+
+/* The error chip is the one part of the stage that takes pointer events: a
+   failed roll has no die to click, so this button (and Escape) is the only way
+   to clear it. Mirrors .dice-hit's pointer-events opt-in over the
+   pointer-events:none stage. */
+.dice-stage-message-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    background-color: transparent;
+    border: none;
+    border-radius: 50%;
+    color: var(--color-text);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.dice-stage-message-close:hover {
+    color: var(--color-header);
+    background-color: var(--background-color-button-secondary);
+}
+
+.dice-stage-message-close:focus-visible {
+    outline: 2px solid var(--border-color-focus);
+    outline-offset: 1px;
 }
 
 @media (max-width: 480px) {

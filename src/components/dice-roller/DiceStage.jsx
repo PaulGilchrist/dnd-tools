@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useEscapeClose } from '../../hooks/useEscapeClose';
 import { displayValueFor } from './diceUtils';
 import { DiceScene } from './diceScene';
 
@@ -16,6 +17,13 @@ function DiceStage({ dieType, rollToken, onDismiss }) {
     const sceneRef = useRef(null);
     const [result, setResult] = useState(null);
     const [error, setError] = useState(null);
+
+    // A failed die-asset load leaves the error message on screen with no die to
+    // click (the hit-box is never placed), so the error gets its own escape
+    // hatch: a dismiss button in the message plus Escape, matching the
+    // .cover-overlay consumers' keyboard close. Scoped to the error state — a
+    // successfully rolled die is still dismissed by clicking it.
+    useEscapeClose(Boolean(error), onDismiss);
 
     useEffect(() => {
         const scene = new DiceScene(canvasRef.current, hitRef.current, badgeRef.current);
@@ -60,7 +68,20 @@ function DiceStage({ dieType, rollToken, onDismiss }) {
                     ? `${result.type}: ${displayValueFor(result.type, result.value)}`
                     : ''}
             </div>
-            {error && <div className="dice-stage-message">{error}</div>}
+            {error && (
+                <div className="dice-stage-message">
+                    <span>{error}</span>
+                    <button
+                        type="button"
+                        className="dice-stage-message-close"
+                        aria-label="Dismiss"
+                        title="Dismiss"
+                        onClick={onDismiss}
+                    >
+                        <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
+                </div>
+            )}
         </div>
     );
 }

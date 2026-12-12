@@ -33,3 +33,21 @@ Give the error state a dismiss affordance. Simplest: in `DiceStage.jsx`, render 
 
 ### Severity
 minor UX issue — the primary roll/dismiss feature works; this is the defensive asset-failure path (requires a GLB/JSON load failure, e.g. a network blip, 404, or corrupted asset). Feedback IS shown, and an escape exists (re-roll), but the dedicated dismiss affordance is absent and the hit-box is inert (0×0), so a user who hits a persistently-broken asset is left with a permanent centered error overlay and no clean way to close it. Not a data-integrity risk; no broken happy-path feature.
+
+## Resolution
+
+**FIXED — 2026-12-12.** Root cause confirmed exactly as the black-box guess; no `public/data/` involvement (repo-owned `public/models/dice/` assets, not synced data).
+
+### What was actually wrong
+- `DiceStage.jsx` rendered the error branch as `<div className="dice-stage-message">{error}</div>` with **no dismiss control**, and the component had **no Escape/close handler**. Confirmed live: Escape was a no-op and a real `.click()` on `.dice-hit` timed out.
+- Contributing factor confirmed: `diceScene.js:_placeOverlay()` early-returns when `this.die` is null (the GLB load threw before `this.die` was assigned), so `.dice-hit` stays at its unstyled 0×0 default at `(0,0)` — inert (a zero-area element cannot intercept pointer events, so it is harmless to the user, just non-functional as a dismiss target).
+
+### Fix
+Added a dedicated dismiss affordance to the error state instead of repositioning the inert hit-box (kept `diceScene.js` untouched — the 0×0 hit-box cannot block anything and the happy-path placement is unchanged):
+- `src/components/dice-roller/DiceStage.jsx` — wired `useEscapeClose(Boolean(error), onDismiss)` (the established keyboard-close hook used by the `.cover-overlay` consumers) and rendered a dismiss button inside `.dice-stage-message` (`.dice-stage-message-close`, `fa-xmark` icon, `aria-label="Dismiss"`, `onClick={onDismiss}`). Escape is **scoped to the error state** — a successfully rolled die is still dismissed by clicking its hit-box, so the rolled-die contract is unchanged.
+- `src/components/dice-roller/DiceRoller.css` — `.dice-stage-message` is now a flex chip; added `.dice-stage-message-close` with the `pointer-events: auto` opt-in over the `pointer-events:none` stage (mirrors `.dice-hit`), plus hover/focus-visible states from existing theme tokens (no `!important`, no inline styles).
+- `src/components/dice-roller/DiceStage.test.jsx` (new) — regression lock: the error state renders a dismiss control, invoking it calls `onDismiss`, Escape dismisses while the error shows, and Escape stays inert while no error is showing (scoping). `./diceScene` is mocked (WebGL) via the mutable-state `vi.mock` convention, driving the `onError` callback directly.
+
+### Verification
+- **Live repro re-run** (Playwright, isolated `qa-dice-dismiss` context; `d8.glb` aborted before the first roll): the error chip renders "Failed to fetch" with a 20×20 `pointer-events:auto` dismiss button → a real click **dismissed the message + stage and de-pressed the tray button**; **Escape** also dismissed both; a healthy **d20** roll still settles ("d20: 6") with the hit-box positioned 169×169px and dismisses via `.dice-hit`; **Escape is inert on a healthy die** (stage + badge remain, button still pressed — scoping holds). Isolated partition deleted (`spellFilter`/`theme`) and closed; persistent profile never navigated; `git status --porcelain public/data/` empty.
+- **Tests**: `npx vitest run src/components/dice-roller/DiceStage.test.jsx` → 6/6 pass. `npx vitest run src/components/dice-roller/` → 24/24 pass (DiceRoller.test.jsx + DiceStage.test.jsx + diceUtils.test.js). `npm run lint` → zero errors, zero warnings.
