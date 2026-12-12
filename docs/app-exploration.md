@@ -154,6 +154,4 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **(2026-12-12, run 44, OPTIONAL/cosmetic) Cross-tab theme divergence** — `ThemeContext` has no `storage`-event listener, so toggling the theme in one tab leaves other same-origin tabs on the stale theme until they reload (storage is last-write-wins: the watching tab's live `data-theme` stays old while the stored key already holds the new value; reload adopts). `RuleVersionContext` DOES sync cross-tab (run 34) — the asymmetry is purely visual (no data/version consequences), so this may be intended per-tab behavior. If consistency is wanted: a `storage` listener on the `theme` key mirroring RuleVersionContext's guarded adoption (reject garbage newValue, adopt valid). Live-proven run 44 with two same-context tabs.
-
 

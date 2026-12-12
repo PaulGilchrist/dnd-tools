@@ -44,6 +44,33 @@ describe('ThemeContext', () => {
             expect(result.current.theme).toBe('light');
         });
 
+        it('writes the resolved theme on mount — every lane visit rewrites the key (self-heal contract)', () => {
+            // No stored value: the cold mount persists the default. The
+            // boot/resolve self-heal depends on this write (playbook: the
+            // `theme` key is written on every lane visit) — the persistence
+            // split (mount-write + toggle write-through, adoption never
+            // persists) must not drop it.
+            const { result } = renderHook(() => useTheme(), {
+                wrapper: ThemeProvider,
+            });
+
+            expect(result.current.theme).toBe('dark');
+            expect(localStorage.getItem(LOCAL_STORAGE_KEYS.THEME)).toBe('dark');
+        });
+
+        it('mount-write normalizes a garbage stored value to the resolved theme', () => {
+            // resolveTheme gates the RAW-string key on strict 'light' — garbage
+            // falls back to dark, and the mount-write converges the key.
+            localStorage.setItem(LOCAL_STORAGE_KEYS.THEME, 'banana');
+
+            const { result } = renderHook(() => useTheme(), {
+                wrapper: ThemeProvider,
+            });
+
+            expect(result.current.theme).toBe('dark');
+            expect(localStorage.getItem(LOCAL_STORAGE_KEYS.THEME)).toBe('dark');
+        });
+
         it('applies the ?theme= param over the stored value, paints data-theme, and persists it', () => {
             localStorage.setItem(LOCAL_STORAGE_KEYS.THEME, 'dark');
             setSearch('?theme=light');
