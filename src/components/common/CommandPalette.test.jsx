@@ -442,18 +442,37 @@ describe('CommandPalette error hint', () => {
         expect(errorHint()).toBeInTheDocument();
     });
 
-    it('the hint flags the gap next to a misleading "No matches" empty state', () => {
-        // The run-38 scenario shape: the failed dataset's entries are gone,
-        // so the query genuinely finds nothing — the hint must still render
-        // beside the empty state so the gap reads as a fetch failure.
+    it('the empty "No matches" state is suppressed while the hint explains the gap', () => {
+        // The run-57 scenario shape: the failed dataset's entries are gone,
+        // so the query genuinely finds nothing — but "No matches" would imply
+        // the SEARCH found nothing, contradicting the hint that names the real
+        // cause. Under hasError the hint stands alone as the only explanation.
         mockIndexState.entries = makeEntries(5, 'Dragon');
         mockIndexState.hasError = true;
         const { input } = renderPalette();
 
         typeQuery(input, 'zzzz');
 
-        expect(document.querySelector('.command-palette-empty')).toBeInTheDocument();
+        expect(document.querySelector('.command-palette-empty')).toBeNull();
         expect(errorHint()).toBeInTheDocument();
+        expect(errorHint()).toHaveTextContent('Some results are unavailable');
+    });
+
+    it('the empty state returns once the error clears (recovery reopen)', () => {
+        // Suppression is error-scoped: with hasError back to false the same
+        // zero-match query renders "No matches" again, as on a healthy tab.
+        mockIndexState.entries = makeEntries(5, 'Dragon');
+        mockIndexState.hasError = true;
+        const { input, rerender } = renderPalette();
+
+        typeQuery(input, 'zzzz');
+        expect(document.querySelector('.command-palette-empty')).toBeNull();
+
+        mockIndexState.hasError = false;
+        rerender(<CommandPalette onClose={vi.fn()} />);
+
+        expect(document.querySelector('.command-palette-empty')).toBeInTheDocument();
+        expect(errorHint()).toBeNull();
     });
 
     it('renders no hint while the index is still loading (settled-state contract)', () => {

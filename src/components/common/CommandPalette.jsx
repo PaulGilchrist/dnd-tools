@@ -22,7 +22,10 @@ import './CommandPalette.css';
  * hint (.command-palette-error-hint) then joins the footer so the missing
  * data is never mistaken for absent content. The hint renders only once
  * loading settles (a failed dataset settles its loading flag — the
- * "never pin" contract), alongside the list, never instead of it.
+ * "never pin" contract), alongside the list, never instead of it. With a
+ * zero-result query the hint STANDS ALONE: the "No matches" empty state is
+ * suppressed under `hasError` (run-57 backlog), so the fetch failure — not
+ * "the search found nothing" — is the only explanation on screen.
  *
  * Selection invariant: a highlighted (`.active`) item means Enter navigates to
  * it. No item is highlighted until the user interacts — arrow keys, hover, or
@@ -110,7 +113,9 @@ function CommandPalette({ onClose }) {
                                     </button>
                                 </li>
                             ))}
-                            {results.length === 0 && <li className="command-palette-empty">No matches</li>}
+                            {results.length === 0 && !hasError && (
+                                <li className="command-palette-empty">No matches</li>
+                            )}
                         </ul>
                         {totalMatches > results.length && (
                             <div className="command-palette-result-count">
