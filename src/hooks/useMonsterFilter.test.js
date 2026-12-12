@@ -34,7 +34,7 @@ describe('useMonsterFilter', () => {
             size: 'All',
             type: 'All',
             xpMin: 0,
-            xpMax: 150000,
+            xpMax: 155000,
         });
     });
 
@@ -361,15 +361,20 @@ describe('useMonsterFilter', () => {
             expect(result.current.showMonster(highCRMonster)).toBe(true);
         });
 
-        it('treats empty string xpMax as 150000', () => {
+        it('treats empty string xpMax as 155000 (the dataset-max default)', () => {
+            // Regression (bug-monster-default-xp-cap-hides-cr30): the sentinel
+            // used to map '' to 150,000, re-hiding the six 155,000-XP CR-30
+            // monsters whenever the XP-max field was cleared.
             const { result } = renderHook(() => useMonsterFilter());
             act(() => {
                 result.current.updateFilter('xpMax', '');
             });
 
             const highXPMonster = create5eMonster({ xp: 75000 });
+            const cr30Monster = create5eMonster({ index: 'tarrasque', name: 'Tarrasque', challenge_rating: '30', xp: 155000 });
 
             expect(result.current.showMonster(highXPMonster)).toBe(true);
+            expect(result.current.showMonster(cr30Monster)).toBe(true);
         });
     });
 

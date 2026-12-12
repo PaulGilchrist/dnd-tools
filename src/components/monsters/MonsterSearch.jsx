@@ -68,9 +68,10 @@ function MonsterSearch() {
 
     const revealHiddenTarget = () => {
         // Reset to the canonical defaults, widening the numeric ranges so the
-        // reveal is guaranteed to uncover the target: six monsters carry
-        // 155,000 XP, above the default xpMax of 150,000, so a plain reset
-        // would leave them (and their notice) in place.
+        // reveal is guaranteed to uncover the target. The defaults now cover
+        // the whole consolidated dataset (xpMax 155,000 = max XP in
+        // monsters.json — bug-monster-default-xp-cap-hides-cr30), so the
+        // widening is defense-in-depth for any future target above them.
         setFilter({
             ...MONSTER_DEFAULT_FILTER,
             challengeRatingMax: Math.max(

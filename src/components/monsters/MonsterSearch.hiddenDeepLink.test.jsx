@@ -80,9 +80,13 @@ import MonsterSearch from './MonsterSearch';
 const mockMonsters = [
     { index: 'goblin', name: 'Goblin', challenge_rating: '1/4', xp: 50 },
     { index: 'adult-red-dragon', name: 'Adult Red Dragon', challenge_rating: '17', xp: 18000 },
-    // Tarrasque-class quirk: 155,000 XP is above the DEFAULT xpMax of 150,000,
-    // so even an all-defaults filter hides it from the list.
+    // Tarrasque-class quirk: 155,000 XP is the consolidated dataset's max.
+    // The default xpMax covers it (bug-monster-default-xp-cap-hides-cr30),
+    // so an all-defaults filter renders it — no notice needed.
     { index: 'tarrasque', name: 'Tarrasque', challenge_rating: '30', xp: 155000 },
+    // Hypothetical future-data target ABOVE the default cap: keeps the
+    // reveal-widening path (guaranteed-uncover reset) exercised.
+    { index: 'mega-titan', name: 'Mega Titan', challenge_rating: '30', xp: 200000 },
 ];
 
 const renderWithIndex = (index) =>
@@ -172,24 +176,35 @@ describe('MonsterSearch — deep-link hidden by filters notice', () => {
         // The user-initiated reset is what gets persisted — filters were NOT
         // silently rewritten on load
         expect(localStorageModule.__getMockStore().monsterFilter).toEqual(
-            expect.objectContaining({ challengeRatingMax: 30, xpMax: 150000 })
+            expect.objectContaining({ challengeRatingMax: 30, xpMax: 155000 })
         );
     });
 
-    it('reveal widens the XP cap for targets above the default 150,000 XP ceiling', async () => {
-        // No persisted filter: the DEFAULT xpMax (150,000) still hides
-        // Tarrasque (155,000 XP) — the notice must appear, and a plain reset
-        // would not uncover it, so the reveal widens xpMax to include it.
+    it('renders the 155,000-XP Tarrasque directly under defaults — no notice (bug-monster-default-xp-cap-hides-cr30)', () => {
+        // No persisted filter: the default xpMax (155,000 = dataset max)
+        // covers the CR-30 slice, so the cold deep link renders the target
+        // instead of the former hidden-target notice.
         renderWithIndex('tarrasque');
+
+        expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+        expect(screen.getByTestId('monster-tarrasque')).toBeInTheDocument();
+        expect(screen.getByTestId('shown-card')).toHaveTextContent('tarrasque');
+    });
+
+    it('reveal widens the XP cap for targets above the default 155,000 XP ceiling', async () => {
+        // No persisted filter: the hypothetical 200,000-XP target is above
+        // the default cap, so the notice appears and a plain reset would not
+        // uncover it — the reveal widens xpMax to include it.
+        renderWithIndex('mega-titan');
         expect(screen.getByTestId('deep-link-hidden-notice')).toBeInTheDocument();
-        expect(screen.queryByTestId('monster-tarrasque')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('monster-mega-titan')).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByTestId('deep-link-reveal'));
 
         expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
-        expect(screen.getByTestId('monster-tarrasque')).toBeInTheDocument();
+        expect(screen.getByTestId('monster-mega-titan')).toBeInTheDocument();
         expect(localStorageModule.__getMockStore().monsterFilter).toEqual(
-            expect.objectContaining({ xpMax: 155000 })
+            expect.objectContaining({ xpMax: 200000 })
         );
     });
 

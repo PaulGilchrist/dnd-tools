@@ -58,7 +58,8 @@ function Monster2024FilterControls({ filter, updateFilter }) {
     // CR inputs use step="0.25", so fractional values (0.5, 2.5…) must survive
     // intact — parseInt would truncate them. An emptied field stores '' (not
     // NaN, which serializes to null); useMonsterFilter's showMonster treats ''
-    // as the documented default (0 for mins, 30 for CR max, 150000 for XP max).
+    // as the documented default (0 for mins, 30 for CR max, 155000 for XP max
+    // — the consolidated dataset's max XP).
     const handleChallengeMinChange = (value) => {
         updateFilter('challengeRatingMin', value === '' ? '' : Number(value));
     };
@@ -146,7 +147,7 @@ function Monster2024FilterControls({ filter, updateFilter }) {
                         value={filter.xpMin ?? ''}
                         onChange={(e) => handleXpMinChange(e.target.value)}
                         min="0"
-                        max="150000"
+                        max="155000"
                         step="25"
                         placeholder="min"
                     />
@@ -160,7 +161,7 @@ function Monster2024FilterControls({ filter, updateFilter }) {
                         value={filter.xpMax ?? ''}
                         onChange={(e) => handleXpMaxChange(e.target.value)}
                         min="0"
-                        max="150000"
+                        max="155000"
                         step="25"
                         placeholder="max"
                     />

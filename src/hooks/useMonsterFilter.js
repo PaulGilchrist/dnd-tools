@@ -8,6 +8,12 @@ import { parseChallengeRating } from '../utils/monsterUtils';
 // Note: the environment filter UI was removed in commit 33a6b96; stale
 // persisted `environment` keys from that era are dropped by sanitizeFilter
 // on load (it keeps only default keys).
+// xpMax covers the consolidated dataset's max XP (155,000 — the six CR-30
+// monsters: Archlich/Godzilla/Jormungandr/Tarrasque/Tiamat/Typhon), so the
+// default XP cap cannot silently contradict the CR axis (max 30) the way the
+// old 150,000 cap did (bug-monster-default-xp-cap-hides-cr30). The ''
+// cleared-input sentinel in showMonster maps to the same value. Drift is
+// locked by useMonsterFilter.defaultXpCap.test.js against monsters.json.
 export const MONSTER_DEFAULT_FILTER = {
     bookmarked: 'All',
     challengeRatingMin: 0,
@@ -16,7 +22,7 @@ export const MONSTER_DEFAULT_FILTER = {
     size: 'All',
     type: 'All',
     xpMin: 0,
-    xpMax: 150000,
+    xpMax: 155000,
 };
 
 /**
@@ -98,9 +104,11 @@ export function useMonsterFilter({ initialFilter } = {}) {
             return false;
         }
 
-        // XP range
+        // XP range — '' is the cleared-input sentinel and maps to the
+        // documented default (155,000 = the dataset max, keeping the CR-30
+        // slice reachable when the field is cleared).
         const xpMin = filter.xpMin === '' ? 0 : filter.xpMin;
-        const xpMax = filter.xpMax === '' ? 150000 : filter.xpMax;
+        const xpMax = filter.xpMax === '' ? 155000 : filter.xpMax;
         if (monster.xp < xpMin || monster.xp > xpMax) {
             return false;
         }
