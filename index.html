@@ -30,7 +30,25 @@
             theme = param;
           }
         } catch (e) {
-          /* unreadable search — fall through to the stored value */
+          /* unreadable search — fall through to the redirect/stored value */
+        }
+        if (theme === undefined) {
+          try {
+            // GH-Pages redirect flow: sessionStorage.redirect carries the
+            // deep link the restore script BELOW has not applied yet, so the
+            // boot must read the redirect target's own ?theme= param. READ
+            // ONLY — the restore script owns (and deletes) the key.
+            var redirect = sessionStorage.getItem('redirect');
+            var queryIndex = redirect ? redirect.indexOf('?') : -1;
+            if (queryIndex !== -1) {
+              var redirectParam = new URLSearchParams(redirect.slice(queryIndex)).get('theme');
+              if (redirectParam === 'light' || redirectParam === 'dark') {
+                theme = redirectParam;
+              }
+            }
+          } catch (e) {
+            /* no sessionStorage — fall through to the stored value */
+          }
         }
         if (theme === undefined) {
           try {

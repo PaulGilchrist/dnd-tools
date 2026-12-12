@@ -11,7 +11,11 @@
 // this file, and theme.test.js executes the shipped index.html script text
 // against resolveTheme() over the shared case matrix — the two cannot
 // silently diverge. If you change the contract here, update the mirror and
-// re-run theme.test.js.
+// re-run theme.test.js. The boot script additionally reads the GH-Pages
+// `sessionStorage.redirect` target's search string (the restore script
+// applies it only after the boot runs) — the React side needs no redirect
+// branch because ThemeProvider mounts after the restore, so its
+// window.location.search is already the target's.
 
 /**
  * Resolve the initial theme from the URL search string and the RAW-string
