@@ -31,10 +31,26 @@ function randomQuaternion() {
     ));
 }
 
+// Spreads 3-5 clacks across the tumble phase: stratified slots with jitter
+// inside each, so impacts never bunch up or crowd the landing. Times are
+// fractions of the roll duration, consumed once each by _fireAudioPhase.
+function clackSchedule() {
+    const count = 3 + Math.floor(Math.random() * 3);
+    const start = 0.06;
+    const end = TUMBLE_END - 0.04;
+    const slot = (end - start) / count;
+    const times = [];
+    for (let i = 0; i < count; i += 1) {
+        times.push(start + slot * (i + Math.random()));
+    }
+    return times;
+}
+
 export class DiceScene {
-    constructor(canvas, hitEl, badgeEl) {
+    constructor(canvas, hitEl, badgeEl, audio = null) {
         this.hitEl = hitEl;
         this.badgeEl = badgeEl;
+        this.audio = audio;
         this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         this.scene = new THREE.Scene();
@@ -137,7 +153,13 @@ export class DiceScene {
                     0,
                 ),
                 arcH: 2.2 + Math.random() * 1.4,
+                // Audio cues pinned to the timeline; reduced motion skips the
+                // tumble clacks and the landing thud (throw + settle only).
+                clackAt: this.reducedMotion ? [] : clackSchedule(),
+                impactPlayed: false,
+                settlePlayed: false,
             };
+            this.audio?.playThrow();
         } catch (err) {
             callbacks.onError?.(err);
         }
@@ -191,6 +213,33 @@ export class DiceScene {
         this.badgeEl.style.top = `${c.y + this.rPx + 10}px`;
     }
 
+    // One-shot audio cues pinned to the animation timeline: clacks during the
+    // tumble, the landing thud at TUMBLE_END, the settle click at SETTLE_END.
+    // The throw fires in roll(); reduced motion keeps only throw + settle.
+    _fireAudioPhase(anim, s) {
+        if (!this.audio) {
+            return;
+        }
+        let clackPlayed = false;
+        while (anim.clackAt.length > 0 && s >= anim.clackAt[0]) {
+            anim.clackAt.shift();
+            // A backgrounded tab can skip frames; play at most one clack per
+            // frame so a catch-up never machine-guns the cue.
+            if (!clackPlayed) {
+                this.audio.playClack();
+                clackPlayed = true;
+            }
+        }
+        if (!this.reducedMotion && s >= TUMBLE_END && !anim.impactPlayed) {
+            anim.impactPlayed = true;
+            this.audio.playImpact();
+        }
+        if (s >= SETTLE_END && !anim.settlePlayed) {
+            anim.settlePlayed = true;
+            this.audio.playSettle();
+        }
+    }
+
     _tick(now) {
         this._raf = requestAnimationFrame(this._tick);
         const anim = this.anim;
@@ -213,6 +262,7 @@ export class DiceScene {
                     this.die.quaternion.copy(anim.phaseQ).slerp(anim.qTarget, u);
                 }
             }
+            this._fireAudioPhase(anim, s);
             this._placeOverlay();
             if (s >= 1 && !anim.done) {
                 anim.done = true;

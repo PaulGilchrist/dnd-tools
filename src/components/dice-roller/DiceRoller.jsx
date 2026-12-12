@@ -1,5 +1,7 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { DIE_TYPES } from './diceUtils';
+import { DiceAudio } from './diceAudio';
+import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem } from '../../utils/localStorage';
 import './DiceRoller.css';
 
 // three.js + the GLB models only load on the first roll, so the bar itself
@@ -28,6 +30,23 @@ const DIE_SVG = {
  */
 function DiceRoller() {
     const [activeDie, setActiveDie] = useState(null);
+    // One audio instance for the app lifetime: the AudioContext is created
+    // once (the first roll's click satisfies the autoplay policy) and the
+    // sound toggle just flips its enabled flag.
+    const [audio] = useState(() => new DiceAudio());
+    const [soundOn, setSoundOn] = useState(() =>
+        getLocalStorageItem(LOCAL_STORAGE_KEYS.DICE_SOUND_ENABLED) !== false
+    );
+
+    useEffect(() => {
+        audio.setEnabled(soundOn);
+    }, [audio, soundOn]);
+
+    const toggleSound = () => {
+        const next = !soundOn;
+        setSoundOn(next);
+        setLocalStorageItem(LOCAL_STORAGE_KEYS.DICE_SOUND_ENABLED, next);
+    };
 
     return (
         <>
@@ -52,12 +71,23 @@ function DiceRoller() {
                         </button>
                     );
                 })}
+                <button
+                    type="button"
+                    className="dice-sound-btn"
+                    aria-pressed={soundOn}
+                    aria-label="Dice sounds"
+                    title="Dice sounds"
+                    onClick={toggleSound}
+                >
+                    <i className={`fa-solid ${soundOn ? 'fa-volume-high' : 'fa-volume-xmark'}`} aria-hidden="true"></i>
+                </button>
             </div>
             {activeDie && (
                 <Suspense fallback={null}>
                     <DiceStage
                         dieType={activeDie.type}
                         rollToken={activeDie.token}
+                        soundAudio={audio}
                         onDismiss={() => setActiveDie(null)}
                     />
                 </Suspense>

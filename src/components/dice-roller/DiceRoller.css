@@ -60,6 +60,37 @@
     outline-offset: -2px;
 }
 
+/* Sound toggle: icon-only sibling of the die buttons, set apart by the extra
+   left margin so it reads as a setting rather than a die. Stretches to the
+   tray height like the die buttons; the icon centers inside it. */
+.dice-sound-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    margin-left: 6px;
+    background-color: transparent;
+    border: none;
+    border-radius: 999px;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+}
+
+.dice-sound-btn i {
+    font-size: 16px;
+    line-height: 1;
+}
+
+.dice-sound-btn:hover {
+    color: var(--color-header);
+    background-color: var(--background-color-button-secondary);
+}
+
+.dice-sound-btn:focus-visible {
+    outline: 2px solid var(--border-color-focus);
+    outline-offset: -2px;
+}
+
 /* Rolled die: transparent full-window overlay above page content. Only the
    projected hit-box over the die takes pointer events, so the page stays
    usable while a die is on screen. Z-index 1010 keeps it above the rules
@@ -172,5 +203,9 @@
 
     .dice-roll-btn {
         width: 38px;
+    }
+
+    .dice-sound-btn {
+        width: 32px;
     }
 }

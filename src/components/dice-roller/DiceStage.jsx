@@ -10,7 +10,7 @@ import { DiceScene } from './diceScene';
  * hit-box and result badge imperatively so the 60fps loop never re-renders
  * React.
  */
-function DiceStage({ dieType, rollToken, onDismiss }) {
+function DiceStage({ dieType, rollToken, soundAudio, onDismiss }) {
     const canvasRef = useRef(null);
     const hitRef = useRef(null);
     const badgeRef = useRef(null);
@@ -26,13 +26,16 @@ function DiceStage({ dieType, rollToken, onDismiss }) {
     useEscapeClose(Boolean(error), onDismiss);
 
     useEffect(() => {
-        const scene = new DiceScene(canvasRef.current, hitRef.current, badgeRef.current);
+        const scene = new DiceScene(canvasRef.current, hitRef.current, badgeRef.current, soundAudio);
         sceneRef.current = scene;
+        // Fire-and-forget: the cues decode in the background while the GLB
+        // models load; a cue that isn't ready when the roll starts stays quiet.
+        soundAudio?.preload();
         return () => {
             scene.dispose();
             sceneRef.current = null;
         };
-    }, []);
+    }, [soundAudio]);
 
     useEffect(() => {
         const scene = sceneRef.current;

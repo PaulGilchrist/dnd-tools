@@ -31,7 +31,12 @@ export const LOCAL_STORAGE_KEYS = {
   URL: 'url',
   RULE_VERSION: 'ruleVersion',
   // Theme — same key as dnd-campaign-suite so the two apps agree on the value.
-  THEME: 'theme'
+  THEME: 'theme',
+
+  // Dice roller — sound effects on/off. UNSUFFIXED by design: the tray is a
+  // single shared UI lane, so versioned suffixes don't apply (same
+  // shared-lane semantics as MANEUVERS_FILTER). Absent key = sound on.
+  DICE_SOUND_ENABLED: 'diceSoundEnabled'
 };
 
 // Generate a versioned storage key from a base key and rule version
