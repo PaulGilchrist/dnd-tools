@@ -161,6 +161,4 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **2026-12-12 (run 46) — rules-general wide tables lack a scoped horizontal-scroll wrapper**: at a 375px viewport the 450px-wide "Size/Fragile/Resilient" table (and a 350px one) overflow their ~313px container (parent computed `overflow-x: visible`) → `document.documentElement.scrollWidth` 481 and the WHOLE document pans sideways; the Resilient column sits off-screen in the initial view. Unlike the clipped monster ability grid (filed as `bug-mobile-abilities-grid-fixed-width-overflow`), the content is fully reachable via horizontal pan and no interactive control is clipped, so this is friction, not breakage — non-blocking. Standard fix: wrap the rules-flow tables in Bootstrap's `.table-responsive` (or an `overflow-x: auto` div) so wide tables scroll inside their card instead of panning the document; check the other table-carrying lanes (conditions/classes level tables already fit at 375) before generalizing.
-
 
