@@ -1,1 +1,0 @@
-import{Kr as e}from"./index-7wcx8LM4.js";var t=e();function n({label:e,tone:n}){return e?(0,t.jsx)(`span`,{className:`category-badge tone-${n}`,children:e}):null}export{n as t};
