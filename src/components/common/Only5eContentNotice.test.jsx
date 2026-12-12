@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Only5eContentNotice from './Only5eContentNotice';
 
@@ -15,6 +15,7 @@ vi.mock('../../context/RuleVersionContext', () => ({
 describe('Only5eContentNotice', () => {
     beforeEach(() => {
         mockRuleVersionState.ruleVersion = '2024';
+        mockRuleVersionState.setRuleVersion.mockClear();
     });
 
     it('renders the 5e-content banner when the rule version is 2024', () => {
@@ -27,10 +28,28 @@ describe('Only5eContentNotice', () => {
         expect(notice).toHaveTextContent('no 2024 counterpart');
     });
 
+    // Parity with VersionGatedContentNotice's switch affordance (and
+    // Only2024ContentNotice's): these pages serve under either version, so the
+    // banner offers a one-click switch through the same context setter.
+    it('renders a one-click switch-to-5e action that sets the rule version', () => {
+        render(<Only5eContentNotice />);
+        const button = screen.getByTestId('only-5e-switch');
+        expect(button).toHaveTextContent('Switch to 5e');
+        expect(button).toHaveClass('btn', 'btn-sm', 'btn-outline-primary', 'only-5e-switch-button');
+        // Print exclusion mirrors the sibling's regression lock
+        // (bug-print-state-notice-buttons-leak).
+        expect(button).toHaveClass('no-print');
+
+        fireEvent.click(button);
+        expect(mockRuleVersionState.setRuleVersion).toHaveBeenCalledTimes(1);
+        expect(mockRuleVersionState.setRuleVersion).toHaveBeenCalledWith('5e');
+    });
+
     it('renders nothing when the rule version is 5e', () => {
         mockRuleVersionState.ruleVersion = '5e';
         render(<Only5eContentNotice />);
         expect(screen.queryByTestId('only-5e-content-notice')).toBeNull();
+        expect(screen.queryByTestId('only-5e-switch')).toBeNull();
         expect(screen.queryByText(/5e rules/)).toBeNull();
     });
 
@@ -53,6 +72,8 @@ describe('Only5eContentNotice', () => {
         expect(link).toHaveAttribute('href', '/rules/classes?index=sorcerer');
         expect(screen.getByTestId('only-5e-content-notice')).toHaveTextContent('Sorcerer');
         expect(screen.getByTestId('only-5e-content-notice')).toHaveTextContent('major options');
+        // The switch button coexists with the classes link in this variant.
+        expect(screen.getByTestId('only-5e-switch')).toBeInTheDocument();
     });
 
     it('the classes-link variant still renders nothing under 5e', () => {
@@ -64,5 +85,6 @@ describe('Only5eContentNotice', () => {
         );
         expect(screen.queryByTestId('only-5e-content-notice')).toBeNull();
         expect(screen.queryByRole('link')).toBeNull();
+        expect(screen.queryByTestId('only-5e-switch')).toBeNull();
     });
 });

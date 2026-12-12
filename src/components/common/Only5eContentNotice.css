@@ -1,7 +1,8 @@
 /* 5e-content notice — built on Bootstrap's alert utilities,
    scoped to this component to avoid global bleed (pattern: Only2024ContentNotice.css).
    The classes link keeps Bootstrap's default link ink, legible on the fixed
-   cream alert-warning background in both themes — no extra CSS needed. */
+   cream alert-warning background in both themes; the switch button gets the
+   notice's own warning palette below — no !important. */
 .only-5e-content-notice {
     align-items: center;
     display: flex;
@@ -12,4 +13,21 @@
 
 .only-5e-content-notice-text {
     flex: 1;
+}
+
+/* The global .btn-outline-primary ink (--color-body: near-white in the dark
+   theme) washes out on Bootstrap's fixed cream alert-warning background.
+   Keep the button in the alert's own warning palette instead (Bootstrap 5.3
+   subtle tokens, with fallbacks). Scoped to this notice — no !important
+   (pattern: VersionGatedContentNotice.css). */
+.only-5e-content-notice .btn-outline-primary {
+    border-color: var(--bs-warning-text-emphasis, #664d03);
+    color: var(--bs-warning-text-emphasis, #664d03);
+}
+
+.only-5e-content-notice .btn-outline-primary:hover,
+.only-5e-content-notice .btn-outline-primary:focus-visible {
+    background-color: var(--bs-warning-text-emphasis, #664d03);
+    border-color: var(--bs-warning-text-emphasis, #664d03);
+    color: var(--bs-warning-bg-subtle, #fff3cd);
 }

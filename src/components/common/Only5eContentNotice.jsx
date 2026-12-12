@@ -10,6 +10,9 @@ import './Only5eContentNotice.css';
  *
  * The version is read from context on every render, so the banner tracks the
  * nav toggle live — no reload, no mount-time snapshot. Renders nothing under 5e.
+ * The switch button mirrors VersionGatedContentNotice's affordance (and
+ * Only2024ContentNotice's): these pages serve under either version, so
+ * switching just aligns the app with the content and clears the banner.
  *
  * @param {boolean} showClassesLink - Wild Magic Surge variant: adds a link to the
  *   classes page, where the 2024 surge table lives nested in the Sorcerer's major
@@ -20,7 +23,7 @@ import './Only5eContentNotice.css';
  *   reaches the table.
  */
 function Only5eContentNotice({ showClassesLink = false }) {
-    const { ruleVersion } = useRuleVersion();
+    const { ruleVersion, setRuleVersion } = useRuleVersion();
 
     if (ruleVersion !== '2024') return null;
 
@@ -36,6 +39,14 @@ function Only5eContentNotice({ showClassesLink = false }) {
                     <> — this page has no 2024 counterpart.</>
                 )}
             </span>
+            <button
+                type="button"
+                className="btn btn-sm btn-outline-primary only-5e-switch-button no-print"
+                onClick={() => setRuleVersion('5e')}
+                data-testid="only-5e-switch"
+            >
+                <i className="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Switch to 5e
+            </button>
         </div>
     );
 }
