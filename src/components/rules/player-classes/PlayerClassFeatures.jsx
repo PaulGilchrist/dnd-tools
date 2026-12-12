@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { scrollIntoView } from '../../../data/utils';
 import { renderHtmlContent } from '../../../utils/htmlUtils';
+import { scrollBehavior } from '../../../utils/scrollBehavior';
 import './PlayerClassFeatures.css';
 
 function PlayerClassFeatures({ features, shownLevel, getPrerequisites }) {
@@ -14,7 +15,7 @@ function PlayerClassFeatures({ features, shownLevel, getPrerequisites }) {
 
     return (
         <div className="playerClass-inner card w-100">
-            <div className="card-header clickable" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+            <div className="card-header clickable" onClick={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}>
                 <div className="card-title">Features</div>
             </div>
             <div className={`card-body player-class-features-card-body ${shownLevel !== 0 ? 'hidden' : ''}`}>

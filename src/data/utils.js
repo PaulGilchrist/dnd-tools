@@ -1,5 +1,8 @@
+import { scrollBehavior } from '../utils/scrollBehavior';
+
 /**
  * Scroll card header to the top of the viewport with smooth behavior
+ * (instant under prefers-reduced-motion: reduce — see scrollBehavior)
  * Works for all components by finding the card container and scrolling to it
  * @param {string} index - The index of the card whose header should scroll into view
  */
@@ -22,7 +25,7 @@ export const scrollIntoView = (index) => {
             // Scroll to the calculated position
             window.scrollTo({
                 top: targetScrollTop,
-                behavior: 'smooth'
+                behavior: scrollBehavior()
             });
         }
     }, 300);

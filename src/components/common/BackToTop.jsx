@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { scrollBehavior } from '../../utils/scrollBehavior';
 import './BackToTop.css';
 
 /**
@@ -24,7 +25,7 @@ function BackToTop() {
             type="button"
             className="back-to-top no-print"
             aria-label="Back to top"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            onClick={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}
         >
             <i className="fa-solid fa-angles-up" aria-hidden="true"></i>
         </button>

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo, useReducer } from 'r
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { flattenRules, findRuleMatches } from './ruleSearchUtils';
 import RuleSearchItem from './RuleSearchItem';
+import { scrollBehavior } from '../../utils/scrollBehavior';
 import './RulesSearch.css';
 
 // Reducer for managing search state
@@ -43,7 +44,7 @@ function scrollElementIntoView(element) {
     // Scroll to the target position
     window.scrollTo({
         top: Math.max(0, targetScroll),
-        behavior: 'smooth'
+        behavior: scrollBehavior()
     });
 }
 
