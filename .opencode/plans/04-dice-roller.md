@@ -25,6 +25,11 @@ number upright to the camera. A d10 face engraved `0` reads as 10.
       `prefers-reduced-motion` fallback; page content stays clickable under
       the overlay (canvas is `pointer-events: none`).
 
-Status: shipped 2026-12-12 — NEVER explored e2e; top Priority Target for the
-next e2e-explore cycle. Key source paths: src/components/dice-roller/,
+Status: shipped 2026-12-12; **explored e2e 2026-12-12 (run 40)** — no longer a top
+Priority Target. Coverage row is now `deep` in `docs/app-exploration.md`. Two bugs
+filed from the descent: `bug-dice-roller-load-error-no-dismiss` (asset-load failure
+renders a centered error with no dismiss affordance — Escape no-op, `.dice-hit` left
+0×0) and `bug-dice-stage-below-rules-general-content-zindex` (on `/rules/general` the
+die is invisible + unclickable — `.dice-stage` z-index 999 < `.rules-search-wrapper`
+1000). Key source paths: src/components/dice-roller/,
 public/models/dice/, src/App.jsx (DiceRoller mount).
