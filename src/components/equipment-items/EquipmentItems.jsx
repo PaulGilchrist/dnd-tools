@@ -6,6 +6,7 @@ import { useRuleVersion } from '../../context/RuleVersionContext';
 import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter, savedFilterNeedsRewrite } from '../../utils/localStorage';
 import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
+import { filterByRuleVersion } from '../../utils/equipmentRuleVersionFilter';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import EmptyFilterState from '../common/EmptyFilterState';
@@ -50,20 +51,6 @@ function showEquipmentItem(equipmentItem, filter) {
         }
     }
     return true;
-}
-
-// Extracted: Rule version filtering
-function filterByRuleVersion(equipmentItem, ruleVersion) {
-    if (!equipmentItem.rules) {
-        return true;
-    }
-    if (equipmentItem.rules === ruleVersion) {
-        return true;
-    }
-    if (equipmentItem.equipment_category === 'Tools') {
-        return true;
-    }
-    return false;
 }
 
 function EquipmentItems() {

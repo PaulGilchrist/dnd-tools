@@ -13,6 +13,7 @@ import {
 import { useRuleVersion } from '../context/RuleVersionContext';
 import { slugify } from '../utils/slug';
 import { slugifyRaceName } from '../utils/raceUtils';
+import { filterByRuleVersion } from '../utils/equipmentRuleVersionFilter';
 
 export const MAX_RESULTS = 50;
 
@@ -86,10 +87,17 @@ export function rankMatches(entries, query) {
  *
  * Version scoping mirrors the spell dataset: spells/feats/races/classes come
  * from `useVersionedData` and contribute ONLY the ACTIVE rule version's
- * entries. The 2024-only lanes (backgrounds/maneuvers/weapon mastery) have no
- * sibling dataset — their routes render under either rule version (with the
- * Only2024ContentNotice banner) — so they are indexed unconditionally.
- * Conditions and fighting styles are shared and appear under both versions.
+ * entries. Equipment is version-scoped too — through the LANE's own shared
+ * predicate (`filterByRuleVersion`, utils/equipmentRuleVersionFilter.js)
+ * rather than useVersionedData, because the lane renders one shared dataset:
+ * the index carries ONLY the entries the lane renders under the ACTIVE
+ * version (exactly one "Potion of healing" per version; the 2024-tagged
+ * Tools stay under both via the predicate's Tools carve-out), so a palette
+ * result can never open a VersionGatedContentNotice dead end. The 2024-only
+ * lanes (backgrounds/maneuvers/weapon mastery) have no sibling dataset —
+ * their routes render under either rule version (with the Only2024ContentNotice
+ * banner) — so they are indexed unconditionally. Conditions and fighting
+ * styles are shared and appear under both versions.
  *
  * Deep-link ids derive the same way the lanes derive them: the feats lane keys
  * 2024 cards on slugify(name) and 5e cards on index (Feats.jsx), the races
@@ -137,6 +145,11 @@ export function useSearchIndex(query = '', maxResults = MAX_RESULTS) {
             list.push({ type: 'Magic item', name: item.name, path: `/magic-items?index=${item.index}` });
         });
         (equipment || []).forEach((item) => {
+            // Version-scoped through the lane's OWN predicate (shared util —
+            // see the hook docblock): the palette roster mirrors the lane's
+            // rendered roster, so the same-named "Potion of healing" pair
+            // never shows as two indistinguishable rows.
+            if (!filterByRuleVersion(item, ruleVersion)) return;
             list.push({ type: 'Equipment', name: item.name, path: `/equipment-items?index=${item.index}` });
         });
         // Version-scoped rules datasets — keys mirror the lanes' own derivation

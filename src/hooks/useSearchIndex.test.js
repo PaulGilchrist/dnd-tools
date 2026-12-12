@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // Mutable state objects so tests can change hook return values
 const mockSpellsState = { data: [], loading: false };
@@ -354,6 +357,118 @@ describe('useSearchIndex', () => {
 
             const { result: second } = renderHook(() => useSearchIndex('goliath'));
             expect(second.current.results).toHaveLength(0);
+        });
+    });
+
+    describe('equipment version scoping', () => {
+        // The palette must mirror the equipment LANE's roster: the shared
+        // equipment dataset is gated through the lane's own predicate
+        // (filterByRuleVersion — Tools exempt), so the two same-named
+        // "Potion of healing" variants never render as indistinguishable
+        // rows, and a result never opens a VersionGatedContentNotice dead end.
+        const potionPair = [
+            { index: 'potion-of-healing-5e', name: 'Potion of healing', equipment_category: 'Adventuring Gear', rules: '5e' },
+            { index: 'potion-of-healing-2024', name: 'Potion of healing', equipment_category: 'Adventuring Gear', rules: '2024' },
+        ];
+
+        it('indexes exactly ONE "Potion of healing" under 5e — the 5e variant', () => {
+            mockRuleVersionState.ruleVersion = '5e';
+            mockEquipmentState.data = [...potionPair, { index: 'longsword', name: 'Longsword' }];
+
+            const { result } = renderHook(() => useSearchIndex('potion of healing'));
+
+            expect(result.current.results).toEqual([
+                { type: 'Equipment', name: 'Potion of healing', path: '/equipment-items?index=potion-of-healing-5e' },
+            ]);
+            expect(result.current.totalMatches).toBe(1);
+        });
+
+        it('indexes exactly ONE "Potion of healing" under 2024 — the 2024 variant', () => {
+            mockRuleVersionState.ruleVersion = '2024';
+            mockEquipmentState.data = [...potionPair, { index: 'longsword', name: 'Longsword' }];
+
+            const { result } = renderHook(() => useSearchIndex('potion of healing'));
+
+            expect(result.current.results).toEqual([
+                { type: 'Equipment', name: 'Potion of healing', path: '/equipment-items?index=potion-of-healing-2024' },
+            ]);
+            expect(result.current.totalMatches).toBe(1);
+        });
+
+        it('indexes 2024-tagged Tools under BOTH versions (the predicate\'s carve-out)', () => {
+            // Real-data shape: 33 of the 34 "2024"-tagged equipment entries
+            // are Tools and must stay indexed under either rule version.
+            // Query note: "thieves" (not "thieves tools") — the matcher does
+            // NOT strip apostrophes, so the full name is only reachable via
+            // a query that carries the apostrophe or a substring of it.
+            const thievesTools = { index: 'thieves-tools', name: "Thieves' Tools", equipment_category: 'Tools', rules: '2024' };
+
+            mockEquipmentState.data = [thievesTools];
+
+            mockRuleVersionState.ruleVersion = '5e';
+            const under5e = renderHook(() => useSearchIndex('thieves'));
+            expect(under5e.result.current.results).toEqual([
+                { type: 'Equipment', name: "Thieves' Tools", path: '/equipment-items?index=thieves-tools' },
+            ]);
+
+            mockRuleVersionState.ruleVersion = '2024';
+            const under2024 = renderHook(() => useSearchIndex('thieves'));
+            expect(under2024.result.current.results).toEqual([
+                { type: 'Equipment', name: "Thieves' Tools", path: '/equipment-items?index=thieves-tools' },
+            ]);
+        });
+
+        it('indexes untagged equipment under BOTH versions', () => {
+            mockEquipmentState.data = [{ index: 'longsword', name: 'Longsword' }];
+
+            mockRuleVersionState.ruleVersion = '5e';
+            const under5e = renderHook(() => useSearchIndex('longsword'));
+            expect(under5e.result.current.results).toEqual([
+                { type: 'Equipment', name: 'Longsword', path: '/equipment-items?index=longsword' },
+            ]);
+
+            mockRuleVersionState.ruleVersion = '2024';
+            const under2024 = renderHook(() => useSearchIndex('longsword'));
+            expect(under2024.result.current.results).toEqual([
+                { type: 'Equipment', name: 'Longsword', path: '/equipment-items?index=longsword' },
+            ]);
+        });
+    });
+
+    describe('equipment version scoping — real-data roster parity', () => {
+        // Drift lock (the useMonsterFilter.defaultXpCap.test.js pattern): the
+        // palette's equipment contribution must equal the lane's rendered
+        // roster under EITHER version — 289 of the 290 equipment.json entries
+        // (290 minus the ONE inactive same-named potion variant), with the 33
+        // 2024-tagged Tools retained under both. Data is the ground truth;
+        // if upstream changes the roster this fails and forces a revisit.
+        const DATA_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'public', 'data');
+        const readEquipment = () => JSON.parse(readFileSync(resolve(DATA_ROOT, 'equipment.json'), 'utf8'));
+
+        it.each([
+            ['5e', 'potion-of-healing-5e'],
+            ['2024', 'potion-of-healing-2024'],
+        ])('contributes 289 entries under %s with exactly one potion (%s) and the Tools carve-out', (version, potionIndex) => {
+            const equipment = readEquipment();
+            mockRuleVersionState.ruleVersion = version;
+            mockEquipmentState.data = equipment;
+
+            const { result } = renderHook(() => useSearchIndex('', 1000));
+
+            const indexed = result.current.results.filter((e) => e.type === 'Equipment');
+            expect(indexed).toHaveLength(289);
+            expect(indexed.filter((e) => e.name === 'Potion of healing')).toEqual([
+                { type: 'Equipment', name: 'Potion of healing', path: `/equipment-items?index=${potionIndex}` },
+            ]);
+
+            // The 33 2024-tagged Tools stay indexed under BOTH versions.
+            const tools2024 = equipment.filter((i) => i.rules === '2024' && i.equipment_category === 'Tools');
+            expect(tools2024).toHaveLength(33);
+            tools2024.forEach((item) => {
+                expect(indexed).toContainEqual({
+                    type: 'Equipment', name: item.name, path: `/equipment-items?index=${item.index}`,
+                });
+            });
         });
     });
 
