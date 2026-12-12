@@ -17,6 +17,13 @@ import './CommandPalette.css';
  * selection keys stay inert until the index resolves. Warm reopens resolve
  * from cache and never show it.
  *
+ * When a lazy dataset's fetch FAILS, its entries drop out of the index and
+ * the result set silently shrinks — a subtler "Some results are unavailable"
+ * hint (.command-palette-error-hint) then joins the footer so the missing
+ * data is never mistaken for absent content. The hint renders only once
+ * loading settles (a failed dataset settles its loading flag — the
+ * "never pin" contract), alongside the list, never instead of it.
+ *
  * Selection invariant: a highlighted (`.active`) item means Enter navigates to
  * it. No item is highlighted until the user interacts — arrow keys, hover, or
  * a non-whitespace character in the query — so Enter on an untouched palette
@@ -29,7 +36,7 @@ function CommandPalette({ onClose }) {
     const [activeIndex, setActiveIndex] = useState(null);
     const inputRef = useRef(null);
     const navigate = useNavigate();
-    const { results, totalMatches, isLoading } = useSearchIndex(query);
+    const { results, totalMatches, isLoading, hasError } = useSearchIndex(query);
 
     useEffect(() => {
         inputRef.current?.focus();
@@ -108,6 +115,11 @@ function CommandPalette({ onClose }) {
                         {totalMatches > results.length && (
                             <div className="command-palette-result-count">
                                 Showing {results.length} of {totalMatches} matches
+                            </div>
+                        )}
+                        {hasError && (
+                            <div className="command-palette-error-hint" role="status">
+                                Some results are unavailable
                             </div>
                         )}
                     </>

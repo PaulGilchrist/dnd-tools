@@ -116,26 +116,29 @@ export function rankMatches(entries, query) {
  * @param {string} [query] - substring matched against entry names
  *   (hyphens and spaces equivalent — "arcane-hand" matches "Arcane Hand")
  * @param {number} [maxResults] - display cap (defaults to MAX_RESULTS)
- * @returns {{ results: Array<{type: string, name: string, path: string}>, totalMatches: number, isLoading: boolean }}
+ * @returns {{ results: Array<{type: string, name: string, path: string}>, totalMatches: number, isLoading: boolean, hasError: boolean }}
  *   `isLoading` is true while ANY of the twelve datasets is unresolved (the
  *   cold-open window where the index is partial) and false once all have
  *   resolved — failed datasets settle their loading flag, so they never pin
- *   it; cached reopens start false.
+ *   it; cached reopens start false. `hasError` is true once ANY dataset fetch
+ *   has FAILED — its entries are absent from the index, so the shortened
+ *   result set would otherwise read as "no matches" (run-38 backlog: a
+ *   silently shrunk index with zero error affordance).
  */
 export function useSearchIndex(query = '', maxResults = MAX_RESULTS) {
     const { ruleVersion } = useRuleVersion();
-    const { data: spells, loading: spellsLoading } = useVersionedData('spells');
-    const { data: feats, loading: featsLoading } = useVersionedData('feats');
-    const { data: races, loading: racesLoading } = useVersionedData('races');
-    const { data: classes, loading: classesLoading } = useVersionedData('classes');
-    const { data: monsters, loading: monstersLoading } = useMonsters();
-    const { data: magicItems, loading: magicItemsLoading } = useMagicItems();
-    const { data: equipment, loading: equipmentLoading } = useEquipment();
-    const { data: backgrounds, loading: backgroundsLoading } = use2024Backgrounds();
-    const { data: weaponMasteries, loading: weaponMasteriesLoading } = useWeaponMastery2024();
-    const { data: maneuvers, loading: maneuversLoading } = use2024Maneuvers();
-    const { data: conditions, loading: conditionsLoading } = useConditions();
-    const { data: fightingStyles, loading: fightingStylesLoading } = useFightingStyles();
+    const { data: spells, loading: spellsLoading, error: spellsError } = useVersionedData('spells');
+    const { data: feats, loading: featsLoading, error: featsError } = useVersionedData('feats');
+    const { data: races, loading: racesLoading, error: racesError } = useVersionedData('races');
+    const { data: classes, loading: classesLoading, error: classesError } = useVersionedData('classes');
+    const { data: monsters, loading: monstersLoading, error: monstersError } = useMonsters();
+    const { data: magicItems, loading: magicItemsLoading, error: magicItemsError } = useMagicItems();
+    const { data: equipment, loading: equipmentLoading, error: equipmentError } = useEquipment();
+    const { data: backgrounds, loading: backgroundsLoading, error: backgroundsError } = use2024Backgrounds();
+    const { data: weaponMasteries, loading: weaponMasteriesLoading, error: weaponMasteriesError } = useWeaponMastery2024();
+    const { data: maneuvers, loading: maneuversLoading, error: maneuversError } = use2024Maneuvers();
+    const { data: conditions, loading: conditionsLoading, error: conditionsError } = useConditions();
+    const { data: fightingStyles, loading: fightingStylesLoading, error: fightingStylesError } = useFightingStyles();
 
     // True while ANY dataset is unresolved — a cold first open streams the
     // twelve fetches and the index grows beneath the consumer (run-37 backlog:
@@ -148,6 +151,18 @@ export function useSearchIndex(query = '', maxResults = MAX_RESULTS) {
         monstersLoading || magicItemsLoading || equipmentLoading ||
         backgroundsLoading || weaponMasteriesLoading || maneuversLoading ||
         conditionsLoading || fightingStylesLoading;
+
+    // True once ANY dataset fetch FAILED (the lanes consume each hook's
+    // `error` the same way — useDataCache's catch path). A failed dataset's
+    // entries drop out of the index, so consumers get the flag to surface
+    // "some results are unavailable" instead of letting the shortened result
+    // set read as absent content (run-38 backlog).
+    const hasError = Boolean(
+        spellsError || featsError || racesError || classesError ||
+        monstersError || magicItemsError || equipmentError ||
+        backgroundsError || weaponMasteriesError || maneuversError ||
+        conditionsError || fightingStylesError
+    );
 
     const entries = useMemo(() => {
         const list = [];
@@ -221,6 +236,6 @@ export function useSearchIndex(query = '', maxResults = MAX_RESULTS) {
 
     return useMemo(() => {
         const ranked = rankMatches(entries, query);
-        return { results: ranked.slice(0, maxResults), totalMatches: ranked.length, isLoading };
-    }, [entries, query, maxResults, isLoading]);
+        return { results: ranked.slice(0, maxResults), totalMatches: ranked.length, isLoading, hasError };
+    }, [entries, query, maxResults, isLoading, hasError]);
 }

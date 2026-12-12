@@ -9,8 +9,9 @@ vi.mock('react-router-dom', async (importOriginal) => ({
 
 // Mutable fixture the mocked hook filters/slices per call, mirroring the real
 // hook's contract: { results (capped display slice), totalMatches (true count),
-// isLoading (true while any dataset is unresolved — the cold-open window) }.
-const mockIndexState = { entries: [], loading: false };
+// isLoading (true while any dataset is unresolved — the cold-open window),
+// hasError (true once any dataset fetch failed — the index is shortened) }.
+const mockIndexState = { entries: [], loading: false, hasError: false };
 vi.mock('../../hooks/useSearchIndex', () => ({
     useSearchIndex: vi.fn((query = '', maxResults = 50) => {
         const q = query.trim().toLowerCase();
@@ -21,6 +22,7 @@ vi.mock('../../hooks/useSearchIndex', () => ({
             results: matched.slice(0, maxResults),
             totalMatches: matched.length,
             isLoading: mockIndexState.loading,
+            hasError: mockIndexState.hasError,
         };
     }),
 }));
@@ -51,6 +53,7 @@ describe('CommandPalette overflow hint', () => {
         mockNavigate.mockClear();
         mockIndexState.entries = [];
         mockIndexState.loading = false;
+        mockIndexState.hasError = false;
     });
 
     it('shows both the shown count and the true total when results are truncated', () => {
@@ -121,6 +124,7 @@ describe('CommandPalette existing behavior', () => {
         mockNavigate.mockClear();
         mockIndexState.entries = [];
         mockIndexState.loading = false;
+        mockIndexState.hasError = false;
     });
 
     it('arrow-key selection cycles within the shown results only, never past the cap', () => {
@@ -184,6 +188,7 @@ describe('CommandPalette untouched-selection contract', () => {
         mockNavigate.mockClear();
         mockIndexState.entries = [];
         mockIndexState.loading = false;
+        mockIndexState.hasError = false;
     });
 
     const activeItems = () => document.querySelectorAll('.command-palette-item.active');
@@ -299,6 +304,7 @@ describe('CommandPalette type badges', () => {
         mockNavigate.mockClear();
         mockIndexState.entries = [];
         mockIndexState.loading = false;
+        mockIndexState.hasError = false;
     });
 
     it('renders the entry type as a visible badge next to the name', () => {
@@ -325,6 +331,7 @@ describe('CommandPalette loading affordance', () => {
         mockNavigate.mockClear();
         mockIndexState.entries = [];
         mockIndexState.loading = false;
+        mockIndexState.hasError = false;
     });
 
     const loadingLine = () => document.querySelector('.command-palette-loading');
@@ -388,5 +395,92 @@ describe('CommandPalette loading affordance', () => {
 
         expect(onClose).toHaveBeenCalledTimes(1);
         expect(mockNavigate).toHaveBeenCalledWith('/spells?index=dragon-0');
+    });
+});
+
+describe('CommandPalette error hint', () => {
+    // Run-38 backlog: a failed lazy dataset silently shrinks the index — the
+    // footer shows a SHORTER total and a query for the failed dataset's
+    // entries reads "No matches" as if the data didn't exist. The hook's
+    // hasError flag must surface a visible hint alongside the result set so
+    // the gap is attributed to the fetch failure.
+    beforeEach(() => {
+        mockNavigate.mockClear();
+        mockIndexState.entries = [];
+        mockIndexState.loading = false;
+        mockIndexState.hasError = false;
+    });
+
+    const errorHint = () => document.querySelector('.command-palette-error-hint');
+
+    it('renders the unavailable-results hint when a dataset failed', () => {
+        mockIndexState.entries = makeEntries(10, 'Dragon');
+        mockIndexState.hasError = true;
+
+        renderPalette();
+
+        expect(errorHint()).toBeInTheDocument();
+        expect(errorHint()).toHaveTextContent('Some results are unavailable');
+    });
+
+    it('renders no hint when every dataset resolved', () => {
+        mockIndexState.entries = makeEntries(10, 'Dragon');
+
+        renderPalette();
+
+        expect(errorHint()).toBeNull();
+    });
+
+    it('the hint joins the shortened footer count, never replaces it', () => {
+        mockIndexState.entries = makeEntries(55, 'Dragon');
+        mockIndexState.hasError = true;
+
+        renderPalette();
+
+        expect(shownItems()).toHaveLength(50);
+        expect(hint()).toHaveTextContent('Showing 50 of 55 matches');
+        expect(errorHint()).toBeInTheDocument();
+    });
+
+    it('the hint flags the gap next to a misleading "No matches" empty state', () => {
+        // The run-38 scenario shape: the failed dataset's entries are gone,
+        // so the query genuinely finds nothing — the hint must still render
+        // beside the empty state so the gap reads as a fetch failure.
+        mockIndexState.entries = makeEntries(5, 'Dragon');
+        mockIndexState.hasError = true;
+        const { input } = renderPalette();
+
+        typeQuery(input, 'zzzz');
+
+        expect(document.querySelector('.command-palette-empty')).toBeInTheDocument();
+        expect(errorHint()).toBeInTheDocument();
+    });
+
+    it('renders no hint while the index is still loading (settled-state contract)', () => {
+        // A failed dataset settles its loading flag (never pins), but while
+        // OTHER datasets still stream the loading affordance owns the list
+        // region — the hint joins only once the index settles.
+        mockIndexState.entries = makeEntries(5, 'Dragon');
+        mockIndexState.loading = true;
+        mockIndexState.hasError = true;
+
+        renderPalette();
+
+        expect(document.querySelector('.command-palette-loading')).toBeInTheDocument();
+        expect(errorHint()).toBeNull();
+    });
+
+    it('the hint clears when the error clears (recovery reopen)', () => {
+        mockIndexState.entries = makeEntries(5, 'Dragon');
+        mockIndexState.hasError = true;
+        const onClose = vi.fn();
+        const { rerender } = renderPalette(onClose);
+        expect(errorHint()).toBeInTheDocument();
+
+        mockIndexState.hasError = false;
+        rerender(<CommandPalette onClose={onClose} />);
+
+        expect(errorHint()).toBeNull();
+        expect(shownItems()).toHaveLength(5);
     });
 });

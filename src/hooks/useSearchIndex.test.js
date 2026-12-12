@@ -5,18 +5,18 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Mutable state objects so tests can change hook return values
-const mockSpellsState = { data: [], loading: false };
-const mockFeatsState = { data: [], loading: false };
-const mockRacesState = { data: [], loading: false };
-const mockClassesState = { data: [], loading: false };
-const mockMonstersState = { data: [], loading: false };
-const mockMagicItemsState = { data: [], loading: false };
-const mockEquipmentState = { data: [], loading: false };
-const mockBackgroundsState = { data: [], loading: false };
-const mockWeaponMasteryState = { data: [], loading: false };
-const mockManeuversState = { data: [], loading: false };
-const mockConditionsState = { data: [], loading: false };
-const mockFightingStylesState = { data: [], loading: false };
+const mockSpellsState = { data: [], loading: false, error: null };
+const mockFeatsState = { data: [], loading: false, error: null };
+const mockRacesState = { data: [], loading: false, error: null };
+const mockClassesState = { data: [], loading: false, error: null };
+const mockMonstersState = { data: [], loading: false, error: null };
+const mockMagicItemsState = { data: [], loading: false, error: null };
+const mockEquipmentState = { data: [], loading: false, error: null };
+const mockBackgroundsState = { data: [], loading: false, error: null };
+const mockWeaponMasteryState = { data: [], loading: false, error: null };
+const mockManeuversState = { data: [], loading: false, error: null };
+const mockConditionsState = { data: [], loading: false, error: null };
+const mockFightingStylesState = { data: [], loading: false, error: null };
 const mockRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
 
 // The hook asks useVersionedData for FOUR entities (spells/feats/races/classes)
@@ -550,13 +550,13 @@ describe('useSearchIndex', () => {
 
             const { result } = renderHook(() => useSearchIndex());
 
-            expect(result.current).toEqual({ results: [], totalMatches: 0, isLoading: false });
+            expect(result.current).toEqual({ results: [], totalMatches: 0, isLoading: false, hasError: false });
         });
 
         it('returns an empty result set when all datasets are empty', () => {
             const { result } = renderHook(() => useSearchIndex());
 
-            expect(result.current).toEqual({ results: [], totalMatches: 0, isLoading: false });
+            expect(result.current).toEqual({ results: [], totalMatches: 0, isLoading: false, hasError: false });
         });
     });
 
@@ -890,6 +890,77 @@ describe('useSearchIndex', () => {
             rerender();
 
             expect(result.current.isLoading).toBe(false);
+        });
+    });
+
+    describe('hasError', () => {
+        // The error flags ride the SAME mutable fixtures the data/loading
+        // fields use (the real hooks return them side by side); reset them
+        // here so every test starts from the fully-resolved, no-error state.
+        const errorFixtures = [
+            mockSpellsState, mockFeatsState, mockRacesState, mockClassesState,
+            mockMonstersState, mockMagicItemsState, mockEquipmentState,
+            mockBackgroundsState, mockWeaponMasteryState, mockManeuversState,
+            mockConditionsState, mockFightingStylesState,
+        ];
+
+        beforeEach(() => {
+            errorFixtures.forEach((state) => { state.error = null; });
+        });
+
+        it('is false when every dataset has resolved without error', () => {
+            mockSpellsState.data = [{ index: 'fireball', name: 'Fireball' }];
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.hasError).toBe(false);
+        });
+
+        it('is true when a NON-VERSIONED dataset fetch failed', () => {
+            // The run-38 scenario: monsters.json aborts — its 636 entries drop
+            // out of the index and the flag tells the consumer the shortened
+            // result set is a failure, not absent data.
+            mockMonstersState.error = new Error('fetch failed');
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.hasError).toBe(true);
+        });
+
+        it('is true when a VERSIONED dataset fetch failed', () => {
+            mockSpellsState.error = new Error('fetch failed');
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.hasError).toBe(true);
+        });
+
+        it('never pins isLoading — the failed dataset settles loading (0965e22 contract)', () => {
+            // data:null + loading:false + error set IS the settled-ERROR shape
+            // (useDataCache's catch path clears loading alongside setting
+            // error) — the palette must render it as final, not as loading.
+            mockMonstersState.data = null;
+            mockMonstersState.loading = false;
+            mockMonstersState.error = new Error('fetch failed');
+
+            const { result } = renderHook(() => useSearchIndex());
+
+            expect(result.current.isLoading).toBe(false);
+            expect(result.current.hasError).toBe(true);
+        });
+
+        it('clears when the error clears (recovery refetch)', () => {
+            // fetchAndCache never caches a rejection — a palette reopen
+            // refetches and the hook's error returns to null on success; the
+            // fixture flip mirrors that recovery.
+            mockMonstersState.error = new Error('fetch failed');
+            const { result, rerender } = renderHook(() => useSearchIndex());
+            expect(result.current.hasError).toBe(true);
+
+            mockMonstersState.error = null;
+            rerender();
+
+            expect(result.current.hasError).toBe(false);
         });
     });
 });

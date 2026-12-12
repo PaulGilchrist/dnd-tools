@@ -135,6 +135,3 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **(2026-12-12, run 38) Command palette silently shrinks its index when a dataset fetch fails — no error affordance.** With any of the twelve lazy datasets failing (verified: `monsters.json` route-aborted after a page reload to clear the cache), `useSearchIndex` drops that dataset's entries and `isLoading` settles (`0965e22`'s "failed datasets never pin" scope) — but the palette then renders a SHORTER index (footer "Showing 50 of 1181" vs 1817) with zero indication anything failed: any monster query returns "No matches" as if the data didn't exist, while the lane itself shows a StateMessage error + working "Try again". A user could reasonably conclude the app lost data. Likely location: `src/components/common/CommandPalette.jsx` + `src/hooks/useSearchIndex.js` — the hooks already destructure per-dataset `loading` flags; the data hooks also expose `error` (wired for all 17 lanes per the error-state recipe), so a subtle "some results are unavailable" hint (or per-dataset error propagation through `isLoading`-style aggregation) is the natural shape. Non-blocking; the current behavior is the documented design scope, this is a UX-completeness gap.
-
-

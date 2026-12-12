@@ -70,3 +70,12 @@
     border-top: 1px solid var(--border-color);
     color: var(--color-text-muted);
 }
+
+/* Dataset-failure hint: one or more lazy datasets failed, so the index is
+   shortened — joins the footer (never replaces the list) so the missing data
+   is not mistaken for absent content */
+.command-palette-error-hint {
+    padding: 8px 12px;
+    border-top: 1px solid var(--border-color);
+    color: var(--color-error-light);
+}
