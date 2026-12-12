@@ -1,16 +1,18 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useMonsterFilter, MONSTER_DEFAULT_FILTER } from '../../hooks/useMonsterFilter';
+import { useMonsterFilter, MONSTER_DEFAULT_FILTER, loadMonsterFilter } from '../../hooks/useMonsterFilter';
 import { useMonsterBookmarks } from '../../hooks/useMonsterBookmarks';
 import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
+import { useUrlFilterReapply } from '../../hooks/useUrlFilterReapply';
 import { parseChallengeRating } from '../../utils/monsterUtils';
 import { useMonsters } from '../../data/dataServiceHooks';
 import { scrollIntoView } from '../../data/utils';
+import { LOCAL_STORAGE_KEYS } from '../../utils/localStorage';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import EmptyFilterState from '../common/EmptyFilterState';
 import FilterShareRow from '../common/FilterShareRow';
 import StateMessage from '../common/StateMessage';
-import { filterToParams, resetUrlParams } from '../../utils/monsterFilterUrl';
+import { filterToParams, hasFilterParams, resetUrlParams } from '../../utils/monsterFilterUrl';
 import Monster2024List from '../2024/monsters/Monster2024List';
 import Monster2024FilterForm from '../2024/monsters/Monster2024FilterForm';
 import Monster2024FilterControls from '../2024/monsters/Monster2024FilterControls';
@@ -60,6 +62,11 @@ function MonsterSearch() {
     // Use custom hooks for filter and bookmark logic. searchParams feeds the
     // hook's URL-first mount load (share-link parity, 2026-12-12 run 51).
     const { filter, setFilter, updateFilter, showMonster } = useMonsterFilter({ searchParams });
+    // Back/Forward onto a filter-param URL re-applies that filter (shared
+    // useUrlFilterReapply — sibling-lane Back-filter parity with the spells
+    // lane, acc4acc). The mount-only load above stays intact; this re-runs
+    // the SAME loadMonsterFilter precedence on location change.
+    useUrlFilterReapply({ filterKey: LOCAL_STORAGE_KEYS.MONSTER_FILTER, searchParams, setFilter, hasFilterParams, loadFilter: loadMonsterFilter, defaults: MONSTER_DEFAULT_FILTER });
     const { updateMonstersWithBookmarks, handleBookmarkChange } = useMonsterBookmarks();
 
     const monstersWithBookmarks = updateMonstersWithBookmarks(monstersData || []);

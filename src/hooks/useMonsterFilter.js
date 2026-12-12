@@ -27,14 +27,51 @@ export const MONSTER_DEFAULT_FILTER = {
 };
 
 /**
+ * Load the monster filter: URL params take precedence (when `searchParams`
+ * carries filter params — clamped at the boundary via monsterFilterUrl.
+ * paramsToFilter, legacy 'Bookmarked' normalized like the storage path),
+ * then the persisted filter, then the defaults (+ optional initialFilter).
+ * Extracted from the hook's mount initializer (share-link parity load
+ * precedence, 2026-12-12 run 51) so the Back/Forward re-apply hook
+ * (useUrlFilterReapply — sibling-lane filter parity with spells) can share
+ * the SAME URL-precedence loader; the mount path is unchanged.
+ */
+export function loadMonsterFilter(filterKey, searchParams, initialFilter) {
+    // URL params take precedence over the persisted filter (spells
+    // loadSpellFilter precedence). paramsToFilter returns
+    // null when the address bar carries no filter params.
+    if (searchParams) {
+        const fromUrl = paramsToFilter(searchParams, MONSTER_DEFAULT_FILTER);
+        if (fromUrl) {
+            return { ...fromUrl, bookmarked: normalizeBookmarkedFilterValue(fromUrl.bookmarked) };
+        }
+    }
+
+    // Try to load from localStorage on initial mount
+    const savedFilter = getLocalStorageItem(filterKey);
+    if (savedFilter) {
+        try {
+            const sanitized = sanitizeFilter(MONSTER_DEFAULT_FILTER, savedFilter);
+            // Normalize the legacy pre-refactor 'Bookmarked' value to
+            // 'true' (same Bookmarked Only meaning — this lane's pre-
+            // refactor FilterControls persisted the literal) so the
+            // select and showMonster agree; the mount-time save below
+            // persists the normalized value.
+            return { ...sanitized, bookmarked: normalizeBookmarkedFilterValue(sanitized.bookmarked) };
+        } catch (e) {
+            console.error('Failed to parse saved filter:', e);
+        }
+    }
+
+    return { ...MONSTER_DEFAULT_FILTER, ...initialFilter };
+}
+
+/**
  * Monster filter hook that works with the consolidated monster data.
  *
- * Load precedence (share-link parity, 2026-12-12 run 51): URL filter params
- * (when `searchParams` is passed — mount-only load, the accepted scope for
- * the sibling lanes), then the persisted monsterFilter, then the defaults
- * (+ optional initialFilter). The URL path clamps at the boundary via
- * monsterFilterUrl.paramsToFilter and normalizes the legacy 'Bookmarked'
- * value like the storage path.
+ * Mount load precedence lives in the shared loadMonsterFilter (see above).
+ * Back/Forward re-apply of URL filter params is wired at the lane level
+ * (MonsterSearch.jsx — useUrlFilterReapply), mirroring the spells lane.
  *
  * @param {Object} opts
  * @param {Object} [opts.initialFilter] - Override default filter values
@@ -46,35 +83,7 @@ export const MONSTER_DEFAULT_FILTER = {
 export function useMonsterFilter({ initialFilter, searchParams } = {}) {
     const storageKey = LOCAL_STORAGE_KEYS.MONSTER_FILTER;
 
-    const [filter, setFilter] = useState(() => {
-        // URL params take precedence over the persisted filter (spells
-        // loadSpellFilter precedence, mount-only). paramsToFilter returns
-        // null when the address bar carries no filter params.
-        if (searchParams) {
-            const fromUrl = paramsToFilter(searchParams, MONSTER_DEFAULT_FILTER);
-            if (fromUrl) {
-                return { ...fromUrl, bookmarked: normalizeBookmarkedFilterValue(fromUrl.bookmarked) };
-            }
-        }
-
-        // Try to load from localStorage on initial mount
-        const savedFilter = getLocalStorageItem(storageKey);
-        if (savedFilter) {
-            try {
-                const sanitized = sanitizeFilter(MONSTER_DEFAULT_FILTER, savedFilter);
-                // Normalize the legacy pre-refactor 'Bookmarked' value to
-                // 'true' (same Bookmarked Only meaning — this lane's pre-
-                // refactor FilterControls persisted the literal) so the
-                // select and showMonster agree; the mount-time save below
-                // persists the normalized value.
-                return { ...sanitized, bookmarked: normalizeBookmarkedFilterValue(sanitized.bookmarked) };
-            } catch (e) {
-                console.error('Failed to parse saved filter:', e);
-            }
-        }
-
-        return { ...MONSTER_DEFAULT_FILTER, ...initialFilter };
-    });
+    const [filter, setFilter] = useState(() => loadMonsterFilter(storageKey, searchParams, initialFilter));
 
     // Save to localStorage whenever filter changes
     useEffect(() => {

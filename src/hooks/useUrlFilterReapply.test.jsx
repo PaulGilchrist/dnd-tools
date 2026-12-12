@@ -1,0 +1,100 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import { useUrlFilterReapply } from './useUrlFilterReapply';
+
+// Kernel lock for the shared Back/Forward re-apply hook (extracted from the
+// spells-private useUrlFilterReapply, acc4acc, for the sibling lanes' Back-
+// filter parity — 2026-12-12 run-53 backlog). The lane-level contracts are
+// locked by the * .backNavFilter.test.jsx files; this file locks the hook's
+// own mechanics on a minimal two-axis lane config: name (string) + levelMax
+// (numeric — pins the bail-out's String compare against URL-derived numbers
+// and storage-derived strings). No router needed: the hook takes searchParams
+// directly, so the tests drive the location change via rerender.
+const DEFAULTS = { name: '', levelMax: 9 };
+
+const hasFilterParams = vi.fn((searchParams) => searchParams.get('name') !== null);
+const loadFilter = vi.fn((filterKey, searchParams) => ({
+    name: searchParams.get('name') ?? '',
+    levelMax: Number(searchParams.get('levelMax') ?? 9)
+}));
+
+function setup(initialParams) {
+    const setFilter = vi.fn();
+    const { rerender } = renderHook(
+        ({ params }) => useUrlFilterReapply({
+            filterKey: 'qaFilter',
+            searchParams: params,
+            setFilter,
+            hasFilterParams,
+            loadFilter,
+            defaults: DEFAULTS
+        }),
+        { initialProps: { params: initialParams } }
+    );
+    return { setFilter, rerender };
+}
+
+// Apply the functional updater the hook handed to setFilter to `prev` — the
+// bail-out/idempotency contract lives inside the updater.
+const applyUpdater = (setFilter, prev) => setFilter.mock.calls[0][0](prev);
+
+describe('useUrlFilterReapply — shared Back/Forward URL-filter re-apply', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it('stays inert when the URL carries no filter params (the typed-filter path never carries them)', () => {
+        const { setFilter } = setup(new URLSearchParams('index=bear'));
+
+        expect(setFilter).not.toHaveBeenCalled();
+        expect(loadFilter).not.toHaveBeenCalled();
+    });
+
+    it('re-applies the loader-derived filter on a param-carrying URL, passing filterKey through', () => {
+        const { setFilter } = setup(new URLSearchParams('name=zzqx'));
+
+        expect(setFilter).toHaveBeenCalledTimes(1);
+        expect(loadFilter).toHaveBeenCalledWith('qaFilter', expect.any(URLSearchParams));
+        expect(applyUpdater(setFilter, { name: 'stale', levelMax: 9 })).toEqual({ name: 'zzqx', levelMax: 9 });
+    });
+
+    it('equality bail-out: an already-matching filter returns prev by identity (no state/storage churn)', () => {
+        const { setFilter } = setup(new URLSearchParams('name=zzqx'));
+
+        const prev = { name: 'zzqx', levelMax: 9 };
+        expect(applyUpdater(setFilter, prev)).toBe(prev);
+    });
+
+    // The String compare makes URL-derived numbers (9) equal storage-derived
+    // strings ('9') — a mount load must not re-set state just because the
+    // untrusted path produced a different JS type for the same value.
+    it('the bail-out compares field-wise with String(), crossing numeric/string types', () => {
+        const { setFilter } = setup(new URLSearchParams('name=zzqx'));
+
+        const prev = { name: 'zzqx', levelMax: '9' };
+        expect(applyUpdater(setFilter, prev)).toBe(prev);
+    });
+
+    it('re-runs on a location change — a new param-carrying searchParams re-derives (the Back vehicle)', () => {
+        const { setFilter, rerender } = setup(new URLSearchParams('index=bear'));
+        expect(setFilter).not.toHaveBeenCalled();
+
+        rerender({ params: new URLSearchParams('name=gob') });
+
+        expect(setFilter).toHaveBeenCalledTimes(1);
+        expect(applyUpdater(setFilter, { name: '', levelMax: 9 })).toEqual({ name: 'gob', levelMax: 9 });
+    });
+
+    // The documented scope limit (spells bug file): the effect is a no-op
+    // WITHOUT filter params — Forward onto the Reset-stripped entry leaves
+    // the re-applied filter in place instead of re-deriving from storage
+    // (which would fight the typed-filter path).
+    it('stays inert on a param-less location change after a re-apply (no storage re-derive)', () => {
+        const { setFilter, rerender } = setup(new URLSearchParams('name=zzqx'));
+        expect(setFilter).toHaveBeenCalledTimes(1);
+
+        rerender({ params: new URLSearchParams('') });
+
+        expect(setFilter).toHaveBeenCalledTimes(1);
+    });
+});

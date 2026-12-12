@@ -3,9 +3,10 @@ import { useSearchParams } from 'react-router-dom';
 import { useMagicItems } from '../../data/dataServiceHooks';
 import { scrollIntoView } from '../../data/utils';
 import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
+import { useUrlFilterReapply } from '../../hooks/useUrlFilterReapply';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
-import { filterToParams, paramsToFilter, resetUrlParams } from '../../utils/magicItemFilterUrl';
+import { filterToParams, hasFilterParams, paramsToFilter, resetUrlParams } from '../../utils/magicItemFilterUrl';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import EmptyFilterState from '../common/EmptyFilterState';
 import FilterShareRow from '../common/FilterShareRow';
@@ -23,17 +24,16 @@ const defaultFilter = {
     type: 'All'
 };
 
-// Load precedence (share-link parity, 2026-12-12 run 51): URL params
-// (mount-only load — the accepted sibling-lane scope), then the saved
-// filter, then defaults. Both untrusted paths normalize the legacy
-// 'Bookmarked' value to 'true' (Bookmarked Only meaning); the mount-time
-// save persists the normalized value. paramsToFilter clamps the URL name.
-function loadMagicItemsFilter(searchParams) {
+// Load precedence (share-link parity, 2026-12-12 run 51): URL params, then
+// the saved filter, then defaults — shared with the Back/Forward re-apply
+// (useUrlFilterReapply, spells parity). Both untrusted paths normalize the
+// legacy 'Bookmarked' value to 'true'; paramsToFilter clamps the name.
+function loadMagicItemsFilter(filterKey, searchParams) {
     const fromUrl = paramsToFilter(searchParams, defaultFilter);
     if (fromUrl) {
         return { ...fromUrl, bookmarked: normalizeBookmarkedFilterValue(fromUrl.bookmarked) };
     }
-    const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.MAGIC_ITEMS_FILTER);
+    const savedFilter = getLocalStorageItem(filterKey);
     if (savedFilter) {
         try {
             const sanitized = sanitizeFilter(defaultFilter, savedFilter);
@@ -117,7 +117,7 @@ function MagicItems() {
     // Filter state: URL params, then the persisted filter, then defaults
     // (loadMagicItemsFilter — share-link parity). The mount-time save below
     // persists whatever loaded.
-    const [filter, setFilter] = useState(() => loadMagicItemsFilter(searchParams));
+    const [filter, setFilter] = useState(() => loadMagicItemsFilter(filterKey, searchParams));
 
     // Save filter to localStorage whenever it changes
     const saveFilterToStorage = useCallback(() => {
@@ -128,6 +128,9 @@ function MagicItems() {
     useEffect(() => {
         saveFilterToStorage();
     }, [saveFilterToStorage]);
+
+    // Back/Forward onto a filter-param URL re-applies it (shared hook — spells parity).
+    useUrlFilterReapply({ filterKey, searchParams, setFilter, hasFilterParams, loadFilter: loadMagicItemsFilter, defaults: defaultFilter });
 
     // Bookmarked indexes state with localStorage persistence
     const [bookmarkedIndexes, setBookmarkedIndexes] = useState(() => getLocalStorageList(bookmarkedKey));

@@ -4,10 +4,11 @@ import { useEquipment, useWeaponProperties } from '../../data/dataService';
 import { scrollIntoView } from '../../data/utils';
 import { useRuleVersion } from '../../context/RuleVersionContext';
 import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
+import { useUrlFilterReapply } from '../../hooks/useUrlFilterReapply';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter, savedFilterNeedsRewrite } from '../../utils/localStorage';
 import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 import { filterByRuleVersion } from '../../utils/equipmentRuleVersionFilter';
-import { filterToParams, paramsToFilter, resetUrlParams } from '../../utils/equipmentFilterUrl';
+import { filterToParams, hasFilterParams, paramsToFilter, resetUrlParams } from '../../utils/equipmentFilterUrl';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import FilterShareRow from '../common/FilterShareRow';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
@@ -21,18 +22,17 @@ import './EquipmentItems.css';
 
 const DEFAULT_EQUIPMENT_FILTER = { category: 'All', bookmarked: 'All', name: '', property: 'All', range: 'All' };
 
-// Load precedence (share-link parity, 2026-12-12 run 51): URL params
-// (mount-only load — the accepted sibling-lane scope), then the saved
-// filter, then defaults. Both untrusted paths normalize the legacy
-// 'Bookmarked' value to 'true' (Bookmarked Only meaning); the mount-time
-// convergence effect below persists whatever loaded. paramsToFilter clamps
-// the URL name.
-function loadEquipmentFilter(searchParams) {
+// Load precedence (share-link parity, 2026-12-12 run 51): URL params, then
+// the saved filter, then defaults — the mount load AND the Back/Forward
+// re-apply (useUrlFilterReapply, sibling-lane parity with spells) share
+// this loader. Both untrusted paths normalize the legacy 'Bookmarked'
+// value to 'true' (Bookmarked Only meaning); paramsToFilter clamps the name.
+function loadEquipmentFilter(filterKey, searchParams) {
     const fromUrl = paramsToFilter(searchParams, DEFAULT_EQUIPMENT_FILTER);
     if (fromUrl) {
         return { ...fromUrl, bookmarked: normalizeBookmarkedFilterValue(fromUrl.bookmarked) };
     }
-    const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER);
+    const savedFilter = getLocalStorageItem(filterKey);
     if (savedFilter) {
         const sanitized = sanitizeFilter(DEFAULT_EQUIPMENT_FILTER, savedFilter);
         return { ...sanitized, bookmarked: normalizeBookmarkedFilterValue(sanitized.bookmarked) };
@@ -88,10 +88,11 @@ function showEquipmentItem(equipmentItem, filter) {
 function EquipmentItems() {
     const { ruleVersion, setRuleVersion } = useRuleVersion();
     const [searchParams, setSearchParams] = useSearchParams();
+    const filterKey = LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER;
     // Filter state: URL params, then the persisted filter, then defaults
     // (loadEquipmentFilter — share-link parity). The mount-time convergence
     // effect persists whatever loaded.
-    const [filter, setFilter] = useState(() => loadEquipmentFilter(searchParams));
+    const [filter, setFilter] = useState(() => loadEquipmentFilter(filterKey, searchParams));
     const [bookmarkedIndexes, setBookmarkedIndexes] = useState(() => getLocalStorageList(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED));
     const [shownCard, setShownCard] = useState('');
 
@@ -121,7 +122,7 @@ function EquipmentItems() {
     };
 
     const filterChanged = (newFilter) => {
-        setLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER, newFilter);
+        setLocalStorageItem(filterKey, newFilter);
     };
 
     // Process URL index when data is available (moved to effect to avoid setState during render)
@@ -140,13 +141,18 @@ function EquipmentItems() {
             // (parity with Feats.jsx's unconditional seed): persist when
             // nothing is stored or the saved value differs from the cleaned
             // in-memory filter (repairs, bookmarked normalization, dropped
-            // stale keys). Compare-before-write: idempotent.
-            const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER);
+            // stale keys). Compare-before-write: idempotent. Also persists
+            // a Back/Forward re-applied filter (the shared re-apply hook
+            // below changes `filter`, re-running this effect).
+            const savedFilter = getLocalStorageItem(filterKey);
             if (savedFilterNeedsRewrite(savedFilter, filter)) {
-                setLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER, filter);
+                setLocalStorageItem(filterKey, filter);
             }
         }
-    }, [equipmentData, filter, searchParams]);
+    }, [equipmentData, filter, searchParams, filterKey]);
+
+    // Back/Forward onto a filter-param URL re-applies it (shared hook — spells parity).
+    useUrlFilterReapply({ filterKey, searchParams, setFilter, hasFilterParams, loadFilter: loadEquipmentFilter, defaults: DEFAULT_EQUIPMENT_FILTER });
 
     const safeEquipmentData = equipmentData || [];
 
