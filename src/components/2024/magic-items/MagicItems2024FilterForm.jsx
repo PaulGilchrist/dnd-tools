@@ -1,5 +1,10 @@
 import SelectFilter from '../../monsters/SelectFilter';
 import { BOOKMARKED_FILTER_OPTIONS, normalizeBookmarkedFilterValue } from '../../../utils/bookmarkedFilter';
+import {
+    MAGIC_ITEM_RARITY_OPTIONS,
+    MAGIC_ITEM_TYPE_OPTIONS,
+    MAGIC_ITEM_ATTUNEMENT_OPTIONS
+} from '../../../utils/magicItemFilterOptions';
 import { MAX_NAME_LENGTH } from '../../../utils/filterName';
 
 function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
@@ -60,21 +65,20 @@ function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
                 )}
             </div>
 
-            {/* Rarity */}
+            {/* Rarity — vocabulary shared with the URL boundary
+                (magicItemFilterUrl.js) via magicItemFilterOptions.js; the
+                option VALUES are the lowercase rarity strings the data
+                carries (labels are title case for display). */}
             <label htmlFor="rarity" className="col-form-label">Rarity</label>
-            <select 
-                name="rarity" 
+            <select
+                name="rarity"
                 className="form-control"
                 value={filter.rarity ?? 'All'}
                 onChange={handleRarityChange}
             >
-                <option>All</option>
-                <option value="common">Common</option>
-                <option value="uncommon">Uncommon</option>
-                <option value="rare">Rare</option>
-                <option value="very rare">Very Rare</option>
-                <option value="legendary">Legendary</option>
-                <option value="artifact">Artifact</option>
+                {MAGIC_ITEM_RARITY_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
             </select>
 
             {/* Type — options mirror the type vocabulary in magic-items.json
@@ -83,37 +87,29 @@ function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
                 artifact is a rarity, covered by the Rarity dropdown above.
                 MagicItems2024FilterForm.test.jsx locks this list to the data. */}
             <label htmlFor="type" className="col-form-label">Type</label>
-            <select 
-                name="type" 
+            <select
+                name="type"
                 className="form-control"
                 value={filter.type ?? 'All'}
                 onChange={handleTypeChange}
             >
-                <option>All</option>
-                <option value="Wondrous Item">Wondrous Item</option>
-                <option value="Rod">Rod</option>
-                <option value="Staff">Staff</option>
-                <option value="Wand">Wand</option>
-                <option value="Weapon">Weapon</option>
-                <option value="Armor">Armor</option>
-                <option value="Shield">Shield</option>
-                <option value="Potion">Potion</option>
-                <option value="Scroll">Scroll</option>
-                <option value="Ring">Ring</option>
-                <option value="Amulet">Amulet</option>
+                {MAGIC_ITEM_TYPE_OPTIONS.map((option) => (
+                    <option key={option} value={option}>{option}</option>
+                ))}
             </select>
 
-            {/* Attunement */}
+            {/* Attunement — vocabulary shared with the URL boundary via
+                magicItemFilterOptions.js (literal text values, NOT true/false). */}
             <label htmlFor="attunement" className="col-form-label">Attunement</label>
-            <select 
-                name="attunement" 
+            <select
+                name="attunement"
                 className="form-control"
                 value={filter.attunement ?? 'All'}
                 onChange={handleAttunementChange}
             >
-                <option>All</option>
-                <option>Required</option>
-                <option>Not Required</option>
+                {MAGIC_ITEM_ATTUNEMENT_OPTIONS.map((option) => (
+                    <option key={option} value={option}>{option}</option>
+                ))}
             </select>
 
             {/* Bookmarked — shares the monster lane's option set (All /

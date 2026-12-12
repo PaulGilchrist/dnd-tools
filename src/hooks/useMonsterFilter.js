@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../utils/localStorage';
 import { normalizeBookmarkedFilterValue } from '../utils/bookmarkedFilter';
 import { parseChallengeRating } from '../utils/monsterUtils';
+import { paramsToFilter } from '../utils/monsterFilterUrl';
 
 // Exported so lanes can reset to the canonical defaults — e.g. the
 // deep-link "reveal" action in MonsterSearch.
@@ -28,14 +29,34 @@ export const MONSTER_DEFAULT_FILTER = {
 /**
  * Monster filter hook that works with the consolidated monster data.
  *
+ * Load precedence (share-link parity, 2026-12-12 run 51): URL filter params
+ * (when `searchParams` is passed — mount-only load, the accepted scope for
+ * the sibling lanes), then the persisted monsterFilter, then the defaults
+ * (+ optional initialFilter). The URL path clamps at the boundary via
+ * monsterFilterUrl.paramsToFilter and normalizes the legacy 'Bookmarked'
+ * value like the storage path.
+ *
  * @param {Object} opts
- * @param {Object} opts.initialFilter - Override default filter values
+ * @param {Object} [opts.initialFilter] - Override default filter values
+ * @param {URLSearchParams} [opts.searchParams] - The lane's router search
+ *   params; when present and carrying filter params, they take precedence
+ *   over the persisted filter on mount
  * @returns {{ filter: Object, setFilter: Function, updateFilter: Function, showMonster: Function }}
  */
-export function useMonsterFilter({ initialFilter } = {}) {
+export function useMonsterFilter({ initialFilter, searchParams } = {}) {
     const storageKey = LOCAL_STORAGE_KEYS.MONSTER_FILTER;
 
     const [filter, setFilter] = useState(() => {
+        // URL params take precedence over the persisted filter (spells
+        // loadSpellFilter precedence, mount-only). paramsToFilter returns
+        // null when the address bar carries no filter params.
+        if (searchParams) {
+            const fromUrl = paramsToFilter(searchParams, MONSTER_DEFAULT_FILTER);
+            if (fromUrl) {
+                return { ...fromUrl, bookmarked: normalizeBookmarkedFilterValue(fromUrl.bookmarked) };
+            }
+        }
+
         // Try to load from localStorage on initial mount
         const savedFilter = getLocalStorageItem(storageKey);
         if (savedFilter) {

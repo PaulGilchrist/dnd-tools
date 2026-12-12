@@ -1,5 +1,6 @@
-/* Spells browser share-link row (Plan 03, item 6) */
-.spell-share {
+/* Filter-lane share-link row (FilterShareRow — extracted from the spells
+   lane's .spell-share row, Plan 03 item 6, for share-affordance parity). */
+.filter-share {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -9,14 +10,14 @@
     padding-left: 5px;
 }
 
-.spell-share-copied {
+.filter-share-copied {
     color: var(--color-header);
     font-size: 0.875rem;
 }
 
 /* Manual-copy fallback row shown when the clipboard write is denied:
-   wraps to its own line under the share row (flex-wrap on .spell-share). */
-.spell-share-fallback {
+   wraps to its own line under the share row (flex-wrap on .filter-share). */
+.filter-share-fallback {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -24,13 +25,13 @@
     min-width: 0;
 }
 
-.spell-share-failed {
+.filter-share-failed {
     color: var(--color-header);
     font-size: 0.875rem;
     white-space: nowrap;
 }
 
-.spell-share-fallback-input {
+.filter-share-fallback-input {
     flex: 1 1 auto;
     min-width: 0;
 }

@@ -7,7 +7,9 @@ import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter, savedFilterNeedsRewrite } from '../../utils/localStorage';
 import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 import { filterByRuleVersion } from '../../utils/equipmentRuleVersionFilter';
+import { filterToParams, paramsToFilter, resetUrlParams } from '../../utils/equipmentFilterUrl';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
+import FilterShareRow from '../common/FilterShareRow';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import EmptyFilterState from '../common/EmptyFilterState';
 import StateMessage from '../common/StateMessage';
@@ -18,6 +20,36 @@ import EquipmentItemList from './EquipmentItemList';
 import './EquipmentItems.css';
 
 const DEFAULT_EQUIPMENT_FILTER = { category: 'All', bookmarked: 'All', name: '', property: 'All', range: 'All' };
+
+// Load precedence (share-link parity, 2026-12-12 run 51): URL params
+// (mount-only load — the accepted sibling-lane scope), then the saved
+// filter, then defaults. Both untrusted paths normalize the legacy
+// 'Bookmarked' value to 'true' (Bookmarked Only meaning); the mount-time
+// convergence effect below persists whatever loaded. paramsToFilter clamps
+// the URL name.
+function loadEquipmentFilter(searchParams) {
+    const fromUrl = paramsToFilter(searchParams, DEFAULT_EQUIPMENT_FILTER);
+    if (fromUrl) {
+        return { ...fromUrl, bookmarked: normalizeBookmarkedFilterValue(fromUrl.bookmarked) };
+    }
+    const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER);
+    if (savedFilter) {
+        const sanitized = sanitizeFilter(DEFAULT_EQUIPMENT_FILTER, savedFilter);
+        return { ...sanitized, bookmarked: normalizeBookmarkedFilterValue(sanitized.bookmarked) };
+    }
+    return { ...DEFAULT_EQUIPMENT_FILTER };
+}
+
+// Canonical-defaults reset (deep-link Reveal + filter-empty Reset button)
+// with the URL filter-param strip (spells resetSpellFilters parity). This
+// lane persists filters through onFilterChange (not an effect), so the
+// user-initiated reset must write through explicitly.
+function resetEquipmentFilters(setFilter, filterChanged, setSearchParams, searchParams) {
+    const nextFilter = { ...DEFAULT_EQUIPMENT_FILTER };
+    setFilter(nextFilter);
+    filterChanged(nextFilter);
+    resetUrlParams(setSearchParams, searchParams);
+}
 
 // Extracted: Equipment item filtering logic
 function showEquipmentItem(equipmentItem, filter) {
@@ -55,20 +87,13 @@ function showEquipmentItem(equipmentItem, filter) {
 
 function EquipmentItems() {
     const { ruleVersion, setRuleVersion } = useRuleVersion();
-    const [filter, setFilter] = useState(() => {
-        const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER);
-        if (savedFilter) {
-            const sanitized = sanitizeFilter ? sanitizeFilter(DEFAULT_EQUIPMENT_FILTER, savedFilter) : savedFilter;
-            // Normalize the legacy pre-refactor 'Bookmarked' value to 'true'
-            // (same Bookmarked Only meaning) so the select and the predicate
-            // agree; the mount-time effect below persists the normalized value.
-            return { ...sanitized, bookmarked: normalizeBookmarkedFilterValue(sanitized.bookmarked) };
-        }
-        return { ...DEFAULT_EQUIPMENT_FILTER };
-    });
+    const [searchParams, setSearchParams] = useSearchParams();
+    // Filter state: URL params, then the persisted filter, then defaults
+    // (loadEquipmentFilter — share-link parity). The mount-time convergence
+    // effect persists whatever loaded.
+    const [filter, setFilter] = useState(() => loadEquipmentFilter(searchParams));
     const [bookmarkedIndexes, setBookmarkedIndexes] = useState(() => getLocalStorageList(LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED));
     const [shownCard, setShownCard] = useState('');
-    const [searchParams, setSearchParams] = useSearchParams();
 
     // Fetch data
     const { data: equipmentData, loading: equipmentLoading, error: equipmentError, retry: retryEquipmentData } = useEquipment();
@@ -155,14 +180,10 @@ function EquipmentItems() {
     // resets the filters, so a second reset affordance would compete with it.
     const showHiddenTargetNotice = !versionGatedTarget && Boolean(hiddenTarget);
 
-    // Canonical-defaults reset (deep-link Reveal + filter-empty Reset button).
-    const resetFilters = () => {
-        const nextFilter = { ...DEFAULT_EQUIPMENT_FILTER };
-        setFilter(nextFilter);
-        // This lane persists filters through onFilterChange (not an effect),
-        // so the user-initiated reset must write through explicitly.
-        filterChanged(nextFilter);
-    };
+    // Canonical-defaults reset (deep-link Reveal + filter-empty Reset button)
+    // with the URL filter-param strip (resetEquipmentFilters — spells
+    // parity); the write-through persists it.
+    const resetFilters = () => resetEquipmentFilters(setFilter, filterChanged, setSearchParams, searchParams);
 
     const revealHiddenTarget = () => {
         resetFilters();
@@ -213,6 +234,9 @@ function EquipmentItems() {
                 setFilter={setFilter}
                 onFilterChange={filterChanged}
             />
+
+            {/* Share row — the common FilterShareRow (spells parity). */}
+            <FilterShareRow filter={filter} toParams={filterToParams} />
 
             <WeaponPropertyDescription
                 category={filter.category}

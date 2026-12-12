@@ -542,7 +542,7 @@ describe('Spells — copy link feedback', () => {
   it('marks the share row no-print so interactive chrome stays out of print output', () => {
     const { container } = render(spellsElement());
 
-    expect(container.querySelector('.spell-share')).toHaveClass('no-print');
+    expect(container.querySelector('.filter-share')).toHaveClass('no-print');
   });
 });
 

@@ -1,19 +1,13 @@
 import { sanitizeFilter } from './localStorage';
 import { clampFilterName } from './filterName';
 import { CASTING_TIME_OPTIONS, CLASS_OPTIONS, STATUS_OPTIONS } from './spellFilterOptions';
-import { BOOKMARKED_FILTER_OPTIONS } from './bookmarkedFilter';
+import { BOOKMARKED_PARAM_VALUES } from './bookmarkedFilter';
 
 // Filter fields that can round-trip through the URL (Plan 03, item 6).
 // 'bookmarked' joins with the spells lane's bookmark-filter parity work
 // (2026-12-11): the share row carries the same 3-option axis the sibling
 // lanes' filter forms expose; the lane normalizes legacy values on load.
 const FILTER_PARAM_KEYS = ['name', 'class', 'levelMin', 'levelMax', 'castingTime', 'status', 'bookmarked'];
-
-// Bookmarked URL vocabulary: the shared 3-option values (All/'true'/'false')
-// PLUS the legacy 'Bookmarked' literal, which the lane's load path owns
-// normalizing to 'true' (same Bookmarked Only meaning — 2026-12-10 contract).
-// Passing it through here keeps that normalization reachable from a URL.
-const BOOKMARKED_PARAM_VALUES = [...BOOKMARKED_FILTER_OPTIONS.map((option) => option.value), 'Bookmarked'];
 
 /**
  * Clamp an enum-valued filter param to the lane's known vocabulary. An unknown
@@ -27,7 +21,7 @@ const BOOKMARKED_PARAM_VALUES = [...BOOKMARKED_FILTER_OPTIONS.map((option) => op
  * @param {*} fallback - the lane default for this axis
  * @returns {*} value when it is in the vocabulary, otherwise fallback
  */
-function clampEnumParam(value, options, fallback) {
+export function clampEnumParam(value, options, fallback) {
     return options.includes(value) ? value : fallback;
 }
 

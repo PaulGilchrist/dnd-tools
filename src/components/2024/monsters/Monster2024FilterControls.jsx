@@ -1,41 +1,16 @@
 import SelectFilter from '../../../components/monsters/SelectFilter';
 import NameInput from '../../../components/monsters/NameInput';
+import { BOOKMARKED_FILTER_OPTIONS } from '../../../utils/bookmarkedFilter';
+import { MONSTER_SIZE_OPTIONS, MONSTER_TYPE_OPTIONS } from '../../../utils/monsterFilterOptions';
 
-// Size options for 2024 monsters
-const SIZE_OPTIONS = [
-    { value: 'All', label: 'All Sizes' },
-    { value: 'Tiny', label: 'Tiny' },
-    { value: 'Small', label: 'Small' },
-    { value: 'Medium', label: 'Medium' },
-    { value: 'Large', label: 'Large' },
-    { value: 'Huge', label: 'Huge' },
-    { value: 'Gargantuan', label: 'Gargantuan' }
-];
-
-// Type options for monsters — the vocabulary must cover every `type` value in
-// the consolidated monsters.json (the useMonsterFilter predicate is a
-// case-insensitive exact match). Swarm joined on 2026-12-11 with the upstream
-// normalization of "swarm of Tiny beasts" into "Swarm" (dnd-tools QA
-// bug-monster-type-filter-vocabulary); drift is locked two-way by
-// Monster2024FilterControls.typeVocabulary.test.jsx.
-const TYPE_OPTIONS = [
-    { value: 'All', label: 'All Types' },
-    { value: 'Aberration', label: 'Aberration' },
-    { value: 'Beast', label: 'Beast' },
-    { value: 'Celestial', label: 'Celestial' },
-    { value: 'Construct', label: 'Construct' },
-    { value: 'Dragon', label: 'Dragon' },
-    { value: 'Elemental', label: 'Elemental' },
-    { value: 'Fey', label: 'Fey' },
-    { value: 'Fiend', label: 'Fiend' },
-    { value: 'Giant', label: 'Giant' },
-    { value: 'Humanoid', label: 'Humanoid' },
-    { value: 'Monstrosity', label: 'Monstrosity' },
-    { value: 'Ooze', label: 'Ooze' },
-    { value: 'Plant', label: 'Plant' },
-    { value: 'Swarm', label: 'Swarm' },
-    { value: 'Undead', label: 'Undead' }
-];
+// The Size/Type option vocabularies are shared with the URL boundary
+// (monsterFilterUrl.js paramsToFilter clamps) via monsterFilterOptions.js —
+// the form and the clamps cannot drift. The type vocabulary must cover every
+// `type` value in the consolidated monsters.json (the useMonsterFilter
+// predicate is a case-insensitive exact match). Swarm joined on 2026-12-11
+// with the upstream normalization of "swarm of Tiny beasts" into "Swarm"
+// (dnd-tools QA bug-monster-type-filter-vocabulary); drift is locked two-way
+// by Monster2024FilterControls.typeVocabulary.test.jsx.
 
 /**
  * Monster2024FilterControls component - Filter controls for 2024 monsters
@@ -89,7 +64,7 @@ function Monster2024FilterControls({ filter, updateFilter }) {
                 label="Size"
                 name="size"
                 value={filter.size ?? 'All'}
-                options={SIZE_OPTIONS}
+                options={MONSTER_SIZE_OPTIONS}
                 onChange={handleSizeChange}
             />
 
@@ -98,7 +73,7 @@ function Monster2024FilterControls({ filter, updateFilter }) {
                 label="Type"
                 name="type"
                 value={filter.type ?? 'All'}
-                options={TYPE_OPTIONS}
+                options={MONSTER_TYPE_OPTIONS}
                 onChange={handleTypeChange}
             />
 
@@ -168,16 +143,14 @@ function Monster2024FilterControls({ filter, updateFilter }) {
                 </div>
             </div>
 
-            {/* Bookmarked */}
+            {/* Bookmarked — the shared 3-option vocabulary (bookmarkedFilter.js)
+                the sibling lanes' forms render from, so the URL-boundary
+                bookmarked clamp cannot drift from this select. */}
             <SelectFilter
                 label="Bookmarked"
                 name="bookmarked"
                 value={filter.bookmarked ?? 'All'}
-                options={[
-                    { value: 'All', label: 'All' },
-                    { value: 'true', label: 'Bookmarked Only' },
-                    { value: 'false', label: 'Not Bookmarked' }
-                ]}
+                options={BOOKMARKED_FILTER_OPTIONS}
                 onChange={handleBookmarkedChange}
             />
         </>

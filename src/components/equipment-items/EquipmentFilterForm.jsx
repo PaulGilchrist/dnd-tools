@@ -1,5 +1,10 @@
 import SelectFilter from '../monsters/SelectFilter';
 import { BOOKMARKED_FILTER_OPTIONS, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
+import {
+    EQUIPMENT_CATEGORY_OPTIONS,
+    EQUIPMENT_RANGE_OPTIONS,
+    EQUIPMENT_PROPERTY_OPTIONS
+} from '../../utils/equipmentFilterOptions';
 import { MAX_NAME_LENGTH } from '../../utils/filterName';
 
 function EquipmentFilterForm({ filter, setFilter, onFilterChange }) {
@@ -63,37 +68,33 @@ function EquipmentFilterForm({ filter, setFilter, onFilterChange }) {
                 )}
             </div>
 
-            {/* Category */}
+            {/* Category — vocabulary shared with the URL boundary
+                (equipmentFilterUrl.js) via equipmentFilterOptions.js. */}
             <label htmlFor="category" className="col-form-label">Category</label>
-            <select 
-                name="category" 
+            <select
+                name="category"
                 className="form-control"
                 value={filter.category ?? 'All'}
                 onChange={handleCategoryChange}
             >
-                <option>All</option>
-                <option>Adventuring Gear</option>
-                <option>Armor</option>
-                <option>Material</option>
-                <option>Mounts and Vehicles</option>
-                <option>Property</option>
-                <option>Tools</option>
-                <option>Weapon</option>
+                {EQUIPMENT_CATEGORY_OPTIONS.map((option) => (
+                    <option key={option} value={option}>{option}</option>
+                ))}
             </select>
 
             {/* Range (only for weapons) */}
             {filter.category === 'Weapon' && (
                 <>
                     <label htmlFor="range" className="col-form-label">Range</label>
-                    <select 
-                        name="range" 
+                    <select
+                        name="range"
                         className="form-control"
                         value={filter.range ?? 'All'}
                         onChange={handleRangeChange}
                     >
-                        <option>All</option>
-                        <option>Melee</option>
-                        <option>Ranged</option>
+                        {EQUIPMENT_RANGE_OPTIONS.map((option) => (
+                            <option key={option} value={option}>{option}</option>
+                        ))}
                     </select>
                 </>
             )}
@@ -107,24 +108,15 @@ function EquipmentFilterForm({ filter, setFilter, onFilterChange }) {
             {filter.category === 'Weapon' && (
                 <>
                     <label htmlFor="property" className="col-form-label">Property</label>
-                    <select 
-                        name="property" 
+                    <select
+                        name="property"
                         className="form-control"
                         value={filter.property ?? 'All'}
                         onChange={handlePropertyChange}
                     >
-                        <option>All</option>
-                        <option>Ammunition</option>
-                        <option>Finesse</option>
-                        <option>Heavy</option>
-                        <option>Light</option>
-                        <option>Loading</option>
-                        <option>Monk</option>
-                        <option>Reach</option>
-                        <option>Special</option>
-                        <option>Thrown</option>
-                        <option>Two-Handed</option>
-                        <option>Versatile</option>
+                        {EQUIPMENT_PROPERTY_OPTIONS.map((option) => (
+                            <option key={option} value={option}>{option}</option>
+                        ))}
                     </select>
                 </>
             )}

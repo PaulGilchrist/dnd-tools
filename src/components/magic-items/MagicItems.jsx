@@ -5,8 +5,10 @@ import { scrollIntoView } from '../../data/utils';
 import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
+import { filterToParams, paramsToFilter, resetUrlParams } from '../../utils/magicItemFilterUrl';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import EmptyFilterState from '../common/EmptyFilterState';
+import FilterShareRow from '../common/FilterShareRow';
 import StateMessage from '../common/StateMessage';
 import MagicItemCard from '../common/MagicItemCard';
 import MagicItemSections from '../common/MagicItemSections';
@@ -20,6 +22,36 @@ const defaultFilter = {
     rarity: 'All',
     type: 'All'
 };
+
+// Load precedence (share-link parity, 2026-12-12 run 51): URL params
+// (mount-only load — the accepted sibling-lane scope), then the saved
+// filter, then defaults. Both untrusted paths normalize the legacy
+// 'Bookmarked' value to 'true' (Bookmarked Only meaning); the mount-time
+// save persists the normalized value. paramsToFilter clamps the URL name.
+function loadMagicItemsFilter(searchParams) {
+    const fromUrl = paramsToFilter(searchParams, defaultFilter);
+    if (fromUrl) {
+        return { ...fromUrl, bookmarked: normalizeBookmarkedFilterValue(fromUrl.bookmarked) };
+    }
+    const savedFilter = getLocalStorageItem(LOCAL_STORAGE_KEYS.MAGIC_ITEMS_FILTER);
+    if (savedFilter) {
+        try {
+            const sanitized = sanitizeFilter(defaultFilter, savedFilter);
+            return { ...sanitized, bookmarked: normalizeBookmarkedFilterValue(sanitized.bookmarked) };
+        } catch (e) {
+            console.error('Error parsing saved filter:', e);
+        }
+    }
+    return { ...defaultFilter };
+}
+
+// Canonical-defaults reset (deep-link Reveal + filter-empty Reset button)
+// with the URL filter-param strip (spells resetSpellFilters parity); the
+// change-save effect persists it.
+function resetMagicItemFilters(setFilter, setSearchParams, searchParams) {
+    setFilter({ ...defaultFilter });
+    resetUrlParams(setSearchParams, searchParams);
+}
 
 // Filter predicate — handles both 5e and 2024 item shapes. Module-level
 // (filter passed in) like the equipment lane's showEquipmentItem, to keep
@@ -82,23 +114,10 @@ function MagicItems() {
     const filterKey = LOCAL_STORAGE_KEYS.MAGIC_ITEMS_FILTER;
     const bookmarkedKey = LOCAL_STORAGE_KEYS.MAGIC_ITEMS_BOOKMARKED;
 
-    // Filter state with version-aware localStorage persistence
-    const [filter, setFilter] = useState(() => {
-        const savedFilter = getLocalStorageItem(filterKey);
-        if (savedFilter) {
-            try {
-                const sanitized = sanitizeFilter(defaultFilter, savedFilter);
-                // Normalize the legacy pre-refactor 'Bookmarked' value to
-                // 'true' (same Bookmarked Only meaning) so the select and
-                // the predicate agree; the mount-time save below persists
-                // the normalized value.
-                return { ...sanitized, bookmarked: normalizeBookmarkedFilterValue(sanitized.bookmarked) };
-            } catch (e) {
-                console.error('Error parsing saved filter:', e);
-            }
-        }
-        return { ...defaultFilter };
-    });
+    // Filter state: URL params, then the persisted filter, then defaults
+    // (loadMagicItemsFilter — share-link parity). The mount-time save below
+    // persists whatever loaded.
+    const [filter, setFilter] = useState(() => loadMagicItemsFilter(searchParams));
 
     // Save filter to localStorage whenever it changes
     const saveFilterToStorage = useCallback(() => {
@@ -168,9 +187,9 @@ function MagicItems() {
     // changed on load — only when the user clicks Reveal.
     const hiddenTarget = useHiddenDeepLinkTarget(processedItems.index, magicItems, (item) => showMagicItem(item, filter));
 
-    // Canonical-defaults reset (deep-link Reveal + filter-empty Reset button);
-    // the change-save effect persists it.
-    const resetFilters = () => setFilter({ ...defaultFilter });
+    // Canonical-defaults reset + URL filter-param strip (resetMagicItemFilters
+    // — spells parity); the change-save effect persists it.
+    const resetFilters = () => resetMagicItemFilters(setFilter, setSearchParams, searchParams);
 
     const revealHiddenTarget = () => {
         resetFilters();
@@ -237,6 +256,9 @@ function MagicItems() {
                 filter={filter}
                 setFilter={setFilter}
             />
+
+            {/* Share row — the common FilterShareRow (spells parity). */}
+            <FilterShareRow filter={filter} toParams={filterToParams} />
 
             {hiddenTarget && (
                 <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />

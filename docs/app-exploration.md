@@ -180,6 +180,4 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **(2026-12-12, run 51) Share-link affordance is spells-only.** The `.spell-share` Copy-link row exists solely on the spells lane; monsters/magic-items/equipment persist their filters to localStorage but offer no shareable-URL affordance, so a configured filter set cannot be sent to another player on those lanes. Spells is also the only lane that LOADS filters from URL params (`loadSpellFilter(filterKey, searchParams)`), so parity is not a copy-the-button job: the three sibling lanes would need URL-param loading in their filter hooks (behind the same sanitize/vocabulary boundary the spells lane uses — `paramsToFilter` + `ad7bc95`-style enum clamps) plus the `hasFilterParams`/`stripFilterParams` cleanup on Reset/Reveal (`src/utils/filterUrl.js` already keys both on `FILTER_PARAM_KEYS`). Suggested approach: extract the share row into a common component, add a per-lane `FILTER_PARAM_KEYS` + paramsToFilter wiring to `useMonsterFilter`/`useMagicItemsFilter`/the equipment filter state, reuse `filterToParams`. Non-blocking — every existing lane works as designed; this is an affordance-parity gap across similar screens.
-
 

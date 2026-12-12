@@ -8,7 +8,9 @@ import { useMonsters } from '../../data/dataServiceHooks';
 import { scrollIntoView } from '../../data/utils';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import EmptyFilterState from '../common/EmptyFilterState';
+import FilterShareRow from '../common/FilterShareRow';
 import StateMessage from '../common/StateMessage';
+import { filterToParams, resetUrlParams } from '../../utils/monsterFilterUrl';
 import Monster2024List from '../2024/monsters/Monster2024List';
 import Monster2024FilterForm from '../2024/monsters/Monster2024FilterForm';
 import Monster2024FilterControls from '../2024/monsters/Monster2024FilterControls';
@@ -55,8 +57,9 @@ function MonsterSearch() {
         }
     }, [shownCard, monstersLoading]);
 
-    // Use custom hooks for filter and bookmark logic
-    const { filter, setFilter, updateFilter, showMonster } = useMonsterFilter();
+    // Use custom hooks for filter and bookmark logic. searchParams feeds the
+    // hook's URL-first mount load (share-link parity, 2026-12-12 run 51).
+    const { filter, setFilter, updateFilter, showMonster } = useMonsterFilter({ searchParams });
     const { updateMonstersWithBookmarks, handleBookmarkChange } = useMonsterBookmarks();
 
     const monstersWithBookmarks = updateMonstersWithBookmarks(monstersData || []);
@@ -80,13 +83,23 @@ function MonsterSearch() {
             ),
             xpMax: Math.max(MONSTER_DEFAULT_FILTER.xpMax, hiddenTarget.xp || 0),
         });
+        // The reset also strips the URL's filter params (spells
+        // resetSpellFilters parity — a reload must not re-apply the hiding
+        // params); ?index= survives, and a typed-filter reveal skips the URL
+        // write entirely (no-churn guard).
+        resetUrlParams(setSearchParams, searchParams);
         requestAnimationFrame(() => scrollIntoView(shownCard));
     };
 
     // Canonical-defaults reset for the filter-empty state's Reset button
     // (the hook's change effect persists it). The deep-link Reveal above
-    // uses a widened reset instead — it must uncover the target.
-    const resetFilters = () => setFilter({ ...MONSTER_DEFAULT_FILTER });
+    // uses a widened reset instead — it must uncover the target. Both strip
+    // the URL's filter params (hasFilterParams-guarded — no history churn
+    // on the typed-filter path).
+    const resetFilters = () => {
+        setFilter({ ...MONSTER_DEFAULT_FILTER });
+        resetUrlParams(setSearchParams, searchParams);
+    };
 
     const expandCard = (index, expanded) => {
         if (expanded) {
@@ -129,6 +142,10 @@ function MonsterSearch() {
             <Monster2024FilterForm>
                 <Monster2024FilterControls filter={filter} updateFilter={updateFilter} />
             </Monster2024FilterForm>
+
+            {/* Share row — the common FilterShareRow (spells parity): copies
+                the lane's shareable URL built from the active filter. */}
+            <FilterShareRow filter={filter} toParams={filterToParams} />
 
             {hiddenTarget && (
                 <DeepLinkHiddenNotice targetName={hiddenTarget.name} onReveal={revealHiddenTarget} />

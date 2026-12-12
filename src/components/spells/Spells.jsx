@@ -15,11 +15,10 @@ import EmptyFilterState from '../common/EmptyFilterState';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import { useBookmarks } from '../../hooks/useBookmarks';
-import { useCopyLink } from '../../hooks/useCopyLink';
-import { paramsToFilter, normalizeNameParam, hasFilterParams, stripFilterParams } from '../../utils/filterUrl';
+import FilterShareRow from '../common/FilterShareRow';
+import { filterToParams, paramsToFilter, normalizeNameParam, hasFilterParams, stripFilterParams } from '../../utils/filterUrl';
 import { clampFilterName } from '../../utils/filterName';
 import { normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
-import './Spells.css';
 
 const DEFAULT_SPELL_FILTER = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All', bookmarked: 'All' };
 
@@ -171,11 +170,6 @@ function Spells() {
         requestAnimationFrame(() => scrollIntoView(shownCard));
     };
 
-    // Share-row copy state extracted to useCopyLink (component sits at the
-    // max-lines-per-function cap): "Link copied" status (2s) plus the
-    // manual-copy fallback URL when a clipboard write is denied.
-    const { copied, copyFailedUrl, copyLink } = useCopyLink(filter);
-
     const expandCard = (index, expanded) => {
         if (expanded) {
             setSearchParams({ index });
@@ -239,27 +233,10 @@ function Spells() {
             </div>
             <SpellFilter filter={filter} onFilterChange={setFilter} />
 
-            <div className="spell-share no-print">
-                <button type="button" className="btn btn-sm btn-outline-primary" onClick={copyLink}>
-                    <i className="fa-solid fa-link" aria-hidden="true"></i> Copy link
-                </button>
-                {copied && <span className="spell-share-copied" role="status">Link copied</span>}
-                {copyFailedUrl && (
-                    <div className="spell-share-fallback">
-                        <span className="spell-share-failed" role="status">
-                            Couldn&apos;t copy the link — copy it manually:
-                        </span>
-                        <input
-                            type="text"
-                            readOnly
-                            className="form-control form-control-sm spell-share-fallback-input"
-                            value={copyFailedUrl}
-                            aria-label="Link to copy manually"
-                            onFocus={(e) => e.target.select()}
-                        />
-                    </div>
-                )}
-            </div>
+            {/* Share row extracted to the common FilterShareRow (share-affordance
+                parity across the filter lanes): Copy-link + "Link copied" status
+                + the manual-copy fallback when a clipboard write is denied. */}
+            <FilterShareRow filter={filter} toParams={filterToParams} />
 
             {versionGatedTarget ? (
                 <VersionGatedContentNotice
