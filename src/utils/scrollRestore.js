@@ -9,7 +9,13 @@
 // roster that mounts LATE (false stability during the loading phase) resets
 // the counters and re-triggers the settle-and-restore cycle. When the new
 // roster is genuinely shorter, the browser clamps the restored position to
-// the new document's maxScrollY (scrollHeight - innerHeight).
+// the new document's maxScrollY (scrollHeight - innerHeight). The restore
+// itself is an instant jump (`behavior: 'instant'`): by the time it fires the
+// document has already swapped, and Bootstrap's root `scroll-behavior: smooth`
+// would otherwise animate a ~1.5–2s glide through unrelated content (run-35
+// QA) — reading as navigation rather than restoration. The deep-link landing
+// path (src/data/utils.js `scrollIntoView`) keeps smooth behavior: that one
+// IS a navigation.
 
 const DEFAULTS = {
     pollMs: 150,     // interval between document-height reads
@@ -65,14 +71,14 @@ export function restoreScrollAfterSettle(targetY, overrides = {}) {
 
         if (polls >= maxPolls) {
             if (!restored) {
-                window.scrollTo(0, targetY);
+                window.scrollTo({ top: targetY, behavior: 'instant' });
             }
             finish();
             return;
         }
         if (!restored) {
             if (stableReads >= stableRequired) {
-                window.scrollTo(0, targetY);
+                window.scrollTo({ top: targetY, behavior: 'instant' });
                 restored = true;
             }
         } else if (stableReads >= stableRequired + confirmRequired) {

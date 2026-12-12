@@ -128,6 +128,4 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **Version-toggle scroll restore ANIMATES instead of jumping** (2026-12-11 run 35): `restoreScrollAfterSettle` (`src/utils/scrollRestore.js`) calls bare `window.scrollTo(0, targetY)`, which Bootstrap's root `scroll-behavior: smooth` turns into a ~1.5–2s glide from the clamped 0 back to the captured position (observed on every toggle probe: 0 → 419 → 3144 → 4263.5 → … → 5000). For a reading-position RESTORE — the document content already swapped; the viewport gliding through unrelated content reads as navigation rather than restoration. Suggested approach: `window.scrollTo({ top: targetY, behavior: 'instant' })` in the restore call (the deep-link landing effect can keep smooth behavior — it IS a navigation). Non-blocking UX friction; the restore contract itself is fully functional (7/7 probe classes green, run 35).
-
 

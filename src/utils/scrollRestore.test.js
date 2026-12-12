@@ -24,10 +24,11 @@ describe('restoreScrollAfterSettle', () => {
         scrollY = 0;
         Object.defineProperty(window, 'scrollY', { configurable: true, get: () => scrollY });
         Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 });
-        // The browser clamps scrollTo to maxScrollY = scrollHeight - innerHeight.
-        window.scrollTo = vi.fn((x, y) => {
+        // The browser clamps scrollTo to maxScrollY = scrollHeight - innerHeight;
+        // the mock mirrors the object form ({ top, behavior }) the utility sends.
+        window.scrollTo = vi.fn(({ top }) => {
             const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-            scrollY = Math.min(y, maxScroll);
+            scrollY = Math.min(top, maxScroll);
         });
     });
 
@@ -47,7 +48,7 @@ describe('restoreScrollAfterSettle', () => {
 
         // Third equal read → restore (the browser lands it unclamped here).
         vi.advanceTimersByTime(100);
-        expect(window.scrollTo).toHaveBeenLastCalledWith(0, 5000);
+        expect(window.scrollTo).toHaveBeenLastCalledWith({ top: 5000, behavior: 'instant' });
         expect(scrollY).toBe(5000);
     });
 
@@ -70,7 +71,7 @@ describe('restoreScrollAfterSettle', () => {
         restoreScrollAfterSettle(5000, TUNING);
         vi.advanceTimersByTime(TUNING.pollMs * 15);
 
-        expect(window.scrollTo).toHaveBeenLastCalledWith(0, 5000);
+        expect(window.scrollTo).toHaveBeenLastCalledWith({ top: 5000, behavior: 'instant' });
         expect(scrollY).toBe(1232);
     });
 
@@ -83,7 +84,7 @@ describe('restoreScrollAfterSettle', () => {
 
         setDocumentHeight(30000); // the real roster mounts — height changes
         vi.advanceTimersByTime(500); // re-settle → restore #2 lands the target
-        expect(window.scrollTo).toHaveBeenLastCalledWith(0, 5000);
+        expect(window.scrollTo).toHaveBeenLastCalledWith({ top: 5000, behavior: 'instant' });
         expect(scrollY).toBe(5000);
     });
 
@@ -107,6 +108,6 @@ describe('restoreScrollAfterSettle', () => {
         restoreScrollAfterSettle(5000, TUNING);
         vi.advanceTimersByTime(TUNING.pollMs * (TUNING.maxPolls + 1));
 
-        expect(window.scrollTo).toHaveBeenLastCalledWith(0, 5000);
+        expect(window.scrollTo).toHaveBeenLastCalledWith({ top: 5000, behavior: 'instant' });
     });
 });

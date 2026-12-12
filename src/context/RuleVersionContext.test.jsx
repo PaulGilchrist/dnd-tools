@@ -169,9 +169,9 @@ describe('RuleVersionContext', () => {
                 configurable: true,
                 get: () => 30000,
             });
-            window.scrollTo = vi.fn((x, y) => {
+            window.scrollTo = vi.fn(({ top }) => {
                 const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-                scrollY = Math.min(y, maxScroll);
+                scrollY = Math.min(top, maxScroll);
             });
             // The jsdom URL persists across tests in a file (playbook pitfall)
             // — the deep-link skip reads window.location.search, so reset it.
@@ -199,7 +199,7 @@ describe('RuleVersionContext', () => {
             // The toggle contract itself is unchanged (existing suite above).
             expect(result.current.ruleVersion).toBe('2024');
             expect(localStorage.getItem(LOCAL_STORAGE_KEYS.RULE_VERSION)).toBe('2024');
-            expect(window.scrollTo).toHaveBeenLastCalledWith(0, 5000);
+            expect(window.scrollTo).toHaveBeenLastCalledWith({ top: 5000, behavior: 'instant' });
             expect(scrollY).toBe(5000);
         });
 
@@ -213,7 +213,7 @@ describe('RuleVersionContext', () => {
             vi.advanceTimersByTime(SETTLE_WAIT_MS);
 
             expect(result.current.ruleVersion).toBe('2024');
-            expect(window.scrollTo).toHaveBeenLastCalledWith(0, 3200);
+            expect(window.scrollTo).toHaveBeenLastCalledWith({ top: 3200, behavior: 'instant' });
             expect(localStorage.getItem(LOCAL_STORAGE_KEYS.RULE_VERSION)).toBeNull();
         });
 
