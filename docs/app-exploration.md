@@ -158,7 +158,6 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **2026-12-12 (run 45) — mobile menu stays open after navigation**: clicking a nav link (or dropdown item) inside the open collapse navigates but the `.show` panel persists over the new page's top content until the user manually closes it (Bootstrap default; no close-on-route-change wiring). Consider hiding `#navbarSupportedContent` on route change (a `useLocation` effect calling Bootstrap's `Collapse.hide`, or a click listener on `.nav-item` links). Verified live run 45: after clicking "Magic Items" at 375px, URL + 415 cards changed while `.show` stayed true and the panel stayed visible.
 - **2026-12-12 (run 45) — dead `url` localStorage key read in NavTop**: NavTop's mount effect (src/components/NavTop.jsx:14-19) reads + removes `LOCAL_STORAGE_KEYS.URL` (`url`), but NO writer exists anywhere in the repo (grep-verified across src/, public/, scripts/; the read dates to the `b3f685a` key-centralization refactor). Either remove the dead effect or restore the intended "return to last URL" feature it was presumably built for. Harmless as-is (reads a key that is never set) — future runs should not chase it as a broken-persistence signal.
 
 

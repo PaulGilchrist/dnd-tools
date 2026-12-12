@@ -1,9 +1,34 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useState } from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import NavTop from './NavTop';
 import { setLocalStorageString } from '../utils/localStorage';
+
+// Close-on-navigation seam: react-router-dom's useLocation is mocked against
+// a mutable state object (vi.hoisted — the mock factory runs before the module
+// body) so tests can drive route changes; the actual exports (MemoryRouter,
+// NavLink) are preserved via spread, leaving the existing harnesses untouched.
+const { mockNavLocation } = vi.hoisted(() => ({
+    mockNavLocation: { pathname: '/' },
+}));
+
+vi.mock('react-router-dom', async (importOriginal) => {
+    const actual = await importOriginal();
+    // Faithful to the real router: the location object identity only changes
+    // on navigation, not on unrelated re-renders (the close-on-nav effect
+    // keys on this identity).
+    let cached = { ...mockNavLocation };
+    return {
+        ...actual,
+        useLocation: () => {
+            if (cached.pathname !== mockNavLocation.pathname) {
+                cached = { ...mockNavLocation };
+            }
+            return cached;
+        },
+    };
+});
 
 const mockRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
 const mockThemeState = { theme: 'dark', toggleTheme: vi.fn() };
@@ -236,5 +261,93 @@ describe('NavTop rules dropdown 2024-only lanes', () => {
         legacyHrefs.forEach(legacy => {
             expect(document.querySelector(`a[href="${legacy}"]`), legacy).toBeNull();
         });
+    });
+});
+
+describe('NavTop close-on-navigation (run-45 improvement)', () => {
+    // Locks the location-change wiring: an OPEN panel is closed manually on
+    // navigation (`.show` dropped + the toggler's aria-expanded re-synced —
+    // Bootstrap's Collapse API is not reachable as a global under Vite, so
+    // the component mirrors what Collapse.hide() leaves behind). A CLOSED
+    // panel is never touched. The toggler-attribute sync test simulates
+    // Bootstrap having set aria-expanded="true" on open (criterion 3: a
+    // static JSX value alone would NOT survive that).
+    const PANEL_ID = 'navbarSupportedContent';
+    let requestNavigate;
+
+    function renderNavTopAtLocation() {
+        function Harness() {
+            const [, setTick] = useState(0);
+            // Mirror the original harness: version flips drive re-renders so
+            // the attribute-co-management test exercises a real re-render.
+            mockRuleVersionState.setRuleVersion = (version) => {
+                mockRuleVersionState.ruleVersion = version;
+                setTick((n) => n + 1);
+            };
+            requestNavigate = (pathname) => {
+                mockNavLocation.pathname = pathname;
+                act(() => setTick((n) => n + 1));
+            };
+            return (
+                <MemoryRouter>
+                    <NavTop onOpenSearch={vi.fn()} />
+                </MemoryRouter>
+            );
+        }
+        return render(<Harness />);
+    }
+
+    const getPanel = () => document.getElementById(PANEL_ID);
+    const getToggler = () => document.querySelector('.navbar-toggler');
+    // Simulate Bootstrap's data-api having opened the panel (the class write
+    // + the toggler attribute it performs on open).
+    const openPanelLikeBootstrap = () => {
+        getPanel().classList.add('show');
+        getToggler().setAttribute('aria-expanded', 'true');
+    };
+
+    beforeEach(() => {
+        mockNavLocation.pathname = '/spells';
+        mockRuleVersionState.ruleVersion = '5e';
+    });
+
+    afterEach(() => {
+        const panel = getPanel();
+        if (panel) {
+            panel.classList.remove('show');
+        }
+    });
+
+    it('closes the open panel and re-syncs aria-expanded on route change', () => {
+        renderNavTopAtLocation();
+        openPanelLikeBootstrap();
+        expect(getPanel()).toHaveClass('show');
+
+        requestNavigate('/magic-items');
+
+        expect(getPanel()).not.toHaveClass('show');
+        // The collapse base class survives, so `.collapse:not(.show)` hides it
+        expect(getPanel()).toHaveClass('collapse');
+        expect(getToggler()).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('leaves a closed panel and its attributes untouched on route change', () => {
+        renderNavTopAtLocation();
+
+        requestNavigate('/magic-items');
+
+        expect(getPanel()).not.toHaveClass('show');
+        expect(getToggler()).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('does not fight the static aria-expanded across re-renders while closed', () => {
+        renderNavTopAtLocation();
+
+        // Harness-driven re-render (version flip) — the React × Bootstrap
+        // attribute co-management contract: the static JSX value never
+        // re-writes a Bootstrap-managed attribute.
+        fireEvent.click(screen.getByRole('button', { name: '2024' }));
+        expect(getToggler()).toHaveAttribute('aria-label', 'Toggle navigation');
+        expect(getToggler()).toHaveAttribute('aria-expanded', 'false');
     });
 });

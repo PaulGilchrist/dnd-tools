@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { NavLink } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import { useRuleVersion } from '../context/RuleVersionContext';
 import { useTheme } from '../context/ThemeContext';
 import { LOCAL_STORAGE_KEYS, getLocalStorageString, setLocalStorageString, removeLocalStorageItem } from '../utils/localStorage';
@@ -18,6 +18,31 @@ function NavTop({ onOpenSearch }) {
         }
     }, []);
 
+    // Close the mobile collapse on route change. Bootstrap keeps the panel's
+    // `.show` across SPA navigation, so an open menu would keep covering the
+    // new lane's top content. The bundle's `Collapse` API is NOT reachable as
+    // a global under Vite (`window.bootstrap` is undefined — the UMD bundle
+    // attaches to module exports), so the close is done manually, mirroring
+    // what `Collapse.hide()` leaves behind: drop `.show` (the CSS rule
+    // `.collapse:not(.show)` hides the panel) and re-sync the toggler's
+    // aria-expanded. A Collapse instance derives shown-state from the
+    // element's classes, so a later toggler click still opens the panel.
+    // Search-param writes (?index=...) also change the location — closing the
+    // menu then is harmless.
+    const panelRef = useRef(null);
+    const togglerRef = useRef(null);
+    const location = useLocation();
+    useEffect(() => {
+        const panel = panelRef.current;
+        if (!panel || !panel.classList.contains('show')) {
+            return;
+        }
+        panel.classList.remove('show');
+        if (togglerRef.current) {
+            togglerRef.current.setAttribute('aria-expanded', 'false');
+        }
+    }, [location]);
+
     const setRuleVersionValue = (newVersion) => {
         setLocalStorageString(LOCAL_STORAGE_KEYS.RULE_VERSION, newVersion);
         setRuleVersion(newVersion);
@@ -33,6 +58,7 @@ function NavTop({ onOpenSearch }) {
                 D&D Tools
             </NavLink>
             <button 
+                ref={togglerRef}
                 className="navbar-toggler" 
                 type="button" 
                 data-bs-toggle="collapse" 
@@ -42,7 +68,7 @@ function NavTop({ onOpenSearch }) {
             >
                 <span className="navbar-toggler-icon"></span>
             </button>
-            <div className="collapse navbar-collapse" id="navbarSupportedContent">
+            <div className="collapse navbar-collapse" id="navbarSupportedContent" ref={panelRef}>
                 <ul className="navbar-nav">
                     {navRoutes.map((item) => {
                         if (item.type === 'link') {
