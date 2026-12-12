@@ -1,11 +1,35 @@
 import { sanitizeFilter } from './localStorage';
 import { clampFilterName } from './filterName';
+import { CASTING_TIME_OPTIONS, CLASS_OPTIONS, STATUS_OPTIONS } from './spellFilterOptions';
+import { BOOKMARKED_FILTER_OPTIONS } from './bookmarkedFilter';
 
 // Filter fields that can round-trip through the URL (Plan 03, item 6).
 // 'bookmarked' joins with the spells lane's bookmark-filter parity work
 // (2026-12-11): the share row carries the same 3-option axis the sibling
 // lanes' filter forms expose; the lane normalizes legacy values on load.
 const FILTER_PARAM_KEYS = ['name', 'class', 'levelMin', 'levelMax', 'castingTime', 'status', 'bookmarked'];
+
+// Bookmarked URL vocabulary: the shared 3-option values (All/'true'/'false')
+// PLUS the legacy 'Bookmarked' literal, which the lane's load path owns
+// normalizing to 'true' (same Bookmarked Only meaning — 2026-12-10 contract).
+// Passing it through here keeps that normalization reachable from a URL.
+const BOOKMARKED_PARAM_VALUES = [...BOOKMARKED_FILTER_OPTIONS.map((option) => option.value), 'Bookmarked'];
+
+/**
+ * Clamp an enum-valued filter param to the lane's known vocabulary. An unknown
+ * value (hand-built URL, typo'd or corrupted shared link) falls back to the
+ * lane default, so the URL boundary can never produce a filter state the
+ * controlled <select> cannot represent — the same URL-vs-UI parity discipline
+ * the levelMax/name clamps below apply to the numeric and name axes.
+ *
+ * @param {*} value - the raw param value (always a string from URLSearchParams)
+ * @param {string[]} options - the allowed vocabulary (value === label)
+ * @param {*} fallback - the lane default for this axis
+ * @returns {*} value when it is in the vocabulary, otherwise fallback
+ */
+function clampEnumParam(value, options, fallback) {
+    return options.includes(value) ? value : fallback;
+}
 
 /**
  * Serialize a filter object to a URL query string (shareable deep link).
@@ -68,6 +92,31 @@ export function paramsToFilter(searchParams, defaults) {
     // maxLength-bound input can produce.
     if (values.name !== undefined) {
         values.name = clampFilterName(values.name);
+    }
+    // URL-vs-UI enum-vocabulary parity (bug-spells-enum-filter-params-
+    // unvalidated): castingTime/class/status/bookmarked are select-backed axes
+    // with a fixed option vocabulary. These params used to pass through
+    // untouched, so a hand-built URL (?castingTime=Bogus) produced a filter
+    // state the controlled <select> cannot represent: the select falls back to
+    // its first option ("All") while the effective filter diverges — the
+    // castingTime/class predicates exclude EVERYTHING (0 cards) and the status
+    // predicate silently no-ops — and the garbage persisted to localStorage.
+    // Clamp each to its shared vocabulary (the same source SpellFilter.jsx
+    // renders from), falling back to the lane default, so the effective filter,
+    // the displayed selects, and the persisted key always agree. The legacy
+    // 'Bookmarked' literal passes through — the lane's load path owns its
+    // normalization to 'true'.
+    if (values.castingTime !== undefined) {
+        values.castingTime = clampEnumParam(values.castingTime, CASTING_TIME_OPTIONS, defaults.castingTime);
+    }
+    if (values.class !== undefined) {
+        values.class = clampEnumParam(values.class, CLASS_OPTIONS, defaults.class);
+    }
+    if (values.status !== undefined) {
+        values.status = clampEnumParam(values.status, STATUS_OPTIONS, defaults.status);
+    }
+    if (values.bookmarked !== undefined) {
+        values.bookmarked = clampEnumParam(values.bookmarked, BOOKMARKED_PARAM_VALUES, defaults.bookmarked);
     }
     return sanitizeFilter(defaults, values);
 }

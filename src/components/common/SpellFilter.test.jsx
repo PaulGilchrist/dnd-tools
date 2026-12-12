@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import SpellFilter from './SpellFilter';
+import { CASTING_TIME_OPTIONS, CLASS_OPTIONS, STATUS_OPTIONS } from '../../utils/spellFilterOptions';
 
 describe('SpellFilter', () => {
    const defaultFilter = {
@@ -189,6 +190,32 @@ describe('SpellFilter', () => {
          expect(Array.from(select.options).map((o) => o.value)).not.toContain('Bookmarked');
          expect(select).toHaveValue('true');
          expect(select.options[select.selectedIndex].textContent).toBe('Bookmarked Only');
+      });
+   });
+
+   // Shared enum-vocabulary lock (bug-spells-enum-filter-params-unvalidated):
+   // the class/castingTime/status selects render from the SAME option arrays
+   // the URL boundary (filterUrl.js paramsToFilter) clamps against —
+   // spellFilterOptions.js. The form and the URL boundary cannot drift: a
+   // future change that reverts the form to a hardcoded list differing from the
+   // shared vocabulary fails these assertions.
+   describe('shared enum vocabulary', () => {
+      it('class select offers exactly CLASS_OPTIONS', () => {
+         render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
+         const select = document.querySelector('select[name="class"]');
+         expect(Array.from(select.options).map((o) => o.value)).toEqual(CLASS_OPTIONS);
+      });
+
+      it('casting time select offers exactly CASTING_TIME_OPTIONS', () => {
+         render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
+         const select = document.querySelector('select[name="castingTime"]');
+         expect(Array.from(select.options).map((o) => o.value)).toEqual(CASTING_TIME_OPTIONS);
+      });
+
+      it('status select offers exactly STATUS_OPTIONS', () => {
+         render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
+         const select = document.querySelector('select[name="status"]');
+         expect(Array.from(select.options).map((o) => o.value)).toEqual(STATUS_OPTIONS);
       });
    });
 });

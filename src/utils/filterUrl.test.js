@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { filterToParams, paramsToFilter, hasFilterParams, stripFilterParams, normalizeNameParam } from './filterUrl';
+import { CASTING_TIME_OPTIONS, CLASS_OPTIONS, STATUS_OPTIONS } from './spellFilterOptions';
 
 // Mirrors DEFAULT_SPELL_FILTER (src/components/spells/Spells.jsx) — the only
 // caller of paramsToFilter today.
@@ -72,9 +73,11 @@ describe('paramsToFilter', () => {
 
   // Bookmarked joins FILTER_PARAM_KEYS with the spells lane's bookmark-filter
   // parity work (2026-12-11): the share row carries the same 3-option axis
-  // the sibling lanes expose. The raw value passes through here — the legacy
-  // 'Bookmarked' normalization to 'true' happens in the lane's load path
-  // (loadSpellFilter), locked in Spells.test.jsx.
+  // the sibling lanes expose. The value passes through here when it is within
+  // the shared vocabulary (or the legacy 'Bookmarked' literal); anything else
+  // clamps to the lane default (see the enum-vocabulary clamp block below).
+  // The legacy 'Bookmarked' normalization to 'true' happens in the lane's load
+  // path (loadSpellFilter), locked in Spells.test.jsx.
   it('carries the bookmarked param through and fills the rest from defaults', () => {
     const filter = paramsToFilter(search('bookmarked=true'), DEFAULTS);
     expect(filter).toEqual({ ...DEFAULTS, bookmarked: 'true' });
@@ -100,6 +103,73 @@ describe('paramsToFilter', () => {
   it('passes a name exactly at MAX_NAME_LENGTH through untouched', () => {
     const atBound = 'y'.repeat(49);
     expect(paramsToFilter(search(`name=${atBound}`), DEFAULTS).name).toBe(atBound);
+  });
+});
+
+// Regression (bug-spells-enum-filter-params-unvalidated): castingTime/class/
+// status/bookmarked are select-backed axes with a fixed option vocabulary, but
+// paramsToFilter passed them through untouched — a hand-built URL
+// (?castingTime=Bogus) produced a filter state the controlled <select> cannot
+// represent (the select fell back to its first option "All" while the predicate
+// excluded everything / silently no-op'd) AND persisted the garbage. paramsToFilter
+// now clamps each enum param to its shared vocabulary (spellFilterOptions.js —
+// the same source SpellFilter.jsx renders from), falling back to the lane
+// default, so the effective filter, the displayed selects, and the persisted key
+// always agree.
+describe('paramsToFilter — enum-vocabulary clamp', () => {
+  it('clamps a bogus castingTime to the lane default (All)', () => {
+    expect(paramsToFilter(search('castingTime=Bogus'), DEFAULTS).castingTime).toBe('All');
+  });
+
+  it('clamps a bogus class to the lane default (All)', () => {
+    expect(paramsToFilter(search('class=Bogus'), DEFAULTS).class).toBe('All');
+  });
+
+  it('clamps a bogus status to the lane default (All)', () => {
+    expect(paramsToFilter(search('status=Bogus'), DEFAULTS).status).toBe('All');
+  });
+
+  it('clamps a bogus bookmarked to the lane default (All)', () => {
+    expect(paramsToFilter(search('bookmarked=Bogus'), DEFAULTS).bookmarked).toBe('All');
+  });
+
+  it('clamps ALL bogus enum axes together into one consistent default filter', () => {
+    // The three axes used to disagree on the same garbage input (castingTime/
+    // class excluded everything; status silently no-op'd). Clamped, they all
+    // converge on the default — the effective filter, the selects, and the
+    // persisted key agree.
+    const filter = paramsToFilter(search('castingTime=Bogus&class=Bogus&status=Bogus&bookmarked=Bogus'), DEFAULTS);
+    expect(filter).toEqual({ ...DEFAULTS });
+  });
+
+  // The boundary accepts EXACTLY the form's vocabulary: every option in the
+  // shared arrays passes through unchanged. If the vocabulary grows but the
+  // clamp does not accept a new option, this fails — the form and the URL
+  // boundary cannot drift.
+  it('passes every shared-vocabulary value through unchanged', () => {
+    CASTING_TIME_OPTIONS.forEach((value) => {
+      expect(paramsToFilter(search(`castingTime=${encodeURIComponent(value)}`), DEFAULTS).castingTime).toBe(value);
+    });
+    CLASS_OPTIONS.forEach((value) => {
+      expect(paramsToFilter(search(`class=${encodeURIComponent(value)}`), DEFAULTS).class).toBe(value);
+    });
+    STATUS_OPTIONS.forEach((value) => {
+      expect(paramsToFilter(search(`status=${encodeURIComponent(value)}`), DEFAULTS).status).toBe(value);
+    });
+  });
+
+  // The legacy 'Bookmarked' literal passes through here — the lane's load path
+  // (loadSpellFilter) owns normalizing it to 'true'. Locking it at the boundary
+  // keeps that normalization reachable from a URL.
+  it("passes the legacy 'Bookmarked' bookmarked value through (lane normalizes to 'true')", () => {
+    expect(paramsToFilter(search('bookmarked=Bookmarked'), DEFAULTS).bookmarked).toBe('Bookmarked');
+  });
+
+  it('round-trips a clamped bogus enum identically (garbage never returns via the share row)', () => {
+    const clamped = paramsToFilter(search('castingTime=Bogus&status=Bogus'), DEFAULTS);
+    const reparsed = paramsToFilter(search(filterToParams(clamped)), DEFAULTS);
+    expect(reparsed).toEqual(clamped);
+    expect(reparsed.castingTime).toBe('All');
   });
 });
 

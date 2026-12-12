@@ -1274,3 +1274,107 @@ describe('Spells — bookmarked filter parity', () => {
     expect(screen.queryByTestId('spell-acid-splash')).not.toBeInTheDocument();
   });
 });
+
+// Regression (bug-spells-enum-filter-params-unvalidated): castingTime/class/
+// status/bookmarked are select-backed axes with a fixed option vocabulary, but
+// paramsToFilter passed URL values through untouched — ?castingTime=Bogus
+// produced a filter state the controlled <select> cannot represent (the select
+// fell back to "All" while the castingTime/class predicates excluded EVERYTHING
+// and the status predicate silently no-op'd) AND persisted the garbage. The
+// empty state then blamed the filters while every visible control read "All".
+// paramsToFilter now clamps each enum param to the shared vocabulary
+// (spellFilterOptions.js), so the effective filter, the displayed selects, and
+// the persisted key always agree.
+describe('Spells — URL enum-vocabulary clamp parity', () => {
+  const urlElement = (query) => (
+    <MemoryRouter initialEntries={[`/spells?${query}`]}><Spells /></MemoryRouter>
+  );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getLocalStorageItem.mockImplementation(() => null);
+    useVersionedDataState.data = mockSpells;
+    useVersionedDataState.loading = false;
+    mockRuleVersionState.ruleVersion = '5e';
+  });
+
+  it('clamps ?castingTime=Bogus to All: select shows All, cards render, clamped filter persists', () => {
+    const { container } = render(urlElement('castingTime=Bogus'));
+
+    // The select reads back 'All' (the clamped value) — no divergent state.
+    expect(container.querySelector('select[name="castingTime"]')).toHaveValue('All');
+    // The clamped filter drives the card set: 'All' excludes nothing, so both
+    // mock spells render (the pre-fix bug rendered ZERO cards).
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+    expect(screen.getByTestId('spell-acid-splash')).toBeInTheDocument();
+    // The mount-time save persists the CLAMPED filter, never the garbage.
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter',
+      expect.objectContaining({ castingTime: 'All' })
+    );
+  });
+
+  it('clamps ?class=Bogus to All: select shows All, cards render, clamped filter persists', () => {
+    const { container } = render(urlElement('class=Bogus'));
+
+    expect(container.querySelector('select[name="class"]')).toHaveValue('All');
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter',
+      expect.objectContaining({ class: 'All' })
+    );
+  });
+
+  it('clamps ?status=Bogus to All: select shows All, cards render, clamped filter persists', () => {
+    const { container } = render(urlElement('status=Bogus'));
+
+    // The pre-fix status axis silently no-op'd on garbage (the predicate's
+    // ===-chain matched nothing); the clamp makes it an explicit 'All' so the
+    // persisted key agrees with the displayed select.
+    expect(container.querySelector('select[name="status"]')).toHaveValue('All');
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter',
+      expect.objectContaining({ status: 'All' })
+    );
+  });
+
+  it('clamps ?bookmarked=Bogus to All: select shows All, cards render, clamped filter persists', () => {
+    const { container } = render(urlElement('bookmarked=Bogus'));
+
+    expect(container.querySelector('select[name="bookmarked"]')).toHaveValue('All');
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter',
+      expect.objectContaining({ bookmarked: 'All' })
+    );
+  });
+
+  // Control: a valid enum value passes through and drives the filter (no
+  // divergence — select, card set, and persisted key agree).
+  it('passes a valid ?castingTime=Action through: select shows Action, Action spells render', () => {
+    const { container } = render(urlElement('castingTime=Action'));
+
+    expect(container.querySelector('select[name="castingTime"]')).toHaveValue('Action');
+    // Both mocks are '1 action' — they match the Action filter.
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+    expect(screen.getByTestId('spell-acid-splash')).toBeInTheDocument();
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter',
+      expect.objectContaining({ castingTime: 'Action' })
+    );
+  });
+
+  it('clamps under the 2024 version key too — the boundary is version-agnostic', () => {
+    mockRuleVersionState.ruleVersion = '2024';
+
+    render(urlElement('castingTime=Bogus'));
+
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter2024',
+      expect.objectContaining({ castingTime: 'All' })
+    );
+    // The 5e base key is never written under 2024.
+    expect(setLocalStorageItem.mock.calls.every(([key]) => key !== 'spellFilter')).toBe(true);
+  });
+});

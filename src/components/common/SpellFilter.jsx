@@ -1,6 +1,7 @@
 import './SpellFilter.css';
 import SelectFilter from '../monsters/SelectFilter';
 import { BOOKMARKED_FILTER_OPTIONS, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
+import { CASTING_TIME_OPTIONS, CLASS_OPTIONS, STATUS_OPTIONS } from '../../utils/spellFilterOptions';
 import { MAX_NAME_LENGTH } from '../../utils/filterName';
 
 /**
@@ -50,15 +51,9 @@ function SpellFilter({ filter, onFilterChange }) {
                               value={filter.class ?? 'All'}
                               onChange={(e) => handleChange('class', e.target.value)}
                             >
-                                <option value="All">All</option>
-                                <option value="Bard">Bard</option>
-                                <option value="Cleric">Cleric</option>
-                                <option value="Druid">Druid</option>
-                                <option value="Paladin">Paladin</option>
-                                <option value="Ranger">Ranger</option>
-                                <option value="Sorcerer">Sorcerer</option>
-                                <option value="Warlock">Warlock</option>
-                                <option value="Wizard">Wizard</option>
+                                {CLASS_OPTIONS.map((option) => (
+                                    <option key={option} value={option}>{option}</option>
+                                ))}
                             </select>
 
                {/* Levels */}
@@ -98,12 +93,9 @@ function SpellFilter({ filter, onFilterChange }) {
                               value={filter.castingTime ?? 'All'}
                               onChange={(e) => handleChange('castingTime', e.target.value)}
                              >
-                                 <option value="All">All</option>
-                                 <option value="Action">Action</option>
-                                 <option value="Bonus Action">Bonus Action</option>
-                                 <option value="Non-Ritual, Long Cast Time">Non-Ritual, Long Cast Time</option>
-                                 <option value="Reaction">Reaction</option>
-                                 <option value="Ritual">Ritual</option>
+                                 {CASTING_TIME_OPTIONS.map((option) => (
+                                     <option key={option} value={option}>{option}</option>
+                                 ))}
                              </select>
 
                {/* Status */}
@@ -114,9 +106,9 @@ function SpellFilter({ filter, onFilterChange }) {
                               value={filter.status ?? 'All'}
                               onChange={(e) => handleChange('status', e.target.value)}
                               >
-                                  <option value="All">All</option>
-                                  <option value="Known">Known</option>
-                                  <option value="Prepared or Known Ritual">Prepared or Known Ritual</option>
+                                  {STATUS_OPTIONS.map((option) => (
+                                      <option key={option} value={option}>{option}</option>
+                                  ))}
                               </select>
 
                 {/* Bookmarked — shares the sibling lanes' (monsters/magic-items/
