@@ -6,7 +6,7 @@
 .abilities {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr 1fr 1fr 1fr;
-  width: 370px;
+  max-width: 370px;
 }
 
 .ability {
