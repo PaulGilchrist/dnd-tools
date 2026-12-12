@@ -143,7 +143,7 @@ function TableInfo({ source, config }) {
         return (
             <div>
                 {config.label && <b>{config.label}:</b>}
-                <table className="table table-sm mb-0">
+                <table className="table table-sm mb-0 field-info-table">
                     <tbody>
                         {entries.map(([key, value]) => (
                             <tr key={key}>
@@ -166,7 +166,7 @@ function TableInfo({ source, config }) {
     return (
         <div>
             {config.label && <b>{config.label}</b>}
-            <table className="table table-sm">
+            <table className="table table-sm field-info-table">
                 <thead>
                     <tr>
                         {columns.map((column) => (

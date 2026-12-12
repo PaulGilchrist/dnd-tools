@@ -112,4 +112,17 @@
         page-break-after: avoid;
         break-after: avoid;
     }
+
+    /* TableInfo key column prints unbroken: the narrower print columns let
+     * Chromium break range strings after their hyphens — most wild-magic-surge
+     * rows printed "01-" / "04" instead of "01-04" (2026-12-12 run 39
+     * handout defect), on the column where the range IS the row key. Scoped to
+     * the TableInfo component class (FieldInfoVariants.jsx carries
+     * `field-info-table` on both table shapes) so no other table is touched;
+     * body prefix follows this file's specificity convention. Print-only —
+     * screen columns are wide enough that ranges never wrap there. Locked by
+     * printFieldInfoTable.test.js. */
+    body .field-info-table td:first-child {
+        white-space: nowrap;
+    }
 }

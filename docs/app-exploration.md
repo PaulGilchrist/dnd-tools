@@ -137,5 +137,3 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **(2026-12-12 run 39) Wild Magic Surge print: the d100 column's range values wrap across two lines** — under print emulation the narrower print column makes Chromium break the range strings after their hyphens, so most rows print as "01-" / "04" instead of "01-04" (verified via 150dpi render of `wild-magic-surge-5e-cold.pdf`; some same-length ranges like "09-12" survive by subpixel luck). Cosmetic, but this is a reference handout where the range IS the row key. Likely fix: `white-space: nowrap` on the first column of the TableInfo table (or a print-only width bump) in `src/components/common/FieldInfoVariants` styles / `src/styles/print.css` — check the TableInfo CSS for an existing column-width rule first. Non-blocking.
-
