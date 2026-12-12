@@ -48,9 +48,6 @@ export class DiceScene {
         this.models = new Map();
         this.mappingPromise = null;
         this.anim = null;
-        // Debug trace for the orientation QA (value + target per roll/settle).
-        // Keep until the roll-orientation bug is confirmed fixed, then remove.
-        this._debug = [];
         this.reducedMotion = window.matchMedia
             ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
             : false;
@@ -122,7 +119,6 @@ export class DiceScene {
             this.die = model;
             this.scene.add(this.die);
             const duration = this.reducedMotion ? REDUCED_MS : ROLL_MS;
-            this._debug.push({ event: 'roll', value: face.value, t: performance.now() });
             this.anim = {
                 start: performance.now(),
                 duration,
@@ -220,9 +216,6 @@ export class DiceScene {
             this._placeOverlay();
             if (s >= 1 && !anim.done) {
                 anim.done = true;
-                const wn = new THREE.Vector3(anim.face.normal[0], anim.face.normal[1], anim.face.normal[2])
-                    .normalize().applyQuaternion(anim.qTarget).toArray().map((v) => +v.toFixed(3));
-                this._debug.push({ event: 'settle', value: anim.face.value, wn, t: performance.now() });
                 this.die.quaternion.copy(anim.qTarget);
                 this.die.position.copy(anim.p1);
                 this.anim = null;

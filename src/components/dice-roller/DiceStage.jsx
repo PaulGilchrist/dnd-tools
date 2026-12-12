@@ -20,9 +20,6 @@ function DiceStage({ dieType, rollToken, onDismiss }) {
     useEffect(() => {
         const scene = new DiceScene(canvasRef.current, hitRef.current, badgeRef.current);
         sceneRef.current = scene;
-        // Debug handle for QA of the roll animation/orientation. Keep until the
-        // orientation bug is confirmed fixed, then remove.
-        window.__diceScene = scene;
         return () => {
             scene.dispose();
             sceneRef.current = null;
