@@ -11,6 +11,15 @@ import './common/Cover.css';
 
 function Locations() {
     const [image, setImage] = useState('');
+    // Image-load failure fallbacks (2026-12-12 QA backlog run 41, mirroring
+    // MonsterStats' onError treatment): `failedMapSrc` drops the print-only
+    // map whose source failed (src-keyed so sibling cards keep their own
+    // maps — one card expands at a time), and `overlayFailed` swaps the
+    // full-screen overlay's img for an explicit message so a failed map
+    // never shows a silent broken-image icon. showImage resets the overlay
+    // signal, so every open gets a fresh load attempt.
+    const [failedMapSrc, setFailedMapSrc] = useState('');
+    const [overlayFailed, setOverlayFailed] = useState(false);
     const [searchParams, setSearchParams] = useSearchParams();
 
     // Escape closes the map overlay (backlog 2026-12-10 close-UX item); the
@@ -49,6 +58,9 @@ function Locations() {
         // Show full-screen image when clicking the Image button
         const location = locationsData.find(loc => loc.index === locationIndex);
         if (location && location.image) {
+            // Fresh overlay attempt per open (a previous failure must not
+            // pre-blank a map that may load now).
+            setOverlayFailed(false);
             setImage(locationMapSrc(location));
         }
     };
@@ -78,8 +90,22 @@ function Locations() {
         <>
             {image && (
                 <div className="cover-overlay no-print" onClick={() => setImage('')}>
-                    {image && (
-                        <img src={image} alt="Location map" />
+                    {/* Failed map loads render an explicit error instead of a
+                        silent broken-image icon (backlog run 41 — the
+                        MonsterStats onError pattern, message-in-overlay
+                        variant); the overlay surface keeps click/Escape-close. */}
+                    {overlayFailed ? (
+                        <StateMessage
+                            type="error"
+                            title="Map unavailable"
+                            message="The location map image could not be loaded."
+                        />
+                    ) : (
+                        <img
+                            src={image}
+                            alt="Location map"
+                            onError={() => setOverlayFailed(true)}
+                        />
                     )}
                 </div>
             )}
@@ -152,11 +178,12 @@ function Locations() {
                                         revealed by print.css's body .force-print
                                         rule; the scoped caps keep the card sane
                                         under break-inside: avoid. */}
-                                    {location.image && (
+                                    {location.image && failedMapSrc !== locationMapSrc(location) && (
                                         <img
                                             className="location-print-map force-print"
                                             src={locationMapSrc(location)}
                                             alt={`${location.name} map`}
+                                            onError={() => setFailedMapSrc(locationMapSrc(location))}
                                         />
                                     )}
                                 </div>
