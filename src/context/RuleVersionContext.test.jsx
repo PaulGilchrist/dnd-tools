@@ -145,4 +145,119 @@ describe('RuleVersionContext', () => {
             expect(removeEventListenerSpy).toHaveBeenCalledWith('storage', expect.any(Function));
         });
     });
+
+    describe('version-toggle scroll restoration (run-34 QA)', () => {
+        // The keyed ErrorBoundaryCatcher remount shrinks the document and the
+        // browser clamps scrollY toward 0 (run-34 QA — the reading position
+        // was lost on every toggle). The provider captures window.scrollY at
+        // toggle time and restores it after the new document settles
+        // (src/utils/scrollRestore.js). jsdom has no layout: stub scrollY /
+        // scrollHeight / scrollTo the same way scrollRestore.test.js does.
+        // Default poll timing: restore at ~450ms, done at ~1350ms.
+        const SETTLE_WAIT_MS = 2000;
+
+        let originalScrollTo;
+        let scrollY;
+
+        beforeEach(() => {
+            originalScrollTo = window.scrollTo;
+            vi.useFakeTimers();
+            scrollY = 0;
+            Object.defineProperty(window, 'scrollY', { configurable: true, get: () => scrollY });
+            Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 });
+            Object.defineProperty(document.documentElement, 'scrollHeight', {
+                configurable: true,
+                get: () => 30000,
+            });
+            window.scrollTo = vi.fn((x, y) => {
+                const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+                scrollY = Math.min(y, maxScroll);
+            });
+            // The jsdom URL persists across tests in a file (playbook pitfall)
+            // — the deep-link skip reads window.location.search, so reset it.
+            history.replaceState(null, '', '/spells');
+        });
+
+        afterEach(() => {
+            window.scrollTo = originalScrollTo;
+            scrollY = 0;
+            vi.useRealTimers();
+            history.replaceState(null, '', '/spells');
+        });
+
+        it('restores the captured scroll position after a nav toggle', () => {
+            const { result } = renderHook(() => useRuleVersion(), {
+                wrapper: RuleVersionProvider,
+            });
+            scrollY = 5000;
+
+            act(() => {
+                result.current.setRuleVersion('2024');
+            });
+            vi.advanceTimersByTime(SETTLE_WAIT_MS);
+
+            // The toggle contract itself is unchanged (existing suite above).
+            expect(result.current.ruleVersion).toBe('2024');
+            expect(localStorage.getItem(LOCAL_STORAGE_KEYS.RULE_VERSION)).toBe('2024');
+            expect(window.scrollTo).toHaveBeenLastCalledWith(0, 5000);
+            expect(scrollY).toBe(5000);
+        });
+
+        it('restores on the cross-tab storage-event path too, without re-persisting', () => {
+            const { result } = renderHook(() => useRuleVersion(), {
+                wrapper: RuleVersionProvider,
+            });
+            scrollY = 3200;
+
+            dispatchStorageEvent(LOCAL_STORAGE_KEYS.RULE_VERSION, '2024');
+            vi.advanceTimersByTime(SETTLE_WAIT_MS);
+
+            expect(result.current.ruleVersion).toBe('2024');
+            expect(window.scrollTo).toHaveBeenLastCalledWith(0, 3200);
+            expect(localStorage.getItem(LOCAL_STORAGE_KEYS.RULE_VERSION)).toBeNull();
+        });
+
+        it('does not restore when the toggle happened at the top of the page', () => {
+            const { result } = renderHook(() => useRuleVersion(), {
+                wrapper: RuleVersionProvider,
+            });
+            scrollY = 0;
+
+            act(() => {
+                result.current.setRuleVersion('2024');
+            });
+            vi.advanceTimersByTime(SETTLE_WAIT_MS);
+
+            expect(window.scrollTo).not.toHaveBeenCalled();
+        });
+
+        it('leaves the landing to the lane deep-link effect when ?index= is present', () => {
+            history.replaceState(null, '', '/spells?index=fire-bolt');
+            const { result } = renderHook(() => useRuleVersion(), {
+                wrapper: RuleVersionProvider,
+            });
+            scrollY = 5000;
+
+            act(() => {
+                result.current.setRuleVersion('2024');
+            });
+            vi.advanceTimersByTime(SETTLE_WAIT_MS);
+
+            // Deep-link precedence: the lane's scroll effect owns the landing.
+            expect(result.current.ruleVersion).toBe('2024');
+            expect(window.scrollTo).not.toHaveBeenCalled();
+        });
+
+        it('does not restore on the initial mount with a stored version', () => {
+            localStorage.setItem(LOCAL_STORAGE_KEYS.RULE_VERSION, '2024');
+            scrollY = 5000;
+
+            renderHook(() => useRuleVersion(), {
+                wrapper: RuleVersionProvider,
+            });
+            vi.advanceTimersByTime(SETTLE_WAIT_MS);
+
+            expect(window.scrollTo).not.toHaveBeenCalled();
+        });
+    });
 });

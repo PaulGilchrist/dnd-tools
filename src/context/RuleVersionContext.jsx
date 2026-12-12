@@ -1,5 +1,6 @@
-import { createContext, useContext, useState, useMemo, useCallback, useEffect } from 'react';
+import { createContext, useContext, useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { LOCAL_STORAGE_KEYS, getLocalStorageString, setLocalStorageString } from '../utils/localStorage';
+import { restoreScrollAfterSettle } from '../utils/scrollRestore';
 
 const RuleVersionContext = createContext(null);
 
@@ -14,10 +15,31 @@ export function RuleVersionProvider({ children }) {
         return getLocalStorageString(LOCAL_STORAGE_KEYS.RULE_VERSION) || '5e';
     });
 
-    const updateRuleVersion = useCallback((newVersion) => {
+    // Version-toggle scroll restoration (run-34 QA): the keyed
+    // ErrorBoundaryCatcher remount shrinks the document and the browser
+    // clamps scrollY toward 0 before the new roster mounts, losing the
+    // reading position. Capture window.scrollY BEFORE the state change (the
+    // clamp happens with the remount commit) and restore it once the new
+    // document settles (src/utils/scrollRestore.js). Every version change —
+    // the nav toggle, the cross-tab storage sync, LegacyRedirect's auto-switch,
+    // and the version-gated notices' Switch button — funnels through the
+    // setter below, so one capture point covers all of them.
+    const pendingScrollYRef = useRef(null);
+    const cancelScrollRestoreRef = useRef(null);
+    const lastRenderedVersionRef = useRef(ruleVersion);
+
+    const setVersionCapturingScroll = useCallback((newVersion) => {
+        // A rapid second toggle supersedes an in-flight restore before the
+        // new capture lands (the old loop still holds the old target).
+        cancelScrollRestoreRef.current?.();
+        pendingScrollYRef.current = window.scrollY;
         setRuleVersion(newVersion);
-        setLocalStorageString(LOCAL_STORAGE_KEYS.RULE_VERSION, newVersion);
     }, []);
+
+    const updateRuleVersion = useCallback((newVersion) => {
+        setVersionCapturingScroll(newVersion);
+        setLocalStorageString(LOCAL_STORAGE_KEYS.RULE_VERSION, newVersion);
+    }, [setVersionCapturingScroll]);
 
     // Cross-tab sync for ruleVersion ONLY: another tab's toggle fires a
     // storage event HERE (storage events never fire in the writing tab).
@@ -29,11 +51,38 @@ export function RuleVersionProvider({ children }) {
         const onStorage = (event) => {
             if (event.key !== LOCAL_STORAGE_KEYS.RULE_VERSION) return;
             if (!SUPPORTED_RULE_VERSIONS.includes(event.newValue)) return;
-            setRuleVersion(event.newValue);
+            setVersionCapturingScroll(event.newValue);
         };
         window.addEventListener('storage', onStorage);
         return () => window.removeEventListener('storage', onStorage);
-    }, []);
+    }, [setVersionCapturingScroll]);
+
+    // Consume the captured scroll position when the version actually swaps.
+    // The ref gate skips the mount render (StrictMode double-effect included)
+    // — only a real version change restores.
+    useEffect(() => {
+        if (lastRenderedVersionRef.current === ruleVersion) {
+            return;
+        }
+        lastRenderedVersionRef.current = ruleVersion;
+
+        const capturedY = pendingScrollYRef.current;
+        pendingScrollYRef.current = null;
+        // Toggle at the top of the page: there is no reading position to keep.
+        if (capturedY === null || capturedY <= 0) {
+            return;
+        }
+        // Deep-link precedence (?index=): the lane's own scroll effect re-fires
+        // on the remount and owns the landing — restoring the pre-toggle
+        // position here would fight it, so the lane wins whenever both could
+        // fire (run-34 QA acceptance criterion 4).
+        if (new URLSearchParams(window.location.search).has('index')) {
+            return;
+        }
+        const cancel = restoreScrollAfterSettle(capturedY);
+        cancelScrollRestoreRef.current = cancel;
+        return cancel;
+    }, [ruleVersion]);
 
     const contextValue = useMemo(() => ({ ruleVersion, setRuleVersion: updateRuleVersion }), [ruleVersion, updateRuleVersion]);
 

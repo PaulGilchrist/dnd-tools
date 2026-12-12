@@ -126,6 +126,4 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **Version toggle resets the scroll position mid-lane** (2026-12-11 run 34): toggling the rule version while scrolled deep in a tall lane (spells, scrollY 5000, BackToTop mounted) lands the new roster at scrollY 0 — the keyed `ErrorBoundaryCatcher` (`src/components/common/ErrorBoundary.jsx`, `key={ruleVersion}`) remounts the routed subtree, the Suspense fallback momentarily shrinks the document, and the browser clamps scroll to 0 before the taller roster (docHeight 35986) mounts. URL, filters, and roster all survive the toggle — only the reading position is lost, and no scroll-restoration mechanism exists anywhere in the app (verified: `scrollRestoration` never touched, no scroll-save effect). Suggested approach: capture `window.scrollY` at toggle time and restore it after the new roster's card-count gate settles (a lane-agnostic effect, mirroring the deep-link scroll pattern's poll-to-stability), or accept-and-document if the reset is considered intentional. UX friction, non-blocking — the toggle itself is fully functional.
-
 

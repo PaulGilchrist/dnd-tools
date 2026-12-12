@@ -1,0 +1,112 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { restoreScrollAfterSettle } from './scrollRestore';
+
+// jsdom has no layout: scrollHeight is permanently 0 and window.scrollY a
+// static 0. Stub both (defineProperty mirrors BackToTop.test.jsx's scrollY
+// convention) and give the scrollTo mock the browser's clamp behavior so the
+// tests observe the same landing physics the utility reasons about.
+const TUNING = { pollMs: 100, stableReads: 3, confirmReads: 6, maxPolls: 20 };
+
+describe('restoreScrollAfterSettle', () => {
+    let originalScrollTo;
+    let scrollY;
+
+    const setDocumentHeight = (height) => {
+        Object.defineProperty(document.documentElement, 'scrollHeight', {
+            configurable: true,
+            get: () => height,
+        });
+    };
+
+    beforeEach(() => {
+        originalScrollTo = window.scrollTo;
+        vi.useFakeTimers();
+        scrollY = 0;
+        Object.defineProperty(window, 'scrollY', { configurable: true, get: () => scrollY });
+        Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 });
+        // The browser clamps scrollTo to maxScrollY = scrollHeight - innerHeight.
+        window.scrollTo = vi.fn((x, y) => {
+            const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+            scrollY = Math.min(y, maxScroll);
+        });
+    });
+
+    afterEach(() => {
+        window.scrollTo = originalScrollTo;
+        vi.useRealTimers();
+    });
+
+    it('restores the captured position once the document height settles', () => {
+        setDocumentHeight(30000);
+
+        restoreScrollAfterSettle(5000, TUNING);
+
+        // Two equal reads are not yet stable — no restore.
+        vi.advanceTimersByTime(200);
+        expect(window.scrollTo).not.toHaveBeenCalled();
+
+        // Third equal read → restore (the browser lands it unclamped here).
+        vi.advanceTimersByTime(100);
+        expect(window.scrollTo).toHaveBeenLastCalledWith(0, 5000);
+        expect(scrollY).toBe(5000);
+    });
+
+    it('confirms the landing with a further stability window, then stops polling', () => {
+        setDocumentHeight(30000);
+        restoreScrollAfterSettle(5000, TUNING);
+
+        vi.advanceTimersByTime(TUNING.pollMs * 15);
+        const callsAfterSettle = window.scrollTo.mock.calls.length;
+
+        vi.advanceTimersByTime(TUNING.pollMs * 15);
+        // The confirm window elapsed → the loop finished; no further scrolls.
+        expect(window.scrollTo.mock.calls.length).toBe(callsAfterSettle);
+        expect(scrollY).toBe(5000);
+    });
+
+    it('clamps to the new document maxScrollY when the shorter roster cannot reach the target', () => {
+        setDocumentHeight(2000); // maxScrollY = 2000 - 768 = 1232
+
+        restoreScrollAfterSettle(5000, TUNING);
+        vi.advanceTimersByTime(TUNING.pollMs * 15);
+
+        expect(window.scrollTo).toHaveBeenLastCalledWith(0, 5000);
+        expect(scrollY).toBe(1232);
+    });
+
+    it('re-restores when the roster mounts late (false stability during the loading phase)', () => {
+        setDocumentHeight(800); // loading document — maxScrollY 32
+
+        restoreScrollAfterSettle(5000, TUNING);
+        vi.advanceTimersByTime(300); // false-stable → restore #1 clamps to 32
+        expect(scrollY).toBe(32);
+
+        setDocumentHeight(30000); // the real roster mounts — height changes
+        vi.advanceTimersByTime(500); // re-settle → restore #2 lands the target
+        expect(window.scrollTo).toHaveBeenLastCalledWith(0, 5000);
+        expect(scrollY).toBe(5000);
+    });
+
+    it('cancel stops polling before any restore', () => {
+        setDocumentHeight(30000);
+        const cancel = restoreScrollAfterSettle(5000, TUNING);
+
+        cancel();
+        vi.advanceTimersByTime(TUNING.pollMs * 15);
+
+        expect(window.scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('best-effort restores at the deadline when the height never settles', () => {
+        let height = 1000;
+        Object.defineProperty(document.documentElement, 'scrollHeight', {
+            configurable: true,
+            get: () => (height += 100), // grows on every read — never stable
+        });
+
+        restoreScrollAfterSettle(5000, TUNING);
+        vi.advanceTimersByTime(TUNING.pollMs * (TUNING.maxPolls + 1));
+
+        expect(window.scrollTo).toHaveBeenLastCalledWith(0, 5000);
+    });
+});
