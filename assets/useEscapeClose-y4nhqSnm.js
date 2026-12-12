@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-Dl_DZoUm.js";import{ei as t}from"./index-DL9WV_7U.js";var n=e(t(),1);function r(e,t){(0,n.useEffect)(()=>{if(!e)return;let n=e=>{e.key===`Escape`&&t()};return document.addEventListener(`keydown`,n),()=>document.removeEventListener(`keydown`,n)},[e,t])}export{r as t};
