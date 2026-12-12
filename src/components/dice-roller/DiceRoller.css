@@ -1,14 +1,17 @@
 /*
  * DiceRoller.css — fixed die tray (bottom-left) and the rolled-die overlay.
- * Both ride the theme tokens so dark/light faces stay consistent; z-index sits
- * below Bootstrap modals (1050+) so dialogs cover the tray.
+ * Both ride the theme tokens so dark/light faces stay consistent. Z-index
+ * band: above the content-area chrome (rules lane sticky wrapper 1000 /
+ * search container 1001, BackToTop 1000) so the die floats over every lane,
+ * below the navbar (1030) and Bootstrap modals (1050+) so dialogs cover the
+ * tray. See bug-dice-stage-below-rules-general-content-zindex (resolved).
  */
 
 .dice-roller {
     position: fixed;
     left: 16px;
     bottom: 16px;
-    z-index: 1000;
+    z-index: 1010;
     display: flex;
     gap: 2px;
     padding: 4px;
@@ -59,11 +62,14 @@
 
 /* Rolled die: transparent full-window overlay above page content. Only the
    projected hit-box over the die takes pointer events, so the page stays
-   usable while a die is on screen. */
+   usable while a die is on screen. Z-index 1010 keeps it above the rules
+   lane's sticky content wrapper (1000/1001) and BackToTop (1000) while
+   staying below the navbar (1030) and modals (1050+); rendered after the
+   tray in the DOM, so an equal z-index still paints the die over the tray. */
 .dice-stage {
     position: fixed;
     inset: 0;
-    z-index: 999;
+    z-index: 1010;
     pointer-events: none;
 }
 
