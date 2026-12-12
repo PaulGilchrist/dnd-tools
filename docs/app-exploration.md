@@ -175,7 +175,5 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **(2026-12-12, run 49) Scroll-on-expand jumps the page under the cursor — no in-view guard.** Every card expansion (mouse click, keyboard Enter, deep link, palette entry, Reveal alike) fires the lane's `requestAnimationFrame(() => scrollIntoView(shownCard))` effect, and `src/data/utils.js` `scrollIntoView` unconditionally scrolls the card top to the 61px navbar offset. Live-proven: click/Enter-expanding the spells first card while fully visible at y≈422 jumps the page 361.5px (card top lands exactly 61). Defensible as a readability anchor (expansion grows the card downward), but for mouse users the content shifts under the cursor on every click even when nothing was hidden. Candidate approaches: (a) skip the scroll when the card header is already fully visible below the navbar line (guard inside `scrollIntoView` — one place, all lanes benefit; note the 300ms render-settle timeout must still fire), or (b) scope auto-scroll to non-click entry paths (deep link / palette / Reveal) by passing a flag from the lane effects. Call sites to touch: Spells/MagicItems/MonsterSearch/Locations/Feats/EquipmentItems expansion effects (the shared `scrollIntoView(shownCard)` pattern). Non-blocking UX friction — the 61px landing contract itself is verified healthy.
-
 
 
