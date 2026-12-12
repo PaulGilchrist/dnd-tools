@@ -81,7 +81,9 @@ function PlayerClass2024Majors({ playerClass, shownMajor, shownLevel, onShowMajo
                                     <div>{major.subtitle}</div>
                                 )}
                             </div>
-                            <span className="toggle-icon major-toggle-icon">{isExpanded ? '▼' : '▶'}</span>
+                            {/* no-print: the ▼/▶ expansion-state glyph is meaningless on paper —
+                                print.css hides body .no-print (2026-12-11 print-chrome pass). */}
+                            <span className="toggle-icon major-toggle-icon no-print">{isExpanded ? '▼' : '▶'}</span>
                         </div>
 
                         {isExpanded && (

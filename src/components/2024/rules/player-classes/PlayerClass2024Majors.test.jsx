@@ -404,3 +404,51 @@ describe('PlayerClass2024Majors — .active expansion convention', () => {
         expect(activeCards[0]).toHaveClass('card', 'major-card', 'active');
     });
 });
+
+// The ▼/▶ accordion glyph is a screen-only state indicator: an expanded 2024 class card
+// used to print static arrows (classes-2024-sorcerer-major-lvl3.pdf p4/p5, run-33 audit)
+// while every other lane prints zero glyphs. The no-print utility class
+// (print.css: body .no-print { display: none }) is the lock — it outranks the
+// .major-toggle-icon rule in Trait.css without !important. Locked in BOTH expansion
+// states: the glyph renders in either state, so both must stay out of print output.
+describe('PlayerClass2024Majors — print chrome (no-print)', () => {
+    const accordionClass = {
+        majors: [
+            { name: 'Path of the Berserker', features: [], spells: [] },
+            { name: 'Path of the Totem Warrior', features: [], spells: [] },
+        ],
+    };
+    const noop = vi.fn();
+
+    it('marks the expanded major glyph no-print so ▼ stays out of print output', () => {
+        const { container } = render(
+            <PlayerClass2024Majors
+                playerClass={accordionClass}
+                shownMajor="Path of the Berserker"
+                shownLevel={3}
+                onShowMajor={noop}
+            />
+        );
+        const expandedIcon = container.querySelector('.major-toggle-icon');
+        expect(expandedIcon).toBeInTheDocument();
+        expect(expandedIcon).toHaveClass('toggle-icon', 'major-toggle-icon', 'no-print');
+        expect(expandedIcon.textContent).toBe('▼');
+    });
+
+    it('marks the collapsed major glyph no-print so ▶ stays out of print output', () => {
+        const { container } = render(
+            <PlayerClass2024Majors
+                playerClass={accordionClass}
+                shownMajor=""
+                shownLevel={3}
+                onShowMajor={noop}
+            />
+        );
+        const collapsedIcons = container.querySelectorAll('.major-toggle-icon');
+        expect(collapsedIcons).toHaveLength(2);
+        collapsedIcons.forEach((icon) => {
+            expect(icon).toHaveClass('no-print');
+            expect(icon.textContent).toBe('▶');
+        });
+    });
+});

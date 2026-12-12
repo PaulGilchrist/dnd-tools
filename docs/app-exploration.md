@@ -123,6 +123,4 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **2024 major-card toggle glyphs print** (2026-12-11 run 33): `PlayerClass2024Majors.jsx:84` renders literal `▼`/`▶` spans (`toggle-icon major-toggle-icon`, styled in `Trait.css:183`) with no print-hiding — an expanded 2024 class card prints static accordion arrows (verified: `classes-2024-sorcerer-major-lvl3.pdf` p4/p5; the collapsed lane and all 11 other audited lane PDFs print ZERO glyphs, and the 5e wizard PDF prints zero — the markers exist only on the nested 2024 major accordion). Cosmetic print-chrome inconsistency, not breakage — a state indicator meaningless on paper. Suggested fix: add the `no-print` class to the span (pattern: `.back-to-top`/`.location-print-map` consumers) or a print.css rule hiding `.major-toggle-icon`.
-
 
