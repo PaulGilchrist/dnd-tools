@@ -28,7 +28,6 @@ export const LOCAL_STORAGE_KEYS = {
   MANEUVERS_FILTER: 'maneuversFilter',
 
   // Navigation / App
-  URL: 'url',
   RULE_VERSION: 'ruleVersion',
   // Theme — same key as dnd-campaign-suite so the two apps agree on the value.
   THEME: 'theme',

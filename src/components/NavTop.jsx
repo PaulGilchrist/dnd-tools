@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useRuleVersion } from '../context/RuleVersionContext';
 import { useTheme } from '../context/ThemeContext';
-import { LOCAL_STORAGE_KEYS, getLocalStorageString, setLocalStorageString, removeLocalStorageItem } from '../utils/localStorage';
+import { LOCAL_STORAGE_KEYS, setLocalStorageString } from '../utils/localStorage';
 import useRouteInfo from '../hooks/useRouteInfo';
 import './NavTop.css';
 
@@ -10,13 +10,6 @@ function NavTop({ onOpenSearch }) {
     const { ruleVersion, setRuleVersion } = useRuleVersion();
     const { theme, toggleTheme } = useTheme();
     const { navRoutes, setSelected, showDropdown, handleSetSelected, isDropdownActive } = useRouteInfo(ruleVersion);
-
-    useEffect(() => {
-        const url = getLocalStorageString(LOCAL_STORAGE_KEYS.URL);
-        if (url) {
-            removeLocalStorageItem(LOCAL_STORAGE_KEYS.URL);
-        }
-    }, []);
 
     // Close the mobile collapse on route change. Bootstrap keeps the panel's
     // `.show` across SPA navigation, so an open menu would keep covering the

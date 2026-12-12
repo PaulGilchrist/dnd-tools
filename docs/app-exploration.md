@@ -158,6 +158,4 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **2026-12-12 (run 45) — dead `url` localStorage key read in NavTop**: NavTop's mount effect (src/components/NavTop.jsx:14-19) reads + removes `LOCAL_STORAGE_KEYS.URL` (`url`), but NO writer exists anywhere in the repo (grep-verified across src/, public/, scripts/; the read dates to the `b3f685a` key-centralization refactor). Either remove the dead effect or restore the intended "return to last URL" feature it was presumably built for. Harmless as-is (reads a key that is never set) — future runs should not chase it as a broken-persistence signal.
-
 

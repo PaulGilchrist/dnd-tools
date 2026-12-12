@@ -47,9 +47,7 @@ vi.mock('../utils/localStorage', async () => {
     const actual = await vi.importActual('../utils/localStorage');
     return {
         ...actual,
-        getLocalStorageString: vi.fn(() => null),
         setLocalStorageString: vi.fn(),
-        removeLocalStorageItem: vi.fn(),
     };
 });
 
