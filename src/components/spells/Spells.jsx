@@ -18,6 +18,7 @@ import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import { useBookmarks } from '../../hooks/useBookmarks';
 import FilterShareRow from '../common/FilterShareRow';
 import { filterToParams, paramsToFilter, normalizeNameParam, hasFilterParams, stripFilterParams } from '../../utils/filterUrl';
+import { cardIndexParams } from '../../utils/cardIndexParams';
 import { clampFilterName } from '../../utils/filterName';
 import { normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 
@@ -159,12 +160,12 @@ function Spells() {
         requestAnimationFrame(() => scrollIntoView(shownCard));
     };
 
+    // Expand/collapse writes through the shared cardIndexParams updater:
+    // expand MERGES ?index= into the existing params (a share-link filter
+    // survives the expand), collapse strips ONLY ?index= (2026-12-12
+    // run-60 backlog — the old whole-query-string writes dropped it).
     const expandCard = (index, expanded) => {
-        if (expanded) {
-            setSearchParams({ index });
-        } else {
-            setSearchParams({});
-        }
+        setSearchParams((prev) => cardIndexParams(prev, index, expanded));
     };
 
     const handleKnownChange = (index, isKnown) => {

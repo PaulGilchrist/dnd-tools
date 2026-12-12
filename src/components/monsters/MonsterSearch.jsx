@@ -13,6 +13,7 @@ import EmptyFilterState from '../common/EmptyFilterState';
 import FilterShareRow from '../common/FilterShareRow';
 import StateMessage from '../common/StateMessage';
 import { filterToParams, hasFilterParams, resetUrlParams } from '../../utils/monsterFilterUrl';
+import { cardIndexParams } from '../../utils/cardIndexParams';
 import Monster2024List from '../2024/monsters/Monster2024List';
 import Monster2024FilterForm from '../2024/monsters/Monster2024FilterForm';
 import Monster2024FilterControls from '../2024/monsters/Monster2024FilterControls';
@@ -108,12 +109,13 @@ function MonsterSearch() {
         resetUrlParams(setSearchParams, searchParams);
     };
 
+    // Expand/collapse writes through the shared cardIndexParams updater:
+    // expand MERGES ?index= into the existing params (a share-link filter
+    // survives the expand), collapse strips ONLY ?index= (the filter params
+    // remain). The old whole-query-string writes dropped the active filter
+    // from the address bar (2026-12-12 run-60 backlog).
     const expandCard = (index, expanded) => {
-        if (expanded) {
-            setSearchParams({ index });
-        } else {
-            setSearchParams({});
-        }
+        setSearchParams((prev) => cardIndexParams(prev, index, expanded));
     };
 
     if (monstersLoading) {

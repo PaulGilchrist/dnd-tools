@@ -9,6 +9,7 @@ import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalS
 import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 import { filterByRuleVersion } from '../../utils/equipmentRuleVersionFilter';
 import { filterToParams, hasFilterParams, paramsToFilter, resetUrlParams } from '../../utils/equipmentFilterUrl';
+import { cardIndexParams } from '../../utils/cardIndexParams';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import FilterShareRow from '../common/FilterShareRow';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
@@ -108,12 +109,11 @@ function EquipmentItems() {
             setShownCard('');
         }
 
-        // Update URL query params using setSearchParams
-        if (expanded) {
-            setSearchParams({ index });
-        } else {
-            setSearchParams({});
-        }
+        // Update URL query params through the shared cardIndexParams updater:
+        // expand MERGES ?index= into the existing params (a share-link filter
+        // survives), collapse strips ONLY ?index= (the old whole-query-string
+        // writes dropped it — 2026-12-12 run-60 backlog).
+        setSearchParams((prev) => cardIndexParams(prev, index, expanded));
     };
 
     const getWeaponPropertyDescription = (name) => {

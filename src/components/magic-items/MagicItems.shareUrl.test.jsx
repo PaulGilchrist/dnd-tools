@@ -45,9 +45,13 @@ vi.mock('../../utils/localStorage', async (importOriginal) => {
 });
 
 vi.mock('../common/MagicItemCard', () => ({
-    default: vi.fn(({ magicItem }) => (
+    default: vi.fn(({ magicItem, onExpand }) => (
         <div id={magicItem?.index} className="card" data-testid={`magic-item-card-${magicItem?.index}`}>
             <span>{magicItem?.name}</span>
+            {/* Expand-button convention (MagicItems.test.jsx): drives the
+                lane's onExpand(expanded) toggle for the ?index= merge tests. */}
+            <button data-testid={`expand-${magicItem?.index}`} onClick={() => onExpand(true)}>Expand</button>
+            <button data-testid={`collapse-${magicItem?.index}`} onClick={() => onExpand(false)}>Collapse</button>
         </div>
     )),
 }));
@@ -203,6 +207,38 @@ describe('MagicItems — share-link parity', () => {
                 `${window.location.origin}${window.location.pathname}?name=rope&rarity=All&type=All&attunement=All&bookmarked=true`
             );
             expect(await screen.findByRole('status')).toHaveTextContent('Link copied');
+        });
+    });
+
+    // 2026-12-12 run-60 backlog: expand/collapse write through the shared
+    // cardIndexParams updater — expand MERGES ?index= into the existing
+    // params (a share-link filter survives), collapse strips ONLY ?index=
+    // (the filter params remain), and an index-only collapse lands clean.
+    describe('expand/collapse ?index= merge', () => {
+        it('expand MERGES ?index= into the existing filter params', () => {
+            renderLane('/magic-items?name=rope');
+
+            expect(cardIds()).toEqual(['rope']);
+            fireEvent.click(screen.getByTestId('expand-rope'));
+
+            expect(urlParams().toString()).toBe('name=rope&index=rope');
+        });
+
+        it('collapse strips ONLY ?index= — the filter params remain', () => {
+            renderLane('/magic-items?name=rope&index=rope');
+
+            fireEvent.click(screen.getByTestId('collapse-rope'));
+
+            expect(urlParams().toString()).toBe('name=rope');
+            expect(cardIds()).toEqual(['rope']);
+        });
+
+        it('collapsing an index-only URL lands on a clean param set', () => {
+            renderLane('/magic-items?index=rope');
+
+            fireEvent.click(screen.getByTestId('collapse-rope'));
+
+            expect(screen.getByTestId('url-params')).toHaveTextContent('');
         });
     });
 

@@ -7,6 +7,7 @@ import { useUrlFilterReapply } from '../../hooks/useUrlFilterReapply';
 import { LOCAL_STORAGE_KEYS, getLocalStorageItem, getLocalStorageList, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
 import { matchesBookmarkedFilter, normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
 import { filterToParams, hasFilterParams, paramsToFilter, resetUrlParams } from '../../utils/magicItemFilterUrl';
+import { cardIndexParams } from '../../utils/cardIndexParams';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import EmptyFilterState from '../common/EmptyFilterState';
 import FilterShareRow from '../common/FilterShareRow';
@@ -173,16 +174,15 @@ function MagicItems() {
 
     const magicItems = processedItems.items;
 
-    // Expand/collapse card handler
+    // Expand/collapse card handler — cardIndexParams updater: expand merges ?index= into the existing params, collapse strips only it.
     const expandCard = useCallback((index, expanded) => {
         if (expanded) {
             setShownCard(index);
             requestAnimationFrame(() => scrollIntoView(index));
-            setSearchParams({ index });
         } else {
             setShownCard('');
-            setSearchParams({});
         }
+        setSearchParams((prev) => cardIndexParams(prev, index, expanded));
     }, [setSearchParams]);
 
     // Deep-link target hidden by the active filter(s): surface a notice with

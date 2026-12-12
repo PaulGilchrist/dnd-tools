@@ -44,6 +44,10 @@ vi.mock('../../hooks/useMonsterFilter', async () => {
         ...actual,
         useMonsterFilter: vi.fn(() => ({
             filter: { name: '', type: 'All', size: 'All' },
+            // setFilter rides along with the real hook's return shape — the
+            // useUrlFilterReapply effect calls it when the seeded URL carries
+            // filter params (the expandCard merge tests seed exactly that).
+            setFilter: vi.fn(),
             updateFilter: vi.fn(),
             showMonster: vi.fn(() => true),
            })),
@@ -215,23 +219,45 @@ describe('MonsterSearch', () => {
          });
         });
 
+    // 2026-12-12 run-60 backlog: expand/collapse write through the shared
+    // cardIndexParams UPDATER — expand MERGES ?index= into the existing
+    // params, collapse strips ONLY it. The old setSearchParams({ index }) /
+    // setSearchParams({}) writes REPLACED the whole query string, dropping
+    // an active share-link filter from the address bar (state + the lane key
+    // kept it — a URL-representation divergence). The mock setParamsFn
+    // applies the functional form to searchParamsState.params, so the
+    // assertions below read the resulting param set.
     describe('expandCard', () => {
-        it('updates URL with index when expanding a card', () => {
+        it('merges ?index= into the existing filter params when expanding a card', () => {
             useMonstersState.data = mockMonsters;
             useMonstersState.loading = false;
+            searchParamsState.params = new URLSearchParams({ name: 'goblin', size: 'Small' });
             renderWithRouter(<MonsterSearch />);
             const expandCard = Monster2024List.mock.calls[0][0].expandCard;
             expandCard('goblin', true);
-            expect(searchParamsState.setParamsFn).toHaveBeenCalledWith({ index: 'goblin' });
+            const [updater] = searchParamsState.setParamsFn.mock.calls[0];
+            expect(typeof updater).toBe('function');
+            expect(searchParamsState.params.toString()).toBe('name=goblin&size=Small&index=goblin');
            });
 
-        it('clears URL params when collapsing a card', () => {
+        it('collapsing strips ONLY ?index= — the filter params remain', () => {
             useMonstersState.data = mockMonsters;
             useMonstersState.loading = false;
+            searchParamsState.params = new URLSearchParams({ name: 'goblin', size: 'Small', index: 'goblin' });
             renderWithRouter(<MonsterSearch />);
             const expandCard = Monster2024List.mock.calls[0][0].expandCard;
             expandCard('goblin', false);
-            expect(searchParamsState.setParamsFn).toHaveBeenCalledWith({});
+            expect(searchParamsState.params.toString()).toBe('name=goblin&size=Small');
+           });
+
+        it('collapsing an index-only URL lands on a clean param set', () => {
+            useMonstersState.data = mockMonsters;
+            useMonstersState.loading = false;
+            searchParamsState.params = new URLSearchParams({ index: 'goblin' });
+            renderWithRouter(<MonsterSearch />);
+            const expandCard = Monster2024List.mock.calls[0][0].expandCard;
+            expandCard('goblin', false);
+            expect(searchParamsState.params.toString()).toBe('');
            });
 
         it('scrolls into view when expanding a card', async () => {

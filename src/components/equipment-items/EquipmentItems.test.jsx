@@ -274,6 +274,11 @@ const wrap = (ui) => (
 describe('EquipmentItems', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        // mockReset restores the module mock's DEFAULT useSearchParams
+        // implementation — clearAllMocks only clears calls, so a test's
+        // mockReturnValue would otherwise LEAK into the next test (the
+        // expandCard merge test seeds ?name= params).
+        useSearchParams.mockReset();
         localStorageModule.__resetStore?.();
         getLocalStorageItem.mockImplementation(() => null);
       });
@@ -528,19 +533,29 @@ describe('EquipmentItems', () => {
           });
       });
 
-    it('expands a card via expandCard callback and updates URL params', async () => {
+    // 2026-12-12 run-60 backlog: the expand write is a functional updater
+    // (the shared cardIndexParams helper) — expand MERGES ?index= into the
+    // existing params instead of replacing the whole query string, so an
+    // active share-link filter survives the expand.
+    it('expands a card via expandCard callback and merges ?index= into the existing params', async () => {
         const mockSetSearchParams = vi.fn();
-        const mockParams = new URLSearchParams();
+        const mockParams = new URLSearchParams({ name: 'sword' });
         useSearchParams.mockReturnValue([mockParams, mockSetSearchParams]);
         useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
         useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
 
         render(wrap(<EquipmentItems />));
-        await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('5'));
+        // The seeded name filter narrows the roster to the longsword — the
+        // share-link shape the merge contract protects.
+        await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('1'));
 
         fireEvent.click(screen.getByTestId('expand-longsword'));
         await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('longsword'));
-        expect(mockSetSearchParams).toHaveBeenCalledWith({ index: 'longsword' });
+        // Apply the captured updater to the seeded params: the filter param
+        // survives alongside the new ?index=.
+        const [updater] = mockSetSearchParams.mock.calls[0];
+        expect(typeof updater).toBe('function');
+        expect(updater(mockParams).toString()).toBe('name=sword&index=longsword');
       });
 
     it('toggles bookmark via handleBookmarkChange - add bookmark', async () => {

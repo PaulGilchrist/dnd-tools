@@ -66,11 +66,16 @@ vi.mock('./WeaponPropertyDescription', () => ({
 }));
 
 vi.mock('./EquipmentItemList', () => ({
-    default: vi.fn(({ filteredItems }) => (
+    default: vi.fn(({ filteredItems, expandCard }) => (
         <div data-testid="equipment-item-list">
             {filteredItems.map((item) => (
                 <div key={item.index} id={item.index} data-testid={`item-${item.index}`}>
                     <span>{item.name}</span>
+                    {/* Expand-button convention (EquipmentItems.test.jsx):
+                        drives the lane's expandCard(index, expanded) toggle
+                        for the ?index= merge tests. */}
+                    <button data-testid={`expand-${item.index}`} onClick={() => expandCard(item.index, true)}>Expand</button>
+                    <button data-testid={`collapse-${item.index}`} onClick={() => expandCard(item.index, false)}>Collapse</button>
                 </div>
             ))}
         </div>
@@ -205,6 +210,38 @@ describe('EquipmentItems — share-link parity', () => {
                 `${window.location.origin}${window.location.pathname}?name=longsword&category=Weapon&range=All&property=All&bookmarked=All`
             );
             expect(await screen.findByRole('status')).toHaveTextContent('Link copied');
+        });
+    });
+
+    // 2026-12-12 run-60 backlog: expand/collapse write through the shared
+    // cardIndexParams updater — expand MERGES ?index= into the existing
+    // params (a share-link filter survives), collapse strips ONLY ?index=
+    // (the filter params remain), and an index-only collapse lands clean.
+    describe('expand/collapse ?index= merge', () => {
+        it('expand MERGES ?index= into the existing filter params', () => {
+            render(wrap(<EquipmentItems />, ['/equipment-items?name=rope']));
+
+            expect(itemIds()).toEqual(['rope']);
+            fireEvent.click(screen.getByTestId('expand-rope'));
+
+            expect(urlParams().toString()).toBe('name=rope&index=rope');
+        });
+
+        it('collapse strips ONLY ?index= — the filter params remain', () => {
+            render(wrap(<EquipmentItems />, ['/equipment-items?name=rope&index=rope']));
+
+            fireEvent.click(screen.getByTestId('collapse-rope'));
+
+            expect(urlParams().toString()).toBe('name=rope');
+            expect(itemIds()).toEqual(['rope']);
+        });
+
+        it('collapsing an index-only URL lands on a clean param set', () => {
+            render(wrap(<EquipmentItems />, ['/equipment-items?index=rope']));
+
+            fireEvent.click(screen.getByTestId('collapse-rope'));
+
+            expect(screen.getByTestId('url-params')).toHaveTextContent('');
         });
     });
 
