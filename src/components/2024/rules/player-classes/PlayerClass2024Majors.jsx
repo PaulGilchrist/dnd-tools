@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { scrollIntoView } from '../../../../data/utils';
 import { renderHtmlContent } from '../../../../utils/htmlUtils';
+import { cardToggleProps } from '../../../../utils/cardToggleProps';
 import { getNameString } from '../../../../utils/monsterUtils';
 import { SpellSlotsInfo } from '../../../common/FieldInfo';
 import { ChoiceGroup } from '../../../common/FieldInfoVariants';
@@ -73,7 +74,7 @@ function PlayerClass2024Majors({ playerClass, shownMajor, shownLevel, onShowMajo
                     <div key={major.name} id={`major-${major.name}`} className={`card w-100 major-card ${isExpanded ? 'active' : ''}`}>
                         <div
                             className="card-header clickable major-header"
-                            onClick={() => toggleMajor(major.name)}
+                            {...cardToggleProps(isExpanded, () => toggleMajor(major.name))}
                         >
                             <div className="major-title-container">
                                 <h5>{major.name}</h5>

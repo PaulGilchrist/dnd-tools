@@ -1,4 +1,5 @@
 import { renderHtmlContent } from '../../../utils/htmlUtils';
+import { cardToggleProps } from '../../../utils/cardToggleProps';
 import Monster2024 from './Monster2024';
 
 /**
@@ -10,11 +11,19 @@ function SubtypeCard({ subtype, shownCard, shownMonster, expandCard, expandMonst
     
     return (
         <div className="inner-list" key={subtype.index} id={subtype.index}>
-            <div 
+            <div
                 className={`card w-100 ${isExpanded ? 'active' : ''}`}
                 onClick={(e) => { e.stopPropagation(); expandCard(subtype.index, !isExpanded); }}
             >
-                <div className="card-header clickable">
+                {/* Shared keyboard-toggle contract (cardToggleProps). The card
+                    div keeps owning the mouse toggle; the header's onClick
+                    stops propagation so a header click toggles exactly once,
+                    and Enter/Space on the focused header route through the same
+                    wrapper. */}
+                <div
+                    className="card-header clickable"
+                    {...cardToggleProps(isExpanded, (e) => { e.stopPropagation(); expandCard(subtype.index, !isExpanded); })}
+                >
                     <div>
                         <div className="card-title">{subtype.name}</div>
                         <i>

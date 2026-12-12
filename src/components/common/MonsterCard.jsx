@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { renderHtmlContent } from '../../utils/htmlUtils';
 import { getMonsterImageUrl } from '../../utils/monsterUtils';
+import { cardToggleProps } from '../../utils/cardToggleProps';
 import { useEscapeClose } from '../../hooks/useEscapeClose';
 import MonsterStats from './MonsterStats';
 import MonsterAbilityScores from './MonsterAbilityScores';
@@ -98,7 +99,11 @@ function MonsterCard({ cardType = 'outer', expand, monster, onExpand, onBookmark
              )}
              <div className={`card w-100 ${isExpanded ? 'active' : ''} ${cardType === 'inner' ? 'inner' : ''}`} id={monster.index}>
                  <div className="card-header clickable">
-                     <div onClick={toggleDetails}>
+                     {/* Shared keyboard-toggle contract (cardToggleProps): the
+                         inner toggle div keeps its own onClick (toggleDetails
+                         stopPropagations) and gains role/tabIndex/aria +
+                         Enter/Space — the SpellCard/MagicItemCard pattern. */}
+                     <div {...cardToggleProps(isExpanded, toggleDetails)}>
                          <div className="card-title">{monster.name}</div>
                          <i>
                              {monster.size} {monster.type.toLowerCase()}

@@ -1,4 +1,5 @@
 import { renderHtmlContent } from '../../utils/htmlUtils';
+import { cardToggleProps } from '../../utils/cardToggleProps';
 
 function AbilityScore({ abilityScore, expand, onExpand }) {
     const isExpanded = expand;
@@ -27,7 +28,8 @@ function AbilityScore({ abilityScore, expand, onExpand }) {
            other expandable lanes (d83b305 pattern; the list wrapper in
            AbilityScores.jsx no longer duplicates it). */
         <div className={`card w-100 ${isExpanded ? 'active' : ''}`} id={abilityScore.index}>
-            <div className="card-header clickable" onClick={toggleDetails}>
+            {/* Shared keyboard-toggle contract (cardToggleProps) — whole-header variant. */}
+            <div className="card-header clickable" {...cardToggleProps(isExpanded, toggleDetails)}>
                 <div>
                     <span className="card-title">
                         {abilityScore.full_name}

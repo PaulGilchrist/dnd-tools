@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { scrollIntoView } from '../../data/utils';
 import { renderHtmlContent } from '../../utils/htmlUtils';
+import { cardToggleProps } from '../../utils/cardToggleProps';
 import { useMonsters, useMonsterTypes, useMonsterSubtypes } from '../../data/dataService';
 import { groupSubtypesByType, normalizeType } from '../../utils/monsterGrouping';
 import Monster2024 from '../2024/monsters/Monster2024';
@@ -13,7 +14,8 @@ import StateMessage from '../common/StateMessage';
 function TypeGroupCard2024({ typeGroup, shownSubtype, showSubtype, shownCard, shownMonster, expandCard, expandMonsterCard }) {
     return (
         <div className={`outer card w-100 ${shownSubtype === typeGroup.type ? 'active' : ''}`} id={typeGroup.type}>
-            <div className="card-header clickable" onClick={() => showSubtype(typeGroup.type)}>
+            {/* Shared keyboard-toggle contract (cardToggleProps) — whole-header variant. */}
+            <div className="card-header clickable" {...cardToggleProps(shownSubtype === typeGroup.type, () => showSubtype(typeGroup.type))}>
                 <div className="card-title">{typeGroup.name}</div>
             </div>
             {shownSubtype === typeGroup.type && (

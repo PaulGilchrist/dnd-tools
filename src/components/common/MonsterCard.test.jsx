@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import MonsterCard from './MonsterCard';
 
 vi.mock('../../utils/htmlUtils', () => ({
@@ -1185,4 +1185,90 @@ describe('MonsterCard', () => {
          const clickEvent = fireEvent.click(label);
          expect(clickEvent).toBe(true);
       });
+
+    // Keyboard-toggle contract (run-48 backlog fix): the header toggle div
+    // carries the shared cardToggleProps pattern — the ONLY expand path for a
+    // monster stat block, so keyboard operability is locked here.
+    describe('keyboard toggle contract', () => {
+        const toggleDiv = () => screen.getByText('Goblin').closest('[role="button"]');
+
+        const pressKey = (key) => {
+            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+            // act()-wrapped: React 19 does not flush the state update outside
+            // act (the repo convention — see RuleVersionContext.test.jsx).
+            act(() => {
+                toggleDiv().dispatchEvent(event);
+            });
+            return event;
+        };
+
+        it('header toggle is a focusable button with aria-expanded tracking state', () => {
+            const { rerender } = render(
+                <MonsterCard monster={createMonster()} expand={false} onExpand={mockOnExpand} />
+            );
+            expect(toggleDiv()).toHaveAttribute('role', 'button');
+            expect(toggleDiv()).toHaveAttribute('tabindex', '0');
+            expect(toggleDiv()).toHaveAttribute('aria-expanded', 'false');
+
+            rerender(
+                <MonsterCard monster={createMonster()} expand={true} onExpand={mockOnExpand} />
+            );
+            expect(toggleDiv()).toHaveAttribute('aria-expanded', 'true');
+        });
+
+        it('Enter expands: onExpand(true) + body mount + aria-expanded true', () => {
+            render(
+                <MonsterCard monster={createMonster()} expand={false} onExpand={mockOnExpand} />
+            );
+            expect(screen.queryByTestId('monster-stats')).not.toBeInTheDocument();
+
+            pressKey('Enter');
+
+            expect(mockOnExpand).toHaveBeenCalledWith(true);
+            expect(screen.getByTestId('monster-stats')).toBeInTheDocument();
+            expect(toggleDiv()).toHaveAttribute('aria-expanded', 'true');
+        });
+
+        it('Space collapses and prevents the page scroll', () => {
+            render(
+                <MonsterCard monster={createMonster()} expand={true} onExpand={mockOnExpand} />
+            );
+            expect(screen.getByTestId('monster-stats')).toBeInTheDocument();
+
+            const event = pressKey(' ');
+
+            expect(event.defaultPrevented).toBe(true);
+            expect(mockOnExpand).toHaveBeenCalledWith(false);
+            expect(screen.queryByTestId('monster-stats')).not.toBeInTheDocument();
+            expect(toggleDiv()).toHaveAttribute('aria-expanded', 'false');
+        });
+
+        it('other keys are inert — no toggle, no preventDefault', () => {
+            render(
+                <MonsterCard monster={createMonster()} expand={false} onExpand={mockOnExpand} />
+            );
+
+            const event = pressKey('ArrowDown');
+
+            expect(event.defaultPrevented).toBe(false);
+            expect(mockOnExpand).not.toHaveBeenCalled();
+            expect(screen.queryByTestId('monster-stats')).not.toBeInTheDocument();
+        });
+
+        it('inner cards (lore) keep the contract without the bookmark checkbox', () => {
+            render(
+                <MonsterCard
+                    cardType="inner"
+                    monster={createMonster()}
+                    expand={false}
+                    onExpand={mockOnExpand}
+                />
+            );
+            expect(toggleDiv()).toHaveAttribute('role', 'button');
+            expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+
+            pressKey('Enter');
+            expect(mockOnExpand).toHaveBeenCalledWith(true);
+        });
+    });
 });

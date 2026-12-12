@@ -4,6 +4,7 @@
  * The category blocks themselves live in EquipmentCategoryDetails.jsx.
  */
 import CategoryDetails, { ItemDescription, ItemSpecial } from './EquipmentCategoryDetails';
+import { cardToggleProps } from '../../utils/cardToggleProps';
 
 function EquipmentItem({ equipmentItem, expand, onExpand, onBookmarkChange, ruleVersion }) {
     const isExpanded = expand;
@@ -30,7 +31,10 @@ function EquipmentItem({ equipmentItem, expand, onExpand, onBookmarkChange, rule
     return (
         <div className={`card w-100 ${isExpanded ? 'active' : ''}`} id={equipmentItem.index}>
             <div className="card-header clickable">
-                <div onClick={toggleDetails}>
+                {/* Shared keyboard-toggle contract (cardToggleProps) — same
+                    inner-toggle-div shape as SpellCard/MonsterCard (the header
+                    also hosts the bookmark checkbox). */}
+                <div {...cardToggleProps(isExpanded, toggleDetails)}>
                     <div className="card-title">{equipmentItem.name}</div>
                     <div>
                         <i>{equipmentItem.equipment_category}, cost {equipmentItem.cost.quantity} {equipmentItem.cost.unit}</i>

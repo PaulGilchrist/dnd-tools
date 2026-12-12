@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import SpellDetails from './SpellDetails';
 import CategoryBadge from './CategoryBadge';
+import { cardToggleProps } from '../../utils/cardToggleProps';
 import { getLevelText, getSpellLevelTier } from '../../utils/spellUtils';
 
 /**
@@ -53,18 +54,9 @@ function SpellCard({ spell, expand, onExpand, onKnownChange, onPreparedChange, o
     return (
         <div className={`card w-100 ${isExpanded ? 'active' : ''}`} id={spell.index}>
             <div className="card-header clickable">
-                <div
-                    role="button"
-                    tabIndex={0}
-                    aria-expanded={isExpanded}
-                    onClick={toggleDetails}
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            toggleDetails();
-                        }
-                    }}
-                >
+                {/* Shared keyboard-toggle contract (cardToggleProps) — the
+                    origin of the pattern; behavior unchanged. */}
+                <div {...cardToggleProps(isExpanded, toggleDetails)}>
                     <div className="card-title">{spell.name}</div>
                     <CategoryBadge label={getLevelText(spell.level)} tone={getSpellLevelTier(spell.level)} />{' '}
                     <i>{spell.school && spell.school.toLowerCase()}</i>

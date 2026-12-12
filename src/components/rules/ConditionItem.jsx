@@ -1,4 +1,5 @@
 import { renderHtmlContent } from '../../utils/htmlUtils';
+import { cardToggleProps } from '../../utils/cardToggleProps';
 
 
 function ConditionItem({ condition, expand = false, onExpand }) {
@@ -22,7 +23,9 @@ function ConditionItem({ condition, expand = false, onExpand }) {
 
     return (
         <div className={`card w-100 ${isExpanded ? 'active' : ''}`} id={condition.index}>
-            <div className="card-header clickable" onClick={toggleDetails}>
+            {/* Shared keyboard-toggle contract (cardToggleProps) — whole-header
+                variant: the .card-header div owns the toggle itself. */}
+            <div className="card-header clickable" {...cardToggleProps(isExpanded, toggleDetails)}>
                 <div className="card-title">{condition.name}</div>
             </div>
             {isExpanded && (

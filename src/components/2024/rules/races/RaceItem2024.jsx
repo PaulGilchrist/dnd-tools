@@ -1,4 +1,5 @@
 import { renderHtmlContent } from '../../../../utils/htmlUtils';
+import { cardToggleProps } from '../../../../utils/cardToggleProps';
 import { slugifyRaceName, getLanguages } from '../../../../utils/raceUtils';
 import '../../../common/index.css';
 import { RaceTraits, RaceSubraces } from './RaceComponents2024';
@@ -28,7 +29,8 @@ function RaceItem2024({ race, expand, onExpand }) {
 
     return (
         <div className={`card w-100 ${expand ? 'active' : ''}`} id={raceId}>
-            <div className="card-header clickable" onClick={toggleDetails}>
+            {/* Shared keyboard-toggle contract (cardToggleProps) — whole-header variant. */}
+            <div className="card-header clickable" {...cardToggleProps(expand, toggleDetails)}>
                 <div>
                     <div className="card-title">{race.name}</div>
                     <div>

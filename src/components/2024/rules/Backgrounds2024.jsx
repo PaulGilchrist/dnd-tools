@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { use2024Backgrounds } from '../../../data/dataService';
 import { scrollIntoView } from '../../../data/utils';
+import { cardToggleProps } from '../../../utils/cardToggleProps';
 import { normaliseIndexParam } from '../../../utils/slug';
 import Only2024ContentNotice from '../../common/Only2024ContentNotice';
 import StateMessage from '../../common/StateMessage';
@@ -100,9 +101,11 @@ function Backgrounds2024() {
                         className={`card w-100 ${shownCard === background.index ? 'active' : ''}`}
                         id={background.index}
                     >
+                        {/* Shared keyboard-toggle contract (cardToggleProps) —
+                            whole-header variant, built per card inside the map. */}
                         <div
                             className="card-header clickable"
-                            onClick={() => expandCard(background.index, shownCard !== background.index)}
+                            {...cardToggleProps(shownCard === background.index, () => expandCard(background.index, shownCard !== background.index))}
                         >
                             <div className="card-title">{background.name}</div>
                         </div>

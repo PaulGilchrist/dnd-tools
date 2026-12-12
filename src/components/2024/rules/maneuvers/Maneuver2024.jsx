@@ -1,4 +1,5 @@
 import { asLabel, asList } from '../../../../utils/fieldFormatters';
+import { cardToggleProps } from '../../../../utils/cardToggleProps';
 import { slugify } from '../../../../utils/slug';
 
 /**
@@ -65,7 +66,8 @@ function Maneuver2024({ maneuver, expand, onExpand }) {
 
     return (
         <div className={`card w-100 ${isExpanded ? 'active' : ''}`} id={maneuverId}>
-            <div className="card-header clickable" onClick={toggleDetails}>
+            {/* Shared keyboard-toggle contract (cardToggleProps) — whole-header variant. */}
+            <div className="card-header clickable" {...cardToggleProps(isExpanded, toggleDetails)}>
                 <div className="card-title">{maneuver.name}</div>
                 {maneuver.actionType && (
                     <span className="card-badges">

@@ -1,4 +1,5 @@
 import { renderHtmlContent } from '../../../utils/htmlUtils';
+import { cardToggleProps } from '../../../utils/cardToggleProps';
 import { asLabel } from '../../../utils/fieldFormatters';
 import { formatAbilityIncreaseAmount } from '../../../utils/raceUtils';
 import { slugify } from '../../../utils/slug';
@@ -49,7 +50,8 @@ function Feat2024({ feat, expand, onExpand }) {
 
     return (
         <div className={`card ${isExpanded ? 'active' : ''}`} id={slugify(feat.name)}>
-            <div className="card-header clickable" onClick={toggleDetails}>
+            {/* Shared keyboard-toggle contract (cardToggleProps) — whole-header variant. */}
+            <div className="card-header clickable" {...cardToggleProps(isExpanded, toggleDetails)}>
                 <div className="card-title">
                     {feat.name.replace(/_/g, ' ')}
                     {feat.repeatable && <span className="repeatable-badge">Repeatable</span>}

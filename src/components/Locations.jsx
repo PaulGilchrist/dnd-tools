@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useLocations } from '../data/dataService.js';
 import { scrollIntoView } from '../data/utils';
+import { cardToggleProps } from '../utils/cardToggleProps';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 import { renderHtmlContent } from '../utils/htmlUtils';
 import StateMessage from './common/StateMessage';
@@ -135,10 +136,12 @@ function Locations() {
                             className={`card outer w-100 location-card ${shownCard === location.index ? 'active' : ''}`}
                             id={location.index}
                         >
-                            <div 
-                                className="card-header clickable" 
+                            {/* Shared keyboard-toggle contract (cardToggleProps) —
+                                whole-header variant, built per card inside the map. */}
+                            <div
+                                className="card-header clickable"
                                 id={`${location.index}-header`}
-                                onClick={() => expandCard(location.index)}
+                                {...cardToggleProps(shownCard === location.index, () => expandCard(location.index))}
                             >
                                 <div>
                                     <div className="card-title">{location.name}</div>

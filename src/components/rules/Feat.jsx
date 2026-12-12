@@ -1,4 +1,5 @@
 import RangeEffects from '../common/RangeEffects';
+import { cardToggleProps } from '../../utils/cardToggleProps';
 
 function Feat({ feat, expand, onExpand }) {
     const isExpanded = !!expand;
@@ -13,7 +14,8 @@ function Feat({ feat, expand, onExpand }) {
 
     return (
         <div className={`card w-100 ${isExpanded ? 'active' : ''}`} id={feat.index}>
-            <div className="card-header clickable" onClick={toggleDetails}>
+            {/* Shared keyboard-toggle contract (cardToggleProps) — whole-header variant. */}
+            <div className="card-header clickable" {...cardToggleProps(isExpanded, toggleDetails)}>
                 <div className="card-title">{feat.name}</div>
             </div>
             {isExpanded && (

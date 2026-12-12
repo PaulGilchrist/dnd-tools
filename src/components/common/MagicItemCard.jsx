@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { renderHtmlContent } from '../../utils/htmlUtils';
+import { cardToggleProps } from '../../utils/cardToggleProps';
 import CategoryBadge from './CategoryBadge';
 import MagicItemTables from './MagicItemTables';
 import MagicItemArtifact from './MagicItemArtifact';
@@ -49,18 +50,9 @@ function MagicItemCard({ magicItem, expand, onExpand, onBookmarkChange, sectionR
     return (
            <div className={`card w-100 ${isExpanded ? 'active' : ''}`} id={magicItem.index} data-item-index={magicItem.index}>
                <div className="card-header clickable">
-                   <div
-                       role="button"
-                       tabIndex={0}
-                       aria-expanded={isExpanded}
-                       onClick={toggleDetails}
-                       onKeyDown={(e) => {
-                           if (e.key === 'Enter' || e.key === ' ') {
-                               e.preventDefault();
-                               toggleDetails();
-                           }
-                       }}
-                   >
+                   {/* Shared keyboard-toggle contract (cardToggleProps) — the
+                       origin of the pattern; behavior unchanged. */}
+                   <div {...cardToggleProps(isExpanded, toggleDetails)}>
                        <div className="card-title">{magicItem.name}</div>
                        <div>
                            <span className="card-badges">
