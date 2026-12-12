@@ -1,1 +1,0 @@
-import{B as e,V as t}from"./index-Bqupsra4.js";var n=t(e(),1);function r(e,t){(0,n.useEffect)(()=>{if(!e)return;let n=e=>{e.key===`Escape`&&t()};return document.addEventListener(`keydown`,n),()=>document.removeEventListener(`keydown`,n)},[e,t])}export{r as t};
