@@ -134,7 +134,7 @@ describe('Conditions', () => {
       useConditionsState.data = mockConditions;
       renderWithRouter(<Conditions />);
     });
-    expect(screen.getByText(/A condition is a tempotary game state/)).toBeInTheDocument();
+    expect(screen.getByText(/A condition is a temporary game state/)).toBeInTheDocument();
   });
 
   it('handles URL index parameter', async () => {

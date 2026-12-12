@@ -54,7 +54,7 @@ function Conditions() {
         <div className="list">
             <div className="page-header">
                 <h1 className="card-title">Conditions</h1>
-                <div className="page-description">A condition is a tempotary game state. The definition of a condition says how it affects its recipient, and various rules define how to end a condition. A condition doesn&apos;t stack with itself; a recipient either has a condition or doesn&apos;t. The Exhaustion condition is an exception to that rule.</div>
+                <div className="page-description">A condition is a temporary game state. The definition of a condition says how it affects its recipient, and various rules define how to end a condition. A condition doesn&apos;t stack with itself; a recipient either has a condition or doesn&apos;t. The Exhaustion condition is an exception to that rule.</div>
             </div>
             {conditionsData?.map((condition) => {
                 // Filter conditions based on ruleVersion

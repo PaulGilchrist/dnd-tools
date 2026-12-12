@@ -130,6 +130,4 @@ _(Rows above = surfaces live-descended THIS run; every other lane's depth lives 
 
 _(live open-items list; `e2e-implement-improvements` removes bullets once resolved. NOT bug files.)_
 
-- **2026-12-11 (run 36)**: Two user-facing typos in hardcoded lane intro text, both confirmed in real PDFs and on screen — `src/components/rules/Conditions.jsx:57` "A condition is a **tempotary** game state" (→ "temporary") and `src/components/rules/Feats.jsx:184` "the Ability Score **lmprovement** feat" (lowercase-L → uppercase-I). GOTCHA: `Conditions.test.jsx:137` LOCKS the typo with a regex assertion (`/A condition is a tempotary game state/`) — the fix must update that test in the same change or it fails. Text-quality items only (no broken behavior); likely files and approach obvious; non-blocking.
-
 
