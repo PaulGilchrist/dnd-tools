@@ -58,7 +58,6 @@ Seeds for run 66:
 
 ## Improvement backlog
 
-- 2026-12-13 (run 65): **Weapon-mastery ignores `?index=`** — the flat-list lane (8 items, no cards) has no expansion/deep-link contract, so a `?index=<slug>` link silently does nothing while every other rules lane consumes the param. Could scroll+highlight the named item for cross-lane parity. Likely: `src/components/2024/WeaponMastery2024.jsx` + the `cardIndexParams` util family. Non-blocking.
 - 2026-12-13 (run 65): **First version-toggle flip silently drops a typed filter** — when the sibling version's filter key doesn't exist yet, it seeds defaults and the visible name input clears mid-session (per-version key design, pitfall #4 — but the user experience is "my filter vanished"). Consider a transient hint on the flipped input, or carrying the typed name across the FIRST flip only. Design tension — owner call. Likely: `src/components/spells/Spells.jsx` key-swap leg + `src/context/RuleVersionContext.jsx`.
 
 ## Blocked / not verified
