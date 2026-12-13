@@ -53,9 +53,6 @@ Seeds for run 63:
 
 ## Improvement backlog
 
-
-- **2026-12-13 (run 62): the cumulative 2024 level panel repeats `Level N:` once per feature**, which is correct for humans but made automated section-parsing fragile (probe artifact twice this run). No user-facing change suggested; recorded here only so future probes/tests group by label occurrences instead of keyed maps (playbook pitfall covers the probe side).
-
 ## Blocked / not verified
 
 - The 61px below-fold deep-link landing was NOT re-probed this run (every landing probed sat above the guard threshold); the guard-skip leg was re-confirmed instead. Not a blocker — archive runs 55/56 cover it deep; re-probe only if `src/data/utils.js` scroll code changes.
