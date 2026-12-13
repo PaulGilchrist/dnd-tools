@@ -21,6 +21,19 @@ export function RuleVersionProvider({ children }) {
         return SUPPORTED_RULE_VERSIONS.includes(stored) ? stored : '5e';
     });
 
+    // Transient version-switch signal (2026-12-13 QA backlog): every REAL
+    // version change records { from, to } here. This provider sits ABOVE the
+    // keyed ErrorBoundaryCatcher, so context state SURVIVES the routed
+    // subtree remount and the freshly-mounted lane can read it during its
+    // render — the spells lane's fresh-filter hint (FilterFreshStartNotice)
+    // consumes it there. It deliberately OUTLIVES the remount: a cold first
+    // flip fetches the new version's dataset before the lane's notice mounts,
+    // so the signal must still be present when the notice decides. In-memory
+    // only (never persisted — a reload never re-fires it), and re-firing is
+    // storage-gated lane-side: once the incoming version's filter key exists,
+    // later visits see nothing was lost and stay silent.
+    const [versionSwitch, setVersionSwitch] = useState(null);
+
     // Version-toggle scroll restoration (run-34 QA): the keyed
     // ErrorBoundaryCatcher remount shrinks the document and the browser
     // clamps scrollY toward 0 before the new roster mounts, losing the
@@ -38,6 +51,12 @@ export function RuleVersionProvider({ children }) {
         // A rapid second toggle supersedes an in-flight restore before the
         // new capture lands (the old loop still holds the old target).
         cancelScrollRestoreRef.current?.();
+        // Only a REAL version change records the switch signal — a
+        // same-version click is a no-op state write (no remount, nothing
+        // dropped for the lane to explain).
+        if (lastRenderedVersionRef.current !== newVersion) {
+            setVersionSwitch({ from: lastRenderedVersionRef.current, to: newVersion });
+        }
         pendingScrollYRef.current = window.scrollY;
         setRuleVersion(newVersion);
     }, []);
@@ -90,7 +109,10 @@ export function RuleVersionProvider({ children }) {
         return cancel;
     }, [ruleVersion]);
 
-    const contextValue = useMemo(() => ({ ruleVersion, setRuleVersion: updateRuleVersion }), [ruleVersion, updateRuleVersion]);
+    const contextValue = useMemo(
+        () => ({ ruleVersion, setRuleVersion: updateRuleVersion, versionSwitch }),
+        [ruleVersion, updateRuleVersion, versionSwitch]
+    );
 
     return (
         <RuleVersionContext.Provider value={contextValue}>

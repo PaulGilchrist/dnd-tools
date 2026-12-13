@@ -1,0 +1,15 @@
+/* Version-switch fresh-filter hint — built on Bootstrap's alert utilities,
+   scoped to this component to avoid global bleed (DeepLinkHiddenNotice.css
+   pattern). Text-only (no button inside), so no warning-palette ink override
+   is needed; the max-width/margin mirrors the sibling lane notices. */
+.filter-fresh-start-notice {
+    align-items: center;
+    display: flex;
+    gap: 0.75rem;
+    margin: 0.75rem auto;
+    max-width: 1000px;
+}
+
+.filter-fresh-start-notice-text {
+    flex: 1;
+}

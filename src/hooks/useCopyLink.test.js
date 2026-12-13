@@ -4,7 +4,7 @@ import { renderHook, act } from '@testing-library/react';
 
 import { useCopyLink } from './useCopyLink';
 
-// Mirrors DEFAULT_SPELL_FILTER (src/components/spells/Spells.jsx) — the
+// Mirrors DEFAULT_SPELL_FILTER (src/utils/spellFilterDefaults.js) — the
 // bookmarked key round-trips through filterToParams like every other axis.
 const filter = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: 'fire', status: 'All', bookmarked: 'All' };
 const writeText = vi.fn();

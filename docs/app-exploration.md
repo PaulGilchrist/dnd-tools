@@ -58,8 +58,6 @@ Seeds for run 66:
 
 ## Improvement backlog
 
-- 2026-12-13 (run 65): **First version-toggle flip silently drops a typed filter** — when the sibling version's filter key doesn't exist yet, it seeds defaults and the visible name input clears mid-session (per-version key design, pitfall #4 — but the user experience is "my filter vanished"). Consider a transient hint on the flipped input, or carrying the typed name across the FIRST flip only. Design tension — owner call. Likely: `src/components/spells/Spells.jsx` key-swap leg + `src/context/RuleVersionContext.jsx`.
-
 ## Blocked / not verified
 
 - Clipboard DENIAL path remains structurally unverifiable in the headless profile (carried). No new blockers this run — all four Priority Targets + the unplanned census completed live.

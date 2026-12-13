@@ -1,0 +1,75 @@
+// @maintained-by-ai 2026-12-13
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { versionSwitchFilterDrop } from './filterFreshStartHint';
+import { DEFAULT_SPELL_FILTER } from '../../utils/spellFilterDefaults';
+
+// Gating decision for the version-switch fresh-filter hint (2026-12-13 QA
+// backlog). The REAL utils/localStorage module works under jsdom
+// (RuleVersionContext.test.jsx precedent) — asserting against real storage
+// keeps the versioned key strings honest. The lane wiring (decision made at
+// mount, hint rendered near the form) is locked in Spells.test.jsx.
+
+const setStoredFilter = (key, filter) => localStorage.setItem(key, JSON.stringify(filter));
+const filterWithName = (name) => ({ ...DEFAULT_SPELL_FILTER, name });
+
+describe('versionSwitchFilterDrop', () => {
+  beforeEach(() => {
+    localStorage.removeItem('spellFilter');
+    localStorage.removeItem('spellFilter2024');
+  });
+
+  it('returns the outgoing version on the qualifying first flip: incoming key missing + non-default outgoing', () => {
+    setStoredFilter('spellFilter', filterWithName('fire'));
+
+    expect(versionSwitchFilterDrop({ from: '5e', to: '2024' }, '2024')).toBe('5e');
+  });
+
+  it('mirrors the direction: flipping to 5e with a keyless 5e key and a non-default 2024 key', () => {
+    setStoredFilter('spellFilter2024', filterWithName('fire'));
+
+    expect(versionSwitchFilterDrop({ from: '2024', to: '5e' }, '5e')).toBe('2024');
+  });
+
+  it('returns null when the incoming version already has a saved filter (criterion 2 — nothing lost)', () => {
+    setStoredFilter('spellFilter', filterWithName('fire'));
+    setStoredFilter('spellFilter2024', filterWithName('shield'));
+
+    expect(versionSwitchFilterDrop({ from: '5e', to: '2024' }, '2024')).toBeNull();
+  });
+
+  it('returns null when the outgoing filter is default (criterion 3 — defaults-to-defaults loses nothing)', () => {
+    setStoredFilter('spellFilter', { ...DEFAULT_SPELL_FILTER });
+
+    expect(versionSwitchFilterDrop({ from: '5e', to: '2024' }, '2024')).toBeNull();
+  });
+
+  it('returns null when the outgoing key is absent too (nothing ever typed there)', () => {
+    expect(versionSwitchFilterDrop({ from: '5e', to: '2024' }, '2024')).toBeNull();
+  });
+
+  it('returns null on a plain cold load — no switch signal (the triage note\'s negative)', () => {
+    // Stale non-default 5e key + keyless 2024, but no toggle happened:
+    // nothing vanished mid-session.
+    setStoredFilter('spellFilter', filterWithName('fire'));
+
+    expect(versionSwitchFilterDrop(null, '2024')).toBeNull();
+  });
+
+  it('returns null for a stale signal (to !== active version) or a same-version signal', () => {
+    setStoredFilter('spellFilter', filterWithName('fire'));
+
+    expect(versionSwitchFilterDrop({ from: '5e', to: '2024' }, '5e')).toBeNull();
+    expect(versionSwitchFilterDrop({ from: '5e', to: '5e' }, '5e')).toBeNull();
+  });
+
+  it('is read-only — the decision writes NO localStorage keys', () => {
+    const spy = vi.spyOn(Storage.prototype, 'setItem');
+    setStoredFilter('spellFilter', filterWithName('fire'));
+    spy.mockClear(); // drop the fixture's own seed write
+
+    versionSwitchFilterDrop({ from: '5e', to: '2024' }, '2024');
+
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+});

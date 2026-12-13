@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { filterToParams, paramsToFilter, hasFilterParams, stripFilterParams, normalizeNameParam } from './filterUrl';
 import { CASTING_TIME_OPTIONS, CLASS_OPTIONS, STATUS_OPTIONS } from './spellFilterOptions';
 
-// Mirrors DEFAULT_SPELL_FILTER (src/components/spells/Spells.jsx) — the only
+// Mirrors DEFAULT_SPELL_FILTER (src/utils/spellFilterDefaults.js) — the only
 // caller of paramsToFilter today.
 const DEFAULTS = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All', bookmarked: 'All' };
 

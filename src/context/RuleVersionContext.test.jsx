@@ -1,6 +1,6 @@
 // @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { render, renderHook, act } from '@testing-library/react';
 import { RuleVersionProvider, useRuleVersion } from './RuleVersionContext';
 import { LOCAL_STORAGE_KEYS } from '../utils/localStorage';
 
@@ -143,6 +143,75 @@ describe('RuleVersionContext', () => {
             unmount();
 
             expect(removeEventListenerSpy).toHaveBeenCalledWith('storage', expect.any(Function));
+        });
+    });
+
+    // Transient version-switch signal (2026-12-13 QA backlog — the spells
+    // fresh-filter hint's trigger). The provider sits ABOVE the keyed
+    // ErrorBoundaryCatcher, so the contract the remounted lane depends on is:
+    // the render carrying the NEW version also carries { from, to } (the lane
+    // reads it during its render), a same-version click records NOTHING, and
+    // the signal itself never touches storage (in-memory only — a reload
+    // never re-fires the hint).
+    describe('version-switch signal', () => {
+        function VersionSwitchProbe({ observed }) {
+            const { ruleVersion, versionSwitch, setRuleVersion } = useRuleVersion();
+            observed.push({ ruleVersion, versionSwitch, setRuleVersion });
+            return null;
+        }
+
+        const renderProbe = () => {
+            const observed = [];
+            render(
+                <RuleVersionProvider>
+                    <VersionSwitchProbe observed={observed} />
+                </RuleVersionProvider>
+            );
+            return observed;
+        };
+        const lastOf = (observed) => observed[observed.length - 1];
+
+        it('starts null and records { from, to } in the same render as the new version', () => {
+            const observed = renderProbe();
+            expect(lastOf(observed).ruleVersion).toBe('5e');
+            expect(lastOf(observed).versionSwitch).toBeNull();
+
+            act(() => {
+                lastOf(observed).setRuleVersion('2024');
+            });
+
+            // The remounted-lane contract: exactly the render that shows the
+            // new version carries the signal the lane reads at mount.
+            const switched = observed.find(
+                (entry) => entry.ruleVersion === '2024' && entry.versionSwitch !== null
+            );
+            expect(switched).toBeDefined();
+            expect(switched.versionSwitch).toEqual({ from: '5e', to: '2024' });
+            // The signal is transient UI state: the ONLY persisted key is the
+            // setter's raw ruleVersion string — no signal key ever appears.
+            expect(Object.keys(localStorage)).toEqual([LOCAL_STORAGE_KEYS.RULE_VERSION]);
+        });
+
+        it('records no signal for a same-version click (no remount, nothing dropped)', () => {
+            const observed = renderProbe();
+
+            act(() => {
+                lastOf(observed).setRuleVersion('5e');
+            });
+
+            expect(observed.every((entry) => entry.versionSwitch === null)).toBe(true);
+        });
+
+        it('records the signal on the cross-tab storage-event adoption path too', () => {
+            const observed = renderProbe();
+
+            dispatchStorageEvent(LOCAL_STORAGE_KEYS.RULE_VERSION, '2024');
+
+            const switched = observed.find(
+                (entry) => entry.ruleVersion === '2024' && entry.versionSwitch !== null
+            );
+            expect(switched).toBeDefined();
+            expect(switched.versionSwitch).toEqual({ from: '5e', to: '2024' });
         });
     });
 

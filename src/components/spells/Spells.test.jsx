@@ -1136,3 +1136,129 @@ describe('Spells — URL enum-vocabulary clamp parity', () => {
     }
   );
 });
+
+// First version-toggle flip (2026-12-13 QA backlog): toggling into a version
+// whose filter key doesn't exist yet seeds DEFAULTS and clears the visible
+// filter mid-session. The owner-approved remedy is a TRANSIENT hint
+// (FilterFreshStartNotice — its contract is locked in
+// FilterFreshStartNotice.test.jsx); these tests lock the LANE wiring: the
+// hint renders in the REMOUNTED tree near the filter form, the typed filter
+// is NOT carried across (the per-version key design is preserved), and the
+// outgoing key is never clobbered by the incoming lane's save effect.
+describe('Spells — version-switch fresh-filter hint wiring', () => {
+  const fiveeFilter = (name) => ({ castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name, status: 'All', bookmarked: 'All' });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getLocalStorageItem.mockImplementation(() => null);
+    useVersionedDataState.data = mockSpells;
+    useVersionedDataState.loading = false;
+    mockRuleVersionState.ruleVersion = '5e';
+    mockRuleVersionState.versionSwitch = null;
+  });
+
+  it('after a REMOUNTED toggle into a keyless version with a non-default outgoing filter: hint renders, input seeds defaults, outgoing key untouched', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return fiveeFilter('fire');
+      return null; // spellFilter2024 missing — the first 2024 visit
+    });
+
+    // Playbook convention: version swaps simulate the subtree REMOUNT
+    // (unmount + fresh render — the production ErrorBoundaryCatcher
+    // key={ruleVersion} path), never a same-tree rerender.
+    const { unmount } = render(spellsElement());
+    // No signal yet (the 5e session pre-toggle): the hint stays absent.
+    expect(screen.queryByTestId('filter-fresh-start-notice')).not.toBeInTheDocument();
+    unmount();
+    setLocalStorageItem.mockClear(); // drop the 5e phase's mount-time seed write
+
+    mockRuleVersionState.ruleVersion = '2024';
+    mockRuleVersionState.versionSwitch = { from: '5e', to: '2024' };
+    const { container } = render(spellsElement());
+
+    const hint = screen.getByTestId('filter-fresh-start-notice');
+    expect(hint).toHaveTextContent('2024');
+    expect(hint).toHaveTextContent('5e');
+    // Near the filter form: document order places the hint after the form.
+    const filterForm = container.querySelector('.filter-form');
+    expect(filterForm.compareDocumentPosition(hint)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The per-version key design holds: the typed 5e filter is NOT carried
+    // over — the incoming lane seeds its defaults ...
+    expect(screen.getByLabelText('Name')).toHaveValue('');
+    // ... and the save effect writes ONLY the incoming version's key:
+    // spellFilter keeps name:"fire" (never clobbered), spellFilter2024 is
+    // seeded + persisted with the defaults.
+    expect(setLocalStorageItem.mock.calls.every(([key]) => key !== 'spellFilter')).toBe(true);
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter2024',
+      expect.objectContaining({ name: '' })
+    );
+  });
+
+  it('renders no hint when the incoming version already has a saved filter (nothing lost)', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return fiveeFilter('fire');
+      if (key === 'spellFilter2024') return fiveeFilter('shield');
+      return null;
+    });
+    mockRuleVersionState.ruleVersion = '2024';
+    mockRuleVersionState.versionSwitch = { from: '5e', to: '2024' };
+
+    render(spellsElement());
+
+    expect(screen.queryByTestId('filter-fresh-start-notice')).not.toBeInTheDocument();
+    // The saved 2024 filter loads intact — the criterion-2 shape.
+    expect(screen.getByLabelText('Name')).toHaveValue('shield');
+  });
+
+  // The production cold-first-flip timing: the incoming dataset loads AFTER
+  // the lane mounts, and the save effect seeds the incoming key in that
+  // window — BEFORE the notice (behind the loading early-return) can mount.
+  // The decision must be captured at LANE MOUNT time or the hint never
+  // shows on the exact flip it exists for (found live, 2026-12-13).
+  it('captures the decision at lane MOUNT time — a cold flip whose key gets seeded while loading still shows the hint', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return fiveeFilter('fire');
+      return null; // spellFilter2024 missing at mount
+    });
+    mockRuleVersionState.ruleVersion = '2024';
+    mockRuleVersionState.versionSwitch = { from: '5e', to: '2024' };
+
+    // Cold first flip: the incoming dataset is still loading — the lane
+    // renders the loading branch, no hint yet.
+    useVersionedDataState.loading = true;
+    const { rerender } = render(spellsElement());
+    expect(screen.queryByTestId('filter-fresh-start-notice')).not.toBeInTheDocument();
+    expect(screen.getByText('Loading spells...')).toBeInTheDocument();
+
+    // The data lands; meanwhile the save effect's seed write for the
+    // incoming key HAS landed in storage (mirror it in the read mock).
+    useVersionedDataState.loading = false;
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return fiveeFilter('fire');
+      if (key === 'spellFilter2024') return fiveeFilter('');
+      return null;
+    });
+    rerender(spellsElement()); // fresh element — re-reads the mutable mocks
+
+    // The hint SURVIVES the window: it was decided at mount, not at notice
+    // mount (a notice-mount decision would read the now-present key and
+    // render nothing here).
+    expect(screen.getByTestId('filter-fresh-start-notice')).toHaveTextContent('2024');
+    expect(screen.getByLabelText('Name')).toHaveValue('');
+  });
+
+  it('renders no hint on a cold load under 2024 with a stale non-default 5e key (no toggle happened)', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return fiveeFilter('fire');
+      return null;
+    });
+    mockRuleVersionState.ruleVersion = '2024';
+    mockRuleVersionState.versionSwitch = null;
+
+    render(spellsElement());
+
+    expect(screen.queryByTestId('filter-fresh-start-notice')).not.toBeInTheDocument();
+  });
+});

@@ -4,12 +4,15 @@ import { useRuleVersion } from '../../context/RuleVersionContext';
 import { useVersionedData } from '../../hooks/useVersionedData';
 import Spell from './Spell';
 import SpellFilter from './SpellFilter';
+import FilterFreshStartNotice from './FilterFreshStartNotice';
+import { versionSwitchFilterDrop } from './filterFreshStartHint';
 import { filterSpells } from '../../hooks/useSpellFilter';
 import { useSpellPersistence } from '../../hooks/useSpellPersistence';
 import { useHiddenDeepLinkTarget } from '../../hooks/useHiddenDeepLinkTarget';
 import { useVersionGatedDeepLinkTarget } from '../../hooks/useVersionGatedDeepLinkTarget';
 import { useUrlFilterReapply } from '../../hooks/useUrlFilterReapply';
 import { LOCAL_STORAGE_KEYS, getVersionedStorageKey, getLocalStorageItem, setLocalStorageItem, sanitizeFilter } from '../../utils/localStorage';
+import { DEFAULT_SPELL_FILTER } from '../../utils/spellFilterDefaults';
 import { scrollIntoView } from '../../data/utils';
 import StateMessage from '../common/StateMessage';
 import EmptyFilterState from '../common/EmptyFilterState';
@@ -21,8 +24,6 @@ import { filterToParams, paramsToFilter, normalizeNameParam, hasFilterParams, st
 import { cardIndexParams, cardIndexFromParams } from '../../utils/cardIndexParams';
 import { clampFilterName } from '../../utils/filterName';
 import { normalizeBookmarkedFilterValue } from '../../utils/bookmarkedFilter';
-
-const DEFAULT_SPELL_FILTER = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All', bookmarked: 'All' };
 
 // Load the filter for a versioned storage key: URL params take precedence,
 // then the version's saved filter, then defaults. Both untrusted paths
@@ -82,11 +83,17 @@ function resetSpellFilters(setFilter, setSearchParams, searchParams) {
 }
 
 function Spells() {
-    const { ruleVersion, setRuleVersion } = useRuleVersion();
+    const { ruleVersion, setRuleVersion, versionSwitch } = useRuleVersion();
     const [searchParams, setSearchParams] = useSearchParams();
 
     // Version-aware storage key for filter
     const filterKey = getVersionedStorageKey(LOCAL_STORAGE_KEYS.SPELL_FILTER, ruleVersion);
+
+    // First-flip fresh-filter hint decision (2026-12-13 QA backlog), made ONCE
+    // at lane MOUNT time: a cold first flip fetches the incoming version's
+    // dataset, and the save effect below seeds the incoming key BEFORE the
+    // notice mounts — the key-absent check must run before that write.
+    const [freshStartFromVersion] = useState(() => versionSwitchFilterDrop(versionSwitch, ruleVersion));
 
     // Version-aware data fetching
     const { data: spellsData, loading: spellsLoading, error: spellsError, retry: retrySpellsData } = useVersionedData('spells');
@@ -222,6 +229,8 @@ function Spells() {
                 <div className="page-header"><h1 className="card-title">Spells</h1></div>
             </div>
             <SpellFilter filter={filter} onFilterChange={setFilter} />
+            {/* Transient first-flip hint (2026-12-13 QA backlog) — decision made at mount, auto-dismissing. */}
+            <FilterFreshStartNotice fromVersion={freshStartFromVersion} ruleVersion={ruleVersion} />
 
             {/* Share row extracted to the common FilterShareRow (share-affordance
                 parity across the filter lanes): Copy-link + "Link copied" status
