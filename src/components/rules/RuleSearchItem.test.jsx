@@ -119,4 +119,33 @@ describe('RuleSearchItem description rendering (responsive-table + sanitization 
         );
         expect(straight.container.querySelectorAll('mark.search-highlight')).toHaveLength(1);
     });
+
+    it('renders the highlight path for an entity-encoded description with a literal-apostrophe query', () => {
+        // Real data shape: rules.json carries "can&#39;t" (367×). The gate
+        // decodes the entity so the <mark> span renders (pre-fix the raw
+        // encoded description failed the gate and a counted match had no
+        // highlight), and the DOM text shows the decoded apostrophe only.
+        const { container } = renderItem(
+            makeRule('<p>You can&#39;t flank an enemy that has total cover.</p>'),
+            { searchText: "can't" }
+        );
+
+        const marks = container.querySelectorAll('.rules-flow-desc mark.search-highlight');
+        expect(marks).toHaveLength(1);
+        expect(marks[0].textContent).toBe("can't");
+        const desc = container.querySelector('.rules-flow-desc');
+        expect(desc.textContent).toContain("can't");
+        expect(desc.textContent).not.toContain('&#39;');
+    });
+
+    it('renders the highlight path for a &quot;-encoded description with a literal double-quote query', () => {
+        const { container } = renderItem(
+            makeRule('<p>The rules say &quot;ready&quot; action is ready.</p>'),
+            { searchText: '"ready"' }
+        );
+
+        const marks = container.querySelectorAll('.rules-flow-desc mark.search-highlight');
+        expect(marks).toHaveLength(1);
+        expect(marks[0].textContent).toBe('"ready"');
+    });
 });

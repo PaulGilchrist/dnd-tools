@@ -1,4 +1,5 @@
 import { foldSmartQuotes } from '../../utils/smartQuoteFold';
+import { decodeHtmlEntities, decodeHtmlEntitiesForRender } from '../../utils/htmlEntityDecode';
 
 /**
  * Flatten all rules and subsections into a single list
@@ -75,7 +76,12 @@ function buildMatchSnippet(descText, searchLower, radius = 40) {
  * U+2019 query typed via smart punctuation matches the straight-apostrophe
  * data prose ("don't" in a description) with the same result set as the
  * straight form. The fold is a 1:1 substitution, so snippet offsets stay
- * aligned with the original text.
+ * aligned with the original text. Entity-encoded punctuation decodes on the
+ * data side (shared decoder — utils/htmlEntityDecode.js) AFTER tag
+ * stripping, so an encoded &lt;p&gt; can never decode into a real tag for
+ * the stripper to eat; the decoded text feeds matching only, never the DOM.
+ * A literal-punctuation query ("can't") therefore matches prose the user
+ * SEES rendered decoded ("can&#39;t").
  * @param {Array} flatRules - Flattened list from flattenRules()
  * @param {string} searchText - Raw search text (trimmed here)
  * @returns {Array} Matches, each { index, type, ruleIndex, matchText }
@@ -88,14 +94,15 @@ export function findRuleMatches(flatRules, searchText) {
     const matches = [];
 
     flatRules.forEach((item, idx) => {
-        // Check name
-        const nameHit = !!(item.name && foldSmartQuotes(item.name).toLowerCase().includes(searchLower));
+        // Check name (plain text — decode is a harmless no-op, keeps the
+        // decode sites uniform with RuleSearchItem's gates)
+        const nameHit = !!(item.name && foldSmartQuotes(decodeHtmlEntities(item.name)).toLowerCase().includes(searchLower));
 
-        // Check desc - strip HTML tags for searching
+        // Check desc - strip HTML tags for searching, then decode entities
         let descHit = false;
         let descText = '';
         if (item.description) {
-            descText = foldSmartQuotes(item.description.replace(/<[^>]*>/g, '')).toLowerCase();
+            descText = foldSmartQuotes(decodeHtmlEntities(item.description.replace(/<[^>]*>/g, ''))).toLowerCase();
             descHit = descText.includes(searchLower);
         }
 
@@ -134,7 +141,12 @@ function createHighlightPattern(searchText) {
 }
 
 /**
- * Highlights text in a string
+ * Highlights text in a string. The text side decodes the display-safe entity
+ * classes first (shared decoder — utils/htmlEntityDecode.js) so a
+ * literal-punctuation query ("can't") highlights entity-encoded prose
+ * ("can&#39;t") that the gate counted; the decoded characters render
+ * identically through the DOMPurify pipeline, and the subset can never
+ * emit bare < or > as markup.
  */
 export function highlightText(text, searchText) {
     if (!text || !searchText || searchText.trim() === '') {
@@ -144,5 +156,5 @@ export function highlightText(text, searchText) {
     const pattern = createHighlightPattern(searchText);
     if (!pattern) return text;
      
-    return text.replace(pattern, '<mark class="search-highlight">$1</mark>');
+    return decodeHtmlEntitiesForRender(text).replace(pattern, '<mark class="search-highlight">$1</mark>');
 }

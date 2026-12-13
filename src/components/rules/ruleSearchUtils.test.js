@@ -48,6 +48,24 @@ describe('highlightText', () => {
         expect(highlightText("characters don't suffer", "don't"))
             .toBe('characters <mark class="search-highlight">don\'t</mark> suffer');
     });
+
+    it('highlights entity-encoded prose with a literal-punctuation query', () => {
+        // Real data shape: descriptions carry "can&#39;t" (367× &#39; in
+        // rules.json); the render-safe decode must mark it for the plain
+        // query — the DOM shows the decoded apostrophe either way.
+        expect(highlightText('you can&#39;t see it', "can't"))
+            .toBe('you <mark class="search-highlight">can\'t</mark> see it');
+    });
+
+    it('highlights the &quot; class too (same decoder)', () => {
+        expect(highlightText('they say &quot;go&quot; now', '"go"'))
+            .toBe('they say <mark class="search-highlight">"go"</mark> now');
+    });
+
+    it('entity-free highlighting is unchanged by the decode (regression)', () => {
+        expect(highlightText('plain text here', 'plain'))
+            .toBe('<mark class="search-highlight">plain</mark> text here');
+    });
 });
 
 describe('findRuleMatches', () => {
@@ -159,5 +177,53 @@ describe('findRuleMatches', () => {
         expect(matches).toEqual([
             { index: 0, type: 'rule', ruleIndex: 'melf', matchText: "Melf's Acid Arrow" }
         ]);
+    });
+
+    it('matches entity-encoded prose with a literal-punctuation query', () => {
+        // Real data shape: rules.json descriptions carry "can&#39;t" (367×
+        // &#39;, 66× &quot;) — the DOM decodes them on render, so the user
+        // SEES "can't"; pre-fix the matcher compared the raw encoded text
+        // and false-negatived the literal query (2026-12-13 backlog).
+        const flat = [
+            { type: 'rule', index: 'flanking', name: 'Flanking', description: '<p>You can&#39;t flank an enemy that has total cover.</p>' },
+            { type: 'rule', index: 'movement', name: 'Movement', description: 'How far you can move on foot.' }
+        ];
+        const matches = findRuleMatches(flat, "can't");
+        expect(matches).toHaveLength(1);
+        expect(matches[0]).toMatchObject({ ruleIndex: 'flanking', type: 'rule' });
+        // The snippet comes from the DECODED text — it shows what the user sees.
+        expect(matches[0].matchText).toContain("can't");
+    });
+
+    it('matches the &quot; class with a literal double-quote query', () => {
+        const matches = findRuleMatches(
+            [{ type: 'rule', index: 'quoting', name: 'Quoting', description: '<p>Rules often say &quot;you&quot; must decide.</p>' }],
+            '"you"'
+        );
+        expect(matches).toHaveLength(1);
+        expect(matches[0].matchText).toContain('"you"');
+    });
+
+    it('counts an item once when the NAME hits literally and the description hits entity-encoded (dedupe holds)', () => {
+        // Names carry zero entities in rules.json (plain-text path), the
+        // description carries the entity form — both hit one item: still
+        // ONE match, no duplicate ▲▼ stop.
+        const matches = findRuleMatches(
+            [{ type: 'rule', index: 'cover', name: "Can't See It", description: '<p>You can&#39;t attack a target you can&#39;t see.</p>' }],
+            "can't"
+        );
+        expect(matches).toHaveLength(1);
+        expect(matches[0]).toMatchObject({ ruleIndex: 'cover', matchText: "Can't See It" });
+    });
+
+    it('folds a curly query AND decodes entities together (both normalizations compose)', () => {
+        // The two data-side normalizations are independent: entity decode
+        // (&#39; → ') then smart-quote fold (curly → straight on the query).
+        const travelPace = [
+            { type: 'subsection', index: 'travel-pace', name: 'Travel Pace', description: '<p>Characters don&#39;t suffer penalties.</p>' }
+        ];
+        const straight = findRuleMatches(travelPace, "don't");
+        expect(straight).toHaveLength(1);
+        expect(findRuleMatches(travelPace, 'don\u2019t')).toEqual(straight);
     });
 });

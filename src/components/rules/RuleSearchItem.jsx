@@ -1,5 +1,6 @@
 import { highlightText } from './ruleSearchUtils';
 import { foldSmartQuotes } from '../../utils/smartQuoteFold';
+import { decodeHtmlEntities } from '../../utils/htmlEntityDecode';
 import { renderHtmlContent } from '../../utils/htmlUtils';
 import { wrapTablesInResponsiveContainer } from './ruleTableUtils';
 
@@ -21,6 +22,10 @@ function RuleSearchItem({ item, isHighlighted, searchText, onRuleClick }) {
     // so the highlight gates agree with findRuleMatches for curly-apostrophe
     // queries: the data census is 100% straight-apostrophe, so folding the
     // query aligns it with the data on either side of every gate below.
+    // The data side decodes entity-encoded punctuation (shared decoder —
+    // utils/htmlEntityDecode.js, same full class findRuleMatches uses) so a
+    // literal-punctuation query ("can't") passes the gate for entity-encoded
+    // prose ("can&#39;t") the user SEES rendered decoded.
     // highlightText folds internally (createHighlightPattern), so the raw
     // trimmedSearch is what it receives.
     const searchLower = foldSmartQuotes(trimmedSearch).toLowerCase();
@@ -39,7 +44,7 @@ function RuleSearchItem({ item, isHighlighted, searchText, onRuleClick }) {
             {item.type === 'rule' && (
                 <>
                     <h2 className="rules-flow-title">
-                        {trimmedSearch && item.name && item.name.toLowerCase().includes(searchLower) ? (
+                        {trimmedSearch && item.name && decodeHtmlEntities(item.name).toLowerCase().includes(searchLower) ? (
                             <span dangerouslySetInnerHTML={renderHtmlContent(highlightText(item.name, trimmedSearch))} />
                         ) : (
                             item.name
@@ -47,7 +52,7 @@ function RuleSearchItem({ item, isHighlighted, searchText, onRuleClick }) {
                     </h2>
                     {item.description && (
                         <div className="rules-flow-desc">
-                            {trimmedSearch && item.description && item.description.toLowerCase().includes(searchLower) ? (
+                            {trimmedSearch && item.description && decodeHtmlEntities(item.description).toLowerCase().includes(searchLower) ? (
                                 <span dangerouslySetInnerHTML={renderFlowDescription(highlightText(item.description, trimmedSearch))} />
                             ) : (
                                 <div dangerouslySetInnerHTML={renderFlowDescription(item.description)} />
@@ -60,7 +65,7 @@ function RuleSearchItem({ item, isHighlighted, searchText, onRuleClick }) {
             {item.type === 'subsection' && (
                 <>
                     <h3 className="subsection-title">
-                        {trimmedSearch && item.name && item.name.toLowerCase().includes(searchLower) ? (
+                        {trimmedSearch && item.name && decodeHtmlEntities(item.name).toLowerCase().includes(searchLower) ? (
                             <span dangerouslySetInnerHTML={renderHtmlContent(highlightText(item.name, trimmedSearch))} />
                         ) : (
                             item.name
@@ -68,7 +73,7 @@ function RuleSearchItem({ item, isHighlighted, searchText, onRuleClick }) {
                     </h3>
                     {item.description && (
                         <div className="subsection-desc">
-                            {trimmedSearch && item.description && item.description.toLowerCase().includes(searchLower) ? (
+                            {trimmedSearch && item.description && decodeHtmlEntities(item.description).toLowerCase().includes(searchLower) ? (
                                 <span dangerouslySetInnerHTML={renderFlowDescription(highlightText(item.description, trimmedSearch))} />
                             ) : (
                                 <div dangerouslySetInnerHTML={renderFlowDescription(item.description)} />

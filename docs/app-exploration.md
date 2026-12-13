@@ -88,8 +88,6 @@ Seeds for run 70:
 
 ## Improvement backlog
 
-- **2026-12-13 — Rules-general search never decodes HTML entities.** `findRuleMatches` strips tags but matches the raw entity-encoded text: `public/data/rules.json` carries 18 `don&#39;t` occurrences, so a literal-apostrophe query ("don't") false-negatives prose the user SEES rendered as "don't" (the DOM decodes the entity on render; the matcher never does). Found during the same-day smart-quote fold work (that fix closed the U+2019 class; this adjacent class remains). Suggested approach: decode the entity class (`&#39;`/`&amp;`/`&quot;`/`&lt;`/`&gt;`) in the tag-stripped text prep before matching, keeping the highlight path consistent. Non-blocking.
-
 ## Blocked / not verified
 
 - Persistent-profile key census: the MCP persistent origin shows 10 keys at run-69 exit (`diceSoundEnabled`, `equipmentItemsFilter`, `featFilter2024`, `magicItemsFilter`, `monsterFilter`, `racesFilter2024`, `ruleVersion`, `spellFilter`, `spellFilter2024`, `theme`) vs run-68's documented 9-key snapshot — the delta is UNATTRIBUTABLE without the folded archive's key list. Run 69 issued ZERO writes to that origin (every probe ran in an isolated run69 partition; the only evaluate on the persistent tab was the read-only key listing at cleanup; the harness itself opened the default tab). Next run: snapshot the 10 keys at ENTRY and re-verify byte-identity at exit to close the loop.
