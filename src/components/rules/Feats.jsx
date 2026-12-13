@@ -14,6 +14,7 @@ import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import EmptyFilterState from '../common/EmptyFilterState';
 import StateMessage from '../common/StateMessage';
+import FilterResetControl from '../common/FilterResetControl';
 
 // Canonical 2024 filter defaults — mirrors EquipmentItems.jsx's
 // DEFAULT_EQUIPMENT_FILTER; the empty-state Reset restores exactly these.
@@ -133,9 +134,9 @@ function Feats() {
 
     // Shared filter write-through: this lane persists via the filter form's
     // handler (the mount-time effect only rewrites when the saved value
-    // differs from the cleaned filter), so every mutation — including the
-    // empty-state Reset — must write through explicitly, mirroring
-    // EquipmentItems.resetFilters.
+    // differs from the cleaned filter), so every mutation — empty-state Reset
+    // and in-form FilterResetControl alike — writes through explicitly,
+    // mirroring EquipmentItems.resetFilters.
     const filterChanged = (newFilter) => {
         setFilter(newFilter);
         setLocalStorageItem(filterKey, newFilter);
@@ -184,10 +185,9 @@ function Feats() {
                 <div className="page-description">Feats are special features not tied to a character class. A feat represents a talent or an area of expertise that gives a character special capabilities. It embodies training, experience, and abilities beyond what a class provides. The sections below explain the parts of a feat and list a variety of feat options separated into categories. Your background gives you a feat, and at certain levels, your class gives you the Ability Score Improvement feat or the choice of another feat for which you qualify. By whatever means you acquire a feat, you can take it only once unless its description says otherwise.</div>
             </div>
             {is2024 && (
-                <Feat2024Filter
-                    filter={filter}
-                    onFilterChange={filterChanged}
-                />
+                <Feat2024Filter filter={filter} onFilterChange={filterChanged}>
+                    <FilterResetControl filter={filter} defaults={DEFAULT_FEAT_FILTER} hasResults={filteredFeats.length > 0} onReset={resetFilters} />
+                </Feat2024Filter>
             )}
             {/* Cross-version deep-link target: notice above the list, mirroring
                 Spells.jsx / EquipmentItems.jsx — the list still renders; only

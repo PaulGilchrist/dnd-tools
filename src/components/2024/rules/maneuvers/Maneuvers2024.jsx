@@ -9,6 +9,7 @@ import DeepLinkHiddenNotice from '../../../common/DeepLinkHiddenNotice';
 import EmptyFilterState from '../../../common/EmptyFilterState';
 import Only2024ContentNotice from '../../../common/Only2024ContentNotice';
 import StateMessage from '../../../common/StateMessage';
+import FilterResetControl from '../../../common/FilterResetControl';
 import Maneuver2024 from './Maneuver2024';
 import './Maneuvers2024.css';
 
@@ -144,8 +145,8 @@ function Maneuvers2024() {
         }
     };
 
-    // Canonical-defaults reset for the filter-empty state; effect-persist lane, so
-    // setFilter alone suffices — the change-save effect above persists it.
+    // Canonical-defaults reset for the empty state + in-form FilterResetControl;
+    // effect-persist lane, so setFilter alone suffices — the change-save effect persists it.
     const resetFilters = () => setFilter({ ...defaultFilter });
 
     // Deep-link Reveal: reset to canonical defaults (the effect-persist write
@@ -194,6 +195,7 @@ function Maneuvers2024() {
                         </option>
                     ))}
                 </select>
+                <FilterResetControl filter={filter} defaults={defaultFilter} hasResults={filtered.length > 0} onReset={resetFilters} />
             </form>
 
             {/* Deep-link target hidden by the active filter(s): surface a notice

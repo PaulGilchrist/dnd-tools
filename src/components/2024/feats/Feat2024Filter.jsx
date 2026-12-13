@@ -1,4 +1,4 @@
-function Feat2024Filter({ filter, onFilterChange }) {
+function Feat2024Filter({ filter, onFilterChange, children }) {
     const handleChange = (field, value) => {
         onFilterChange({ ...filter, [field]: value });
     };
@@ -82,6 +82,10 @@ function Feat2024Filter({ filter, onFilterChange }) {
                      </option>
                  ))}
              </select>
+
+             {/* In-form extras slot — the lane's FilterResetControl passes
+                 through here (SpellFilter children-slot pattern). */}
+             {children}
          </form>
      );
 }
