@@ -34,3 +34,21 @@ No dnd-tools source change is needed — this is purely a missed upstream step i
 
 ### Severity
 **Data integrity risk.** The app currently renders the correct data, but the authoritative source disagrees with the shipped copy: any future sync silently regresses user-visible content (wrong feature levels on two 2024 classes) and only a test failure would flag it. Left unfixed, the repo violates its own one-way-sync invariant on every run.
+
+## Resolution
+
+**Resolved 2026-12-13 — upstream loop closed per the owner rule (playbook, 2026-12-11).**
+
+### Root cause
+Upstream staleness — dnd-tools was already correct. Commit `55d23b2` fixed `public/data/2024/classes.json` in place here but the authoritative upstream source (`../dnd-campaign-suite`) never received the fix, so `sync-data:check` reported `drift=1` (confirmed at the start of this run: `copied=0 unchanged=17 missing=0 drift=1`, `DRIFT 2024/classes.json`; direct diff showed exactly 4 differing lines — upstream line 4616 `"level": 5` vs local `"level": 4` for Fighter "Ability Score Improvement", upstream lines 6109/6126/6141 `"level": 2` vs local `"level": 10` for the Monk Heightened trio). No app-side defect: dnd-tools renders correctly (live-verified during the original bug run).
+
+### Fix
+- Copied the corrected dnd-tools file over the upstream copy (`dnd-campaign-suite/public/data/2024/classes.json`), then confirmed `diff` output is EMPTY (byte-identical) and `JSON.parse` succeeds (`valid`).
+- Upstream commit **`583ef007a`**: `fix(data): correct 2024 fighter/monk feature levels in 2024/classes.json — Fighter "Ability Score Improvement" level 5 → 4; Monk Heightened Flurry of Blows / Heightened Patient Defense / Heightened Step of the Wind level 2 → 10` — exactly one file changed, 4 insertions / 4 deletions (4 line-pairs). Upstream working tree clean after commit.
+- No dnd-tools source or data change: nothing to hand-edit here (forbidden and would be overwritten by sync anyway).
+
+### Verification
+- `npm run sync-data` → no-op: all 18 files `same`, `copied=0 unchanged=18 missing=0 drift=0`.
+- `npm run sync-data:check` → `copied=0 unchanged=18 missing=0 drift=0` (in sync).
+- `git status --porcelain public/data/` in dnd-tools → EMPTY (sync provably changed nothing; app rendering cannot have shifted from the state the bug file live-verified, so no browser re-verification needed).
+- `npx vitest run src/utils/classesDataIntegrity.test.js` → **1 file, 6/6 tests passed** (both regression locks — Fighter level-4 ASI, Monk level-10 Heightened trio — hold against the synced data).
