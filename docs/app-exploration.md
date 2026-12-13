@@ -53,7 +53,7 @@ Seeds for run 63:
 
 ## Improvement backlog
 
-- **2026-12-13 (run 62): no automated gate catches `sync-data` drift.** The drift bug was only found by an explicit manual `npm run sync-data:check`. A cheap repo-side early-warning exists (the `classesDataIntegrity.test.js` value locks fail after a reverting sync) but it only covers the two pinned values, not the file as a whole. Candidate: a CI step or co-located vitest that runs `sync-data:check` when the sibling repo is present (skip-with-pass otherwise, since CI lacks `../dnd-campaign-suite`), or a checksum manifest committed alongside the data. Non-blocking; likely files: `scripts/sync-data.mjs`, a new `src/utils/syncDrift.test.js` or CI workflow.
+
 - **2026-12-13 (run 62): the cumulative 2024 level panel repeats `Level N:` once per feature**, which is correct for humans but made automated section-parsing fragile (probe artifact twice this run). No user-facing change suggested; recorded here only so future probes/tests group by label occurrences instead of keyed maps (playbook pitfall covers the probe side).
 
 ## Blocked / not verified
