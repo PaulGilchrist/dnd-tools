@@ -5,6 +5,7 @@
         "habitat": "Mountain, Planar (Elemental Plane of Air)",
         "description": "<p>Aarakocra are birdlike folk who soar the skies of countless worlds and the endless expanses of the <strong>Elemental Plane of Air</strong>. They often resemble avians common to the lands where they dwell; some resemble hawks or condors, while others appear similar to hummingbirds or archaeopteryxes. In many lands, aarakocra tell of their ancient heroics resisting the wicked Queen of Chaos alongside the mysterious Wind Dukes of Aaqa.</p>",
         "monsters": [
+            "aarakocra",
             "aarakocra-aeromancer",
             "aarakocra-skirmisher"
         ],
