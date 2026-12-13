@@ -18,13 +18,21 @@ export const FILTER_FRESH_START_DISMISS_MS = 5000;
  *   1. a version switch JUST happened INTO the active version — the context's
  *      transient signal (a cold load has none: the user didn't toggle, so
  *      nothing vanished mid-session);
- *   2. the active version's filter key is ABSENT — its first visit seeds
- *      defaults, clearing whatever the user had typed there;
+ *   2. SAME-TAB ('nav') switches only: the active version's filter key is
+ *      ABSENT — its first visit seeds defaults, clearing whatever the user
+ *      had typed there. ADOPTIONS ('storage') SKIP this leg: the toggling
+ *      tab's save effect seeds the incoming key (often with DEFAULTS) before
+ *      this tab's remount initializer runs — a race the harness cannot order
+ *      — so key presence says nothing about what THIS tab lost (run-66
+ *      backlog). The adoption decision rests on legs 3+4 instead: a
+ *      non-default outgoing filter replaced by a defaults mount IS the loss;
  *   3. the MOUNTED filter IS the defaults — a URL filter param CARRIES the
  *      incoming filter across the flip (loadSpellFilter's URL branch wins
  *      over storage), so with one present nothing "started fresh" and the
  *      hint's claim would be false (bug-filter-fresh-start-hint-false-with-
- *      url-params);
+ *      url-params). On the adoption path this leg also covers the incoming
+ *      key holding a SAVED non-default filter: it loads at mount, so nothing
+ *      was lost and the mount did not "start fresh";
  *   4. the outgoing version's key held a NON-DEFAULT filter — defaults-to-
  *      defaults loses nothing, and a saved filter loading means nothing was
  *      lost.
@@ -32,7 +40,9 @@ export const FILTER_FRESH_START_DISMISS_MS = 5000;
  * switch-back, so the hint must never claim otherwise (the caller's wording
  * contract). Storage is read-only here — the hint creates no keys.
  *
- * @param {{from: string, to: string}|null} versionSwitch - the context signal
+ * @param {{from: string, to: string, via: 'nav'|'storage'}|null} versionSwitch
+ *   - the context signal; `via` tags the initiation path (an untagged signal
+ *   reads as 'nav')
  * @param {string} ruleVersion - the active (incoming) rule version
  * @param {Object} mountedFilter - the filter the mount actually loaded
  *   (loadSpellFilter's result — URL branch included)
@@ -42,9 +52,17 @@ export function versionSwitchFilterDrop(versionSwitch, ruleVersion, mountedFilte
     if (!versionSwitch || versionSwitch.to !== ruleVersion || versionSwitch.from === ruleVersion) {
         return null;
     }
-    const activeKey = getVersionedStorageKey(LOCAL_STORAGE_KEYS.SPELL_FILTER, ruleVersion);
-    if (getLocalStorageItem(activeKey)) {
-        return null;
+    // Re-fire gate — SAME-TAB ('nav') switches only: once the incoming
+    // version's filter key exists, later visits see nothing was lost and
+    // stay silent. ADOPTION ('storage') skips it: the toggling tab's save
+    // effect can seed the incoming key (often with defaults) before this
+    // tab's remount initializer reads it — the run-66 race — so presence
+    // proves nothing here; legs 3+4 carry the adoption decision.
+    if (versionSwitch.via !== 'storage') {
+        const activeKey = getVersionedStorageKey(LOCAL_STORAGE_KEYS.SPELL_FILTER, ruleVersion);
+        if (getLocalStorageItem(activeKey)) {
+            return null;
+        }
     }
     if (!isDefaultSpellFilter(mountedFilter)) {
         return null;

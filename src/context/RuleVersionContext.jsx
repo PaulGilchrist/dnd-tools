@@ -22,16 +22,23 @@ export function RuleVersionProvider({ children }) {
     });
 
     // Transient version-switch signal (2026-12-13 QA backlog): every REAL
-    // version change records { from, to } here. This provider sits ABOVE the
-    // keyed ErrorBoundaryCatcher, so context state SURVIVES the routed
-    // subtree remount and the freshly-mounted lane can read it during its
-    // render — the spells lane's fresh-filter hint (FilterFreshStartNotice)
-    // consumes it there. It deliberately OUTLIVES the remount: a cold first
-    // flip fetches the new version's dataset before the lane's notice mounts,
-    // so the signal must still be present when the notice decides. In-memory
-    // only (never persisted — a reload never re-fires it), and re-firing is
-    // storage-gated lane-side: once the incoming version's filter key exists,
-    // later visits see nothing was lost and stay silent.
+    // version change records { from, to, via } here — `via` tags the
+    // initiation path: 'nav' (this tab's own setter calls: nav buttons,
+    // notice Switch buttons, LegacyRedirect) vs 'storage' (adopting another
+    // tab's ruleVersion write). This provider sits ABOVE the keyed
+    // ErrorBoundaryCatcher, so context state SURVIVES the routed subtree
+    // remount and the freshly-mounted lane can read it during its render —
+    // the spells lane's fresh-filter hint (FilterFreshStartNotice) consumes
+    // it there. It deliberately OUTLIVES the remount: a cold first flip
+    // fetches the new version's dataset before the lane's notice mounts, so
+    // the signal must still be present when the notice decides. In-memory
+    // only (never persisted — a reload never re-fires it). Re-firing is
+    // gated lane-side and via-aware (filterFreshStartHint.js): a 'nav'
+    // switch stays silent once the incoming version's filter key exists,
+    // but a 'storage' ADOPTION decides by the pre-vs-post filter instead —
+    // the toggling tab's save effect can seed the incoming key (often with
+    // defaults) before this tab remounts, so its presence proves nothing
+    // was lost here (run-66 backlog — the race-dependent-hint fix).
     const [versionSwitch, setVersionSwitch] = useState(null);
 
     // Version-toggle scroll restoration (run-34 QA): the keyed
@@ -47,15 +54,17 @@ export function RuleVersionProvider({ children }) {
     const cancelScrollRestoreRef = useRef(null);
     const lastRenderedVersionRef = useRef(ruleVersion);
 
-    const setVersionCapturingScroll = useCallback((newVersion) => {
+    // `via` tags the initiation path for the lane's hint decision — 'nav'
+    // (the default: this tab's own setter calls) vs 'storage' (the adoption
+    // listener below). Only a REAL version change records the switch signal —
+    // a same-version click is a no-op state write (no remount, nothing
+    // dropped for the lane to explain).
+    const setVersionCapturingScroll = useCallback((newVersion, via = 'nav') => {
         // A rapid second toggle supersedes an in-flight restore before the
         // new capture lands (the old loop still holds the old target).
         cancelScrollRestoreRef.current?.();
-        // Only a REAL version change records the switch signal — a
-        // same-version click is a no-op state write (no remount, nothing
-        // dropped for the lane to explain).
         if (lastRenderedVersionRef.current !== newVersion) {
-            setVersionSwitch({ from: lastRenderedVersionRef.current, to: newVersion });
+            setVersionSwitch({ from: lastRenderedVersionRef.current, to: newVersion, via });
         }
         pendingScrollYRef.current = window.scrollY;
         setRuleVersion(newVersion);
@@ -76,7 +85,11 @@ export function RuleVersionProvider({ children }) {
         const onStorage = (event) => {
             if (event.key !== LOCAL_STORAGE_KEYS.RULE_VERSION) return;
             if (!SUPPORTED_RULE_VERSIONS.includes(event.newValue)) return;
-            setVersionCapturingScroll(event.newValue);
+            // Tag the signal 'storage' — the spells hint's ADOPTION path
+            // decides by the pre-vs-post filter, never by the incoming key's
+            // presence (the writing tab's save effect can seed it before this
+            // tab's remount initializer runs — the run-66 race).
+            setVersionCapturingScroll(event.newValue, 'storage');
         };
         window.addEventListener('storage', onStorage);
         return () => window.removeEventListener('storage', onStorage);

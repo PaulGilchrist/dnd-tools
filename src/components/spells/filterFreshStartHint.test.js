@@ -87,4 +87,48 @@ describe('versionSwitchFilterDrop', () => {
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
   });
+
+  // Cross-tab storage-event ADOPTION (run-66 backlog — the race-dependent
+  // hint): the toggling tab's save effect seeds the incoming version's key
+  // (often with DEFAULTS) BEFORE this tab's remount initializer reads it —
+  // a race the harness cannot order — so key PRESENCE cannot mean "nothing
+  // lost" for an adoption. The via:'storage' signal skips the key-presence
+  // leg and decides by the pre-vs-post filter instead (race-independent);
+  // the 'nav' re-fire gate stays for same-tab switches.
+  describe('cross-tab adoption (via: "storage")', () => {
+    const adopted = { from: '5e', to: '2024', via: 'storage' };
+
+    it('incoming key ABSENT + non-default outgoing + defaults mount → hint owed', () => {
+      setStoredFilter('spellFilter', filterWithName('fire'));
+
+      expect(versionSwitchFilterDrop(adopted, '2024', defaultMount())).toBe('5e');
+    });
+
+    // The fixed case: the adverse-race state where the seed WON — the
+    // pre-fix key-presence gate read the seeded key as "nothing lost" and
+    // silenced the hint while the adopting tab's displayed filter was gone.
+    it('incoming key PRESENT holding DEFAULTS (the adverse-race seed) + non-default outgoing + defaults mount → hint owed', () => {
+      setStoredFilter('spellFilter', filterWithName('fire'));
+      setStoredFilter('spellFilter2024', { ...DEFAULT_SPELL_FILTER });
+
+      expect(versionSwitchFilterDrop(adopted, '2024', defaultMount())).toBe('5e');
+    });
+
+    it('incoming key holding a NON-DEFAULT filter that loads at mount → NO hint (nothing lost, not fresh)', () => {
+      setStoredFilter('spellFilter', filterWithName('fire'));
+      setStoredFilter('spellFilter2024', filterWithName('shield'));
+
+      expect(versionSwitchFilterDrop(adopted, '2024', filterWithName('shield'))).toBeNull();
+    });
+
+    // The discrimination lock: the SAME storage state as the adverse-race
+    // case above decides differently by initiation path — a 'nav' switch
+    // keeps the re-fire gate (incoming key present → silent).
+    it('the same state as the seeded case decides NULL for a nav switch — the re-fire gate is preserved', () => {
+      setStoredFilter('spellFilter', filterWithName('fire'));
+      setStoredFilter('spellFilter2024', { ...DEFAULT_SPELL_FILTER });
+
+      expect(versionSwitchFilterDrop({ from: '5e', to: '2024', via: 'nav' }, '2024', defaultMount())).toBeNull();
+    });
+  });
 });

@@ -4,8 +4,9 @@ import './FilterFreshStartNotice.css';
 
 /**
  * Transient hint for the first version-toggle flip (2026-12-13 QA backlog):
- * when the sibling version's filter key doesn't exist yet, the remounted
- * lane seeds DEFAULTS and the visible filter clears mid-session — a
+ * when the remounted lane starts at DEFAULTS — a first visit into a keyless
+ * sibling version, or a cross-tab adoption whose incoming key was seeded with
+ * defaults by the other tab — the visible filter clears mid-session, a
  * per-version key design the user experiences as "my filter vanished". The
  * hint names the INCOMING version, states the filters start fresh, and never
  * claims the old filter was deleted (it is retained under its own key and

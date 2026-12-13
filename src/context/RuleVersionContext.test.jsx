@@ -149,10 +149,12 @@ describe('RuleVersionContext', () => {
     // Transient version-switch signal (2026-12-13 QA backlog — the spells
     // fresh-filter hint's trigger). The provider sits ABOVE the keyed
     // ErrorBoundaryCatcher, so the contract the remounted lane depends on is:
-    // the render carrying the NEW version also carries { from, to } (the lane
-    // reads it during its render), a same-version click records NOTHING, and
-    // the signal itself never touches storage (in-memory only — a reload
-    // never re-fires the hint).
+    // the render carrying the NEW version also carries { from, to, via } (the
+    // lane reads it during its render), a same-version click records NOTHING,
+    // and the signal itself never touches storage (in-memory only — a reload
+    // never re-fires the hint). `via` tags the initiation path — 'nav' for
+    // this tab's own setter, 'storage' for the cross-tab adoption listener —
+    // and the hint's gating keys on it (filterFreshStartHint.js).
     describe('version-switch signal', () => {
         function VersionSwitchProbe({ observed }) {
             const { ruleVersion, versionSwitch, setRuleVersion } = useRuleVersion();
@@ -171,7 +173,7 @@ describe('RuleVersionContext', () => {
         };
         const lastOf = (observed) => observed[observed.length - 1];
 
-        it('starts null and records { from, to } in the same render as the new version', () => {
+        it('starts null and records { from, to, via: "nav" } in the same render as the new version', () => {
             const observed = renderProbe();
             expect(lastOf(observed).ruleVersion).toBe('5e');
             expect(lastOf(observed).versionSwitch).toBeNull();
@@ -186,7 +188,7 @@ describe('RuleVersionContext', () => {
                 (entry) => entry.ruleVersion === '2024' && entry.versionSwitch !== null
             );
             expect(switched).toBeDefined();
-            expect(switched.versionSwitch).toEqual({ from: '5e', to: '2024' });
+            expect(switched.versionSwitch).toEqual({ from: '5e', to: '2024', via: 'nav' });
             // The signal is transient UI state: the ONLY persisted key is the
             // setter's raw ruleVersion string — no signal key ever appears.
             expect(Object.keys(localStorage)).toEqual([LOCAL_STORAGE_KEYS.RULE_VERSION]);
@@ -202,7 +204,7 @@ describe('RuleVersionContext', () => {
             expect(observed.every((entry) => entry.versionSwitch === null)).toBe(true);
         });
 
-        it('records the signal on the cross-tab storage-event adoption path too', () => {
+        it('records the signal on the cross-tab storage-event adoption path too, tagged via: "storage"', () => {
             const observed = renderProbe();
 
             dispatchStorageEvent(LOCAL_STORAGE_KEYS.RULE_VERSION, '2024');
@@ -211,7 +213,10 @@ describe('RuleVersionContext', () => {
                 (entry) => entry.ruleVersion === '2024' && entry.versionSwitch !== null
             );
             expect(switched).toBeDefined();
-            expect(switched.versionSwitch).toEqual({ from: '5e', to: '2024' });
+            // The tag is the hint's adoption discriminator: the spells lane's
+            // decision skips the key-presence re-fire gate for 'storage'
+            // (filterFreshStartHint.js) — a nav switch keeps it.
+            expect(switched.versionSwitch).toEqual({ from: '5e', to: '2024', via: 'storage' });
         });
     });
 

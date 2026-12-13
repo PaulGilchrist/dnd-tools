@@ -1242,6 +1242,49 @@ describe('Spells — version-switch fresh-filter hint wiring', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('shield');
   });
 
+  // Cross-tab storage-event ADOPTION (run-66 backlog — the race-dependent
+  // hint): the signal arrives tagged via:'storage' and the incoming key's
+  // presence CANNOT gate the decision — the toggling tab's save effect seeds
+  // that key (often with defaults) before this tab's remount initializer
+  // reads it. The lane wiring locks the adoption states end-to-end; the
+  // decision's unit legs live in filterFreshStartHint.test.js.
+  it('renders the hint on cross-tab ADOPTION even when the incoming key was already seeded with defaults (adverse-race seed)', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return fiveeFilter('fire');
+      // spellFilter2024 already seeded by the OTHER tab's save effect — the
+      // adverse-race state the pre-fix key-presence gate wrongly silenced.
+      if (key === 'spellFilter2024') return fiveeFilter('');
+      return null;
+    });
+    mockRuleVersionState.ruleVersion = '2024';
+    mockRuleVersionState.versionSwitch = { from: '5e', to: '2024', via: 'storage' };
+
+    render(spellsElement());
+
+    expect(screen.getByTestId('filter-fresh-start-notice')).toHaveTextContent('2024');
+    expect(screen.getByTestId('filter-fresh-start-notice')).toHaveTextContent('5e');
+    // The mount started fresh (defaults), and this tab never clobbers the
+    // outgoing key — the retained 5e filter returns on switch-back.
+    expect(screen.getByLabelText('Name')).toHaveValue('');
+    expect(setLocalStorageItem.mock.calls.every(([key]) => key !== 'spellFilter')).toBe(true);
+  });
+
+  it('renders no hint on cross-tab ADOPTION when the incoming key holds a NON-DEFAULT saved filter — it loads, nothing lost', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return fiveeFilter('fire');
+      if (key === 'spellFilter2024') return fiveeFilter('shield');
+      return null;
+    });
+    mockRuleVersionState.ruleVersion = '2024';
+    mockRuleVersionState.versionSwitch = { from: '5e', to: '2024', via: 'storage' };
+
+    render(spellsElement());
+
+    expect(screen.queryByTestId('filter-fresh-start-notice')).not.toBeInTheDocument();
+    // The adopting tab's own saved 2024 filter loads — not a fresh start.
+    expect(screen.getByLabelText('Name')).toHaveValue('shield');
+  });
+
   // The production cold-first-flip timing: the incoming dataset loads AFTER
   // the lane mounts, and the save effect seeds the incoming key in that
   // window — BEFORE the notice (behind the loading early-return) can mount.

@@ -67,7 +67,7 @@ Seeds for run 67:
 ## Improvement backlog
 
 - **2026-12-13 (run 66)** — Lore taxonomy: the base `aarakocra` (type `humanoid` in `monsters.json`) is reachable in lore ONLY under the Elemental group (the Aarakocra subtype resolves to Elemental authoritatively because the two custom variants are listed in the elemental type's `monsters` array; the fix Resolution documents the placement as by-design/out-of-approved-scope). A user browsing Humanoid will not find it, and the search lane classifies it humanoid — a cross-lane classification inconsistency. Options if the owner wants it moved: add `aarakocra` to the humanoid type's `monsters` array AND rely on `resolveParentType` iteration order, or split the subtype. Likely files: `public/data/monster-types.json` (dnd-tools-owned, locally editable), `src/utils/monsterGrouping.js`.
-- **2026-12-13 (run 66)** — Fresh-start hint × cross-tab adoption is race-dependent: the hint fired in BOTH tabs because the adopting tab's Spells initializer read `spellFilter2024` before the toggling tab's save-effect seeded it. If the seed wins the race, the adopting tab silently loses its displayed filter with NO hint (the storage self-limit gate reads "key exists" as "nothing lost" — false for the adopting tab, whose displayed filter came from the outgoing key). Adverse branch is timing-uncontrollable from the harness (see Blocked); a deterministic fix would need the adopting tab to compare its pre-adopt filter against the post-adopt one, not just key presence. Likely files: `src/components/spells/Spells.jsx` (initializer), `src/context/RuleVersionContext.jsx`.
+
 
 ## Blocked / not verified
 
