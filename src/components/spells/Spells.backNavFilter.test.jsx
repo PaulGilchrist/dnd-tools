@@ -31,9 +31,22 @@ vi.mock('../../data/utils', () => ({
 }));
 
 vi.mock('./Spell', () => ({
-  default: vi.fn(({ spell }) => (
-    <div id={spell?.index} data-testid={`spell-${spell?.index}`}>
+  default: vi.fn(({ spell, expand, onExpand }) => (
+    <div id={spell?.index} className={expand ? 'card active' : 'card'} data-testid={`spell-${spell?.index}`}>
       <span>{spell?.name}</span>
+      {/* Expansion-contract mirror (the MagicItems.backNavExpansion.test.jsx
+          mock convention): the toggle drives the lane's onExpand, so the
+          ?index= merge write and the derived shownCard are observable as DOM
+          state in the typed-refinement stomp test. */}
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={expand}
+        data-testid={`toggle-${spell?.index}`}
+        onClick={() => onExpand(!expand)}
+      >
+        {expand ? 'Collapse' : 'Expand'}
+      </div>
     </div>
   )),
 }));
@@ -166,6 +179,48 @@ describe('Spells — Back navigation re-applies the URL filter', () => {
     // ... while the stale URL param stays put (typing never rewrites the URL,
     // and the re-apply effect never re-fires on an unchanged location).
     expect(urlParams().get('name')).toBe('zzqxqq');
+  });
+
+  // The typed-refinement stomp regression (bug-url-filter-reapply-stomps-
+  // typed-refinements): the cardIndexParams merge write re-fires the re-apply
+  // effect on a param-carrying URL, and the loader's URL branch wins —
+  // pre-fix, a plain expand click silently discarded the typed refinement
+  // (input + persisted key reverted to the URL filter) and hid the clicked
+  // card behind the reverted filter. The shared hook's divergence guard now
+  // bails when the location's derived filter is unchanged (only ?index=
+  // moved); the guard's own mechanics are locked in
+  // src/hooks/useUrlFilterReapply.test.jsx.
+  it('a typed refinement survives a card expand on a param URL — the ?index= merge write does not stomp', () => {
+    render(laneElement('/spells?name=fire'));
+
+    // Mount: the URL filter applies — Fire Bolt only, input echoes the param.
+    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+    expect(screen.queryByTestId('spell-acid-splash')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('fire');
+
+    // Type a refinement matching the OTHER spell: the roster narrows to Acid
+    // Splash and the typed filter persists.
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'splash' } });
+    expect(screen.queryByTestId('spell-fire-bolt')).not.toBeInTheDocument();
+    expect(screen.getByTestId('spell-acid-splash')).toBeInTheDocument();
+    expect(setLocalStorageItem).toHaveBeenLastCalledWith('spellFilter', expect.objectContaining({ name: 'splash' }));
+
+    // Expand Acid Splash — the merge write makes the URL
+    // ?name=fire&index=acid-splash, re-firing the re-apply effect (the
+    // location's derived filter is unchanged — only ?index= moved).
+    fireEvent.click(screen.getByTestId('toggle-acid-splash'));
+
+    // The typed refinement SURVIVES: input keeps 'splash', the roster keeps
+    // Acid Splash, the clicked card expands (.active via the derived shownCard),
+    // and the URL merged ?index= in.
+    expect(screen.getByLabelText('Name')).toHaveValue('splash');
+    expect(screen.queryByTestId('spell-fire-bolt')).not.toBeInTheDocument();
+    expect(screen.getByTestId('spell-acid-splash')).toBeInTheDocument();
+    expect(screen.getByTestId('spell-acid-splash')).toHaveClass('active');
+    expect(urlParams().get('index')).toBe('acid-splash');
+    // The persisted key keeps the typed filter (pre-fix: the re-applied URL
+    // filter overwrote it back to 'fire').
+    expect(setLocalStorageItem).toHaveBeenLastCalledWith('spellFilter', expect.objectContaining({ name: 'splash' }));
   });
 
   // Idempotency lock for the equality bail-out: the mount load already

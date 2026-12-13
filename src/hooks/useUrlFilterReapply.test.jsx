@@ -85,6 +85,60 @@ describe('useUrlFilterReapply — shared Back/Forward URL-filter re-apply', () =
         expect(applyUpdater(setFilter, { name: '', levelMax: 9 })).toEqual({ name: 'gob', levelMax: 9 });
     });
 
+    // Divergence-guard locks (bug-url-filter-reapply-stomps-typed-refinements):
+    // the lanes' ?index= writers (cardIndexParams merge/strip) re-fire this
+    // effect on every card expand/collapse, and the loader's URL branch wins
+    // — so a location whose derived filter EQUALS the last URL-derived load's
+    // carries nothing new to apply. Re-applying it would re-derive the stale
+    // URL filter and stomp a typed refinement made since (the expand-click
+    // stomp: typed state + persisted key discarded, clicked card hidden). The
+    // guard must distinguish "location moved to a DIFFERENT filter entry"
+    // (re-apply — the Back/Forward contract) from "location moved only in
+    // ?index=" (bail — the typed path survives).
+
+    it('a location change that only moves ?index= does NOT re-apply (expand merge, then collapse strip)', () => {
+        const { setFilter, rerender } = setup(new URLSearchParams('name=zzqx'));
+        expect(setFilter).toHaveBeenCalledTimes(1); // the mount re-apply only
+
+        // The expand-card merge write: same filter params, ?index= added —
+        // the derived filter is unchanged, so nothing new to apply.
+        rerender({ params: new URLSearchParams('name=zzqx&index=bear') });
+        expect(setFilter).toHaveBeenCalledTimes(1);
+
+        // The collapse write strips ?index= back off — still no re-apply.
+        rerender({ params: new URLSearchParams('name=zzqx') });
+        expect(setFilter).toHaveBeenCalledTimes(1);
+    });
+
+    it('a location change onto a DIFFERENT filter entry DOES re-apply — the guard never defeats the Back/Forward contract', () => {
+        const { setFilter, rerender } = setup(new URLSearchParams('name=zzqx'));
+        expect(setFilter).toHaveBeenCalledTimes(1);
+
+        rerender({ params: new URLSearchParams('name=gob') });
+
+        expect(setFilter).toHaveBeenCalledTimes(2);
+        // The second re-apply's updater hands the stale (zzqx) state to the
+        // gob-derived filter — the functional updater swaps it in.
+        expect(setFilter.mock.calls[1][0]({ name: 'zzqx', levelMax: 9 })).toEqual({ name: 'gob', levelMax: 9 });
+    });
+
+    it('a param-less location RESETS the guard — returning onto the param entry re-applies (Reset → Back)', () => {
+        const { setFilter, rerender } = setup(new URLSearchParams('name=zzqx'));
+        expect(setFilter).toHaveBeenCalledTimes(1);
+
+        // Reset strips the filter params — the stripped URL is a NEW history
+        // entry; the param-less location carries no filter to apply.
+        rerender({ params: new URLSearchParams('') });
+        expect(setFilter).toHaveBeenCalledTimes(1);
+
+        // Back onto the param-carrying entry: the guard was reset by the
+        // param-less location, so the re-apply contract holds — the URL
+        // filter is applied again (the reset defaults are stale).
+        rerender({ params: new URLSearchParams('name=zzqx') });
+        expect(setFilter).toHaveBeenCalledTimes(2);
+        expect(setFilter.mock.calls[1][0]({ name: '', levelMax: 9 })).toEqual({ name: 'zzqx', levelMax: 9 });
+    });
+
     // The documented scope limit (spells bug file): the effect is a no-op
     // WITHOUT filter params — Forward onto the Reset-stripped entry leaves
     // the re-applied filter in place instead of re-deriving from storage
