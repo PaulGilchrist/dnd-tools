@@ -96,8 +96,6 @@ Seeds for run 71 (the map is heavily saturated — if these three come up exhaus
 
 ## Improvement backlog
 
-- **2026-12-13 (run 70): 2024 feats filter labels "Min Level" and "Ability Score" don't disclose PREREQUISITE semantics.** The predicate (`showFeat` in `src/components/rules/Feats.jsx`) excludes feats whose `prerequisites.level < minLevel` (a "Min Level 5" user gets feats requiring level 5+ PLUS the 18 no-requirement feats — 28 cards, not character-eligibility semantics), and the abilityScore axis matches `prerequisites.ability_scores[].name` (feat REQUIREMENTS like "Strength 13" — 17 feats), not the benefit axis (`ability_score_increase` — ASI/Resilient are unfilterable by ability, and repeatable×ability intersections can be legitimately zero). Both labels read ambiguously in either direction; a player can reasonably expect "feats my level-5 character can take" / "feats that raise Strength". Suggested approach: label or tooltip clarification ("Min Level (feat requires)", "Ability Score Prerequisite") in `src/components/2024/feats/Feat2024Filter.jsx` — an actual semantics change is an owner decision. Non-blocking.
-
 ## Blocked / not verified
 
 - Clipboard DENIAL path remains structurally unverifiable in the headless profile (carried).

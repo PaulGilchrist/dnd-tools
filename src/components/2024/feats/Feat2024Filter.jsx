@@ -53,8 +53,11 @@ function Feat2024Filter({ filter, onFilterChange, children }) {
                  ))}
              </select>
 
-             {/* Minimum Level */}
-             <label htmlFor="minLevel" className="col-form-label">Min Level</label>
+             {/* Minimum Level — the axis matches the FEAT's level prerequisite
+                 (showFeat keeps feats with NO level requirement or a
+                 requirement ≥ value), not character eligibility
+                 (2026-12-13 QA backlog run 70). */}
+             <label htmlFor="minLevel" className="col-form-label">Min Level (feat requires)</label>
              <input
                 type="number"
                 className="form-control"
@@ -67,8 +70,10 @@ function Feat2024Filter({ filter, onFilterChange, children }) {
                 step="1"
              />
 
-             {/* Ability Score Filter */}
-             <label htmlFor="abilityScore" className="col-form-label">Ability Score</label>
+             {/* Ability Score — the axis matches the FEAT's ability-score
+                 prerequisite (prerequisites.ability_scores), not the
+                 ability_score_increase benefit (2026-12-13 QA backlog run 70). */}
+             <label htmlFor="abilityScore" className="col-form-label">Ability Score Prerequisite</label>
              <select
                 name="abilityScore"
                 className="form-control"

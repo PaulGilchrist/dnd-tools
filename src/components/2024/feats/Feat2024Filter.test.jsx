@@ -44,7 +44,7 @@ describe('Feat2024Filter', () => {
             expected: { repeatable: 'No' },
         },
         {
-            label: 'Min Level',
+            label: 'Min Level (feat requires)',
             filter: createFilter({ minLevel: 7 }),
             currentValue: 7,
             changeTo: '4',
@@ -53,7 +53,7 @@ describe('Feat2024Filter', () => {
             second: { changeTo: '', expected: { minLevel: 0 } },
         },
         {
-            label: 'Ability Score',
+            label: 'Ability Score Prerequisite',
             filter: createFilter({ abilityScore: 'Constitution' }),
             currentValue: 'Constitution',
             changeTo: 'Charisma',
@@ -97,7 +97,7 @@ describe('Feat2024Filter', () => {
             'Epic Boon Feat',
         ]);
         expect(optionsOf('Repeatable')).toEqual(['All', 'Yes', 'No']);
-        expect(optionsOf('Ability Score')).toEqual([
+        expect(optionsOf('Ability Score Prerequisite')).toEqual([
             'All',
             'Strength',
             'Dexterity',
@@ -106,5 +106,15 @@ describe('Feat2024Filter', () => {
             'Wisdom',
             'Charisma',
         ]);
+    });
+
+    // 2026-12-13 QA backlog (run 70): the minLevel and abilityScore axes match
+    // the FEAT's prerequisites (showFeat: prerequisites.level /
+    // prerequisites.ability_scores) — NOT character eligibility or
+    // ability-score-increase benefits. The label text must disclose that.
+    it('discloses prerequisite semantics on the level and ability-score labels', () => {
+        render(<Feat2024Filter filter={createFilter()} onFilterChange={mockOnFilterChange} />);
+        expect(screen.getByLabelText('Min Level (feat requires)')).toBeInTheDocument();
+        expect(screen.getByLabelText('Ability Score Prerequisite')).toBeInTheDocument();
     });
 });
