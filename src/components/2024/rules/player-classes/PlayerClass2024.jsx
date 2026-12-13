@@ -17,7 +17,12 @@ function PlayerClass2024({ playerClass, expand, onExpand, shownMajor = '', onSho
     const [shownLevel, setShownLevel] = useState(1);
 
     const toggleDetails = () => {
-        onExpand(!isExpanded);
+        // Optional-call guard (F8 class, 2026-12-13 wave 2; wave 1 Feat precedent):
+        // onExpand is a parent notification and may be omitted — an unguarded call
+        // threw TypeError on header click. Fully controlled card (isExpanded =
+        // !!expand prop), so a prop-less click is a silent no-op — expansion stays
+        // parent-driven.
+        onExpand?.(!isExpanded);
     };
 
     const showLevel = (level) => {

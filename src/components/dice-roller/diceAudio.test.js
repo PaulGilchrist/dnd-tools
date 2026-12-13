@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { DiceAudio, soundUrl } from './diceAudio';
 
@@ -78,30 +79,29 @@ afterEach(() => {
 });
 
 describe('DiceAudio — preload', () => {
-    it('fetches every cue file exactly once', async () => {
+    it('fetches every cue file exactly once, then caches', async () => {
         const audio = new DiceAudio();
         await audio.preload();
         const urls = fetchSpy.mock.calls.map(([url]) => url);
-        expect(urls).toHaveLength(6);
-        for (const file of ['throw.mp3', 'thud.mp3', 'settle.mp3',
-            'clack-1.mp3', 'clack-2.mp3', 'clack-3.mp3']) {
-            expect(urls).toContain(soundUrl(file));
-        }
+        // Exact multiset match: every cue file fetched, no duplicates, no extras.
+        const expected = ['throw.mp3', 'thud.mp3', 'settle.mp3',
+            'clack-1.mp3', 'clack-2.mp3', 'clack-3.mp3'].map(soundUrl);
+        expect([...urls].sort()).toEqual([...expected].sort());
         // A second preload is a no-op — the promise is cached.
         await audio.preload();
         expect(fetchSpy).toHaveBeenCalledTimes(6);
     });
 
-    it('never rejects when a fetch fails', async () => {
+    it('never rejects when a cue fails to load (offline or HTTP error)', async () => {
         fetchSpy.mockImplementation(() => Promise.reject(new Error('offline')));
-        const audio = new DiceAudio();
-        await expect(audio.preload()).resolves.toBeDefined();
-    });
+        await expect(new DiceAudio().preload()).resolves.toBeDefined();
 
-    it('never rejects when decoding fails', async () => {
-        MockAudioContext.decodeFails = true;
-        const audio = new DiceAudio();
-        await expect(audio.preload()).resolves.toBeDefined();
+        fetchSpy.mockImplementation(() => Promise.resolve({
+            ok: false,
+            status: 404,
+            arrayBuffer: () => Promise.resolve('not found'),
+        }));
+        await expect(new DiceAudio().preload()).resolves.toBeDefined();
     });
 });
 
@@ -150,7 +150,7 @@ describe('DiceAudio — playback', () => {
         audio.playClack();
         audio.playImpact();
         audio.playSettle();
-        // No context is even created while disabled.
+        // No source is created while disabled, even with buffers loaded.
         expect(contexts).toHaveLength(1); // from preload's decode only
         expect(contexts[0].sources).toHaveLength(0);
     });
@@ -158,28 +158,29 @@ describe('DiceAudio — playback', () => {
     it('stays silent when a cue failed to decode', async () => {
         MockAudioContext.decodeFails = true;
         const audio = new DiceAudio();
-        await audio.preload();
+        // The decode rejection is absorbed by preload…
+        await expect(audio.preload()).resolves.toBeDefined();
+        // …and the undecodable cue plays nothing instead of throwing.
         expect(() => audio.playThrow()).not.toThrow();
         expect(contexts[0].sources).toHaveLength(0);
     });
 
-    it('stays silent when Web Audio is unavailable', async () => {
-        delete window.AudioContext;
-        const audio = new DiceAudio();
-        await audio.preload();
-        // Without a context there is nothing to decode with — no fetches.
-        expect(fetchSpy).not.toHaveBeenCalled();
-        expect(() => audio.playThrow()).not.toThrow();
-    });
-
-    it('stays silent when AudioContext construction throws', async () => {
-        window.AudioContext = function BlockedContext() {
-            throw new Error('blocked by the browser');
-        };
-        const audio = new DiceAudio();
-        await audio.preload();
-        expect(fetchSpy).not.toHaveBeenCalled();
-        expect(() => audio.playThrow()).not.toThrow();
+    it.each([
+        ['AudioContext is missing', () => { delete window.AudioContext; }],
+        ['AudioContext construction throws', () => {
+            window.AudioContext = function BlockedContext() {
+                throw new Error('blocked by the browser');
+            };
+        }],
+    ])('stays silent when Web Audio is unavailable because %s', (_label, block) => {
+        block();
+        return (async () => {
+            const audio = new DiceAudio();
+            // Without a context there is nothing to decode with — no fetches.
+            await audio.preload();
+            expect(fetchSpy).not.toHaveBeenCalled();
+            expect(() => audio.playThrow()).not.toThrow();
+        })();
     });
 
     it('resumes a suspended context before playing', async () => {

@@ -1,15 +1,15 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import MagicItemTables from './MagicItemTables';
 
 describe('MagicItemTables', () => {
-    it('renders nothing without table effects or scroll details', () => {
-        const { container } = render(<MagicItemTables magicItem={{ name: 'Nothing' }} />);
-        expect(container.firstChild).toBeNull();
-    });
-
-    it('renders nothing for null', () => {
-        const { container } = render(<MagicItemTables magicItem={null} />);
+    it.each([
+        ['null', null],
+        ['no table data', { name: 'Nothing' }],
+        ['a non-array tableEffects', { tableEffects: 'oops' }],
+    ])('renders nothing for a magic item with %s', (_label, magicItem) => {
+        const { container } = render(<MagicItemTables magicItem={magicItem} />);
         expect(container.firstChild).toBeNull();
     });
 
@@ -23,27 +23,15 @@ describe('MagicItemTables', () => {
             ],
         };
 
-        it('renders a row per roll range', () => {
-            render(<MagicItemTables magicItem={item} />);
-            expect(screen.getByText('Aberrations')).toBeInTheDocument();
-            expect(screen.getByText('Beasts')).toBeInTheDocument();
-        });
-
-        it('labels the d100 column', () => {
-            render(<MagicItemTables magicItem={item} />);
-            expect(screen.getByText('d100')).toBeInTheDocument();
-            expect(screen.getByText('Effect')).toBeInTheDocument();
-        });
-
-        it('shows the roll ranges', () => {
-            render(<MagicItemTables magicItem={item} />);
-            expect(screen.getByText('01-10')).toBeInTheDocument();
-            expect(screen.getByText('11-15')).toBeInTheDocument();
-        });
-
-        it('labels the table', () => {
+        it('renders the roll-range table with one row per entry', () => {
             render(<MagicItemTables magicItem={item} />);
             expect(screen.getByText('Roll Table')).toBeInTheDocument();
+            expect(screen.getByText('d100')).toBeInTheDocument();
+            expect(screen.getByText('Effect')).toBeInTheDocument();
+            expect(screen.getByText('01-10')).toBeInTheDocument();
+            expect(screen.getByText('11-15')).toBeInTheDocument();
+            expect(screen.getByText('Aberrations')).toBeInTheDocument();
+            expect(screen.getByText('Beasts')).toBeInTheDocument();
         });
     });
 
@@ -59,16 +47,13 @@ describe('MagicItemTables', () => {
 
         it('renders the spell-level columns, not the roll-range ones', () => {
             render(<MagicItemTables magicItem={item} />);
+            expect(screen.getByText('Spell Levels')).toBeInTheDocument();
             expect(screen.getByText('Spell Level')).toBeInTheDocument();
             expect(screen.getByText('Save DC')).toBeInTheDocument();
             expect(screen.getByText('Attack Bonus')).toBeInTheDocument();
-            expect(screen.queryByText('d100')).toBeNull();
-        });
-
-        it('labels the table by its spell levels', () => {
-            render(<MagicItemTables magicItem={item} />);
-            expect(screen.getByText('Spell Levels')).toBeInTheDocument();
             expect(screen.getByText('Rare')).toBeInTheDocument();
+            expect(screen.queryByText('d100')).toBeNull();
+            expect(screen.queryByText('Roll Table')).toBeNull();
         });
     });
 
@@ -81,15 +66,12 @@ describe('MagicItemTables', () => {
             },
         };
 
-        it('merges the two level maps into one table', () => {
-            render(<MagicItemTables magicItem={item} />);
+        it('merges the two level maps into one table, cantrip first then ascending', () => {
+            const { container } = render(<MagicItemTables magicItem={item} />);
             expect(screen.getByText('Scroll by Level')).toBeInTheDocument();
             expect(screen.getByText('Save DC')).toBeInTheDocument();
             expect(screen.getByText('Attack Bonus')).toBeInTheDocument();
-        });
 
-        it('orders cantrip first, then ascending by level', () => {
-            const { container } = render(<MagicItemTables magicItem={item} />);
             // The first row is the header; the rest are levels in display order.
             const levels = [...container.querySelectorAll('tbody tr')].map(
                 (row) => row.cells[0].textContent
@@ -104,10 +86,5 @@ describe('MagicItemTables', () => {
             expect(cantripRow.cells[1].textContent).toBe('13');
             expect(cantripRow.cells[2].textContent).toBe('');
         });
-    });
-
-    it('ignores a non-array tableEffects', () => {
-        const { container } = render(<MagicItemTables magicItem={{ tableEffects: 'oops' }} />);
-        expect(container.firstChild).toBeNull();
     });
 });

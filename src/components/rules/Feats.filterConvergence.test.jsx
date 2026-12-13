@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -8,9 +9,13 @@ import { RuleVersionProvider } from '../../context/RuleVersionContext';
 // the 2024 feats seed effect wrote ONLY when nothing was saved ("only writes when
 // nothing is saved yet"), so a sanitizeFilter-repaired corrupt featFilter2024 never
 // converged back to storage — the corrupt key persisted across reloads and re-warned
-// on every load. Mock setup mirrors Feats.emptyState.test.jsx (closest sibling: same
-// store-backed storage mock + real RuleVersionProvider); the Feat2024Filter mock
-// keeps Feats.test.jsx's change-button pattern for the compare-before-write lock.
+// on every load. The repair SEMANTICS (wrong-type repair, stale-key drop) are owned
+// by utils/localStorage.test.js; this file locks the lane's wiring: a corrupt saved
+// value converges on mount, a clean saved value is left untouched, and a user change
+// writes through exactly once (no effect double-write). Mock setup mirrors
+// Feats.emptyState.test.jsx (closest sibling: same store-backed storage mock + real
+// RuleVersionProvider); the Feat2024Filter mock keeps Feats.test.jsx's change-button
+// pattern for the compare-before-write lock.
 const useVersionedDataState = { data: [], loading: false };
 
 // importOriginal + spread: useVersionGatedDeepLinkTarget also imports
@@ -117,36 +122,23 @@ describe('Feats — corrupted-filter convergence on mount (2024)', () => {
         localStorageModule.__getMockStore().ruleVersion = '2024';
     });
 
-    // The bug's exact repro value: wrong-typed name (number) + minLevel (string
-    // against a number default). sanitizeFilter repairs both in memory; the seed
-    // effect must rewrite the cleaned filter so storage converges with the UI
-    // after ONE load. Pre-fix: the `!savedFilter`-only guard skipped the write —
-    // the corrupt key persisted and re-warned on every reload.
-    it('rewrites a wrong-typed saved filter to the cleaned defaults on mount', async () => {
+    // The bug's repro, maximally corrupt in ONE seed: wrong-typed name + minLevel
+    // AND a stale key sanitizeFilter drops. Pre-fix the `!savedFilter`-only guard
+    // skipped the write — the corrupt key persisted and re-warned on every reload.
+    // The exact-equality assertion also rules out a merge-spread rewrite
+    // ({...saved, ...filter}) that would keep the stale `environment` key.
+    it('rewrites a corrupt saved filter to the cleaned defaults on mount', async () => {
         localStorageModule.__getMockStore().featFilter2024 = {
             name: 123, type: 'All', repeatable: 'All', minLevel: 'x', abilityScore: 'All',
+            environment: 'Underground',
         };
 
         render(wrap(<Feats />));
 
         // In-memory repair: the lane renders the full list with default filters
         await waitFor(() => expect(count2024Cards()).toBe(2));
-        // Storage converged: the corrupt value is gone, replaced by the cleaned filter
-        await waitFor(() =>
-            expect(localStorageModule.__getMockStore().featFilter2024).toEqual(DEFAULT_FEAT_FILTER)
-        );
-    });
-
-    it('drops stale keys sanitizeFilter removed, converging storage with the UI', async () => {
-        // A saved filter carrying a key from a removed field: the cleaned
-        // in-memory filter has one fewer key — the rewrite must drop the stale
-        // key, exactly like the effect-persist lanes' unconditional mount write.
-        localStorageModule.__getMockStore().featFilter2024 = {
-            ...DEFAULT_FEAT_FILTER, environment: 'Underground',
-        };
-
-        render(wrap(<Feats />));
-
+        // Storage converged: the corrupt value AND the stale key are gone, replaced
+        // by the cleaned filter — storage matches the UI after ONE load.
         await waitFor(() =>
             expect(localStorageModule.__getMockStore().featFilter2024).toEqual(DEFAULT_FEAT_FILTER)
         );
@@ -161,7 +153,7 @@ describe('Feats — corrupted-filter convergence on mount (2024)', () => {
         expect(filterWrites()).toHaveLength(0);
     });
 
-    it('a user filter change writes through exactly once — the effect does not double-write', async () => {
+    it('a user filter change writes through exactly once — the effect does not double-write', () => {
         localStorageModule.__getMockStore().featFilter2024 = { ...DEFAULT_FEAT_FILTER };
 
         render(wrap(<Feats />));

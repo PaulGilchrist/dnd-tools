@@ -1,10 +1,13 @@
-import { describe, it, expect, vi } from 'vitest';
+// @maintained-by-ai 2026-12-12
+import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import EquipmentItem from './EquipmentItem';
 
-vi.mock('../../utils/htmlUtils', () => ({
-    renderHtmlContent: vi.fn((html) => ({ __html: html })),
-}));
+// Plan 07 regression coverage. The hyphenated damage-threshold, mph miles-per-day,
+// and object-shaped contents cases are covered in EquipmentItem.test.jsx; this
+// file keeps only the plan-07 data-shape fixes unique to it (underscore key,
+// zero threshold, string items/types, ft/round speed, dimensions, actions,
+// ammunition quantity).
 
 const NOOP = () => { };
 
@@ -27,18 +30,15 @@ describe('EquipmentItem — plan 07 fixes', () => {
 
     describe('C1 — the two damage-threshold keys', () => {
         // Galley uses the underscore key; the old code read only the hyphenated one.
+        // (Hyphenated-with-a-value is covered in EquipmentItem.test.jsx.)
         it('reads damage_threshold (underscore)', () => {
             renderItem({ equipment_category: 'Mounts and Vehicles', vehicle_category: 'Waterborne', damage_threshold: 20 });
             expect(bodyText()).toContain('Damage Threshold:');
             expect(bodyText()).toContain('20');
         });
 
-        it('still reads damage-threshold (hyphen)', () => {
-            renderItem({ equipment_category: 'Mounts and Vehicles', vehicle_category: 'Airborne', 'damage-threshold': 15 });
-            expect(bodyText()).toContain('15');
-        });
-
         // Airship and Rowboat carry a literal 0, which `&&` used to hide.
+        // Also exercises the hyphenated key resolution via `??`.
         it('renders a zero threshold rather than hiding it', () => {
             renderItem({ equipment_category: 'Mounts and Vehicles', vehicle_category: 'Airborne', 'damage-threshold': 0 });
             expect(bodyText()).toContain('Damage Threshold:');
@@ -53,6 +53,7 @@ describe('EquipmentItem — plan 07 fixes', () => {
 
     describe('speed miles-per-day', () => {
         // A Camel is 50 ft/round. Multiplying by 24 printed "1200 miles per day".
+        // (The mph case is covered in EquipmentItem.test.jsx.)
         it('omits the miles figure for a ft/round speed', () => {
             renderItem({
                 equipment_category: 'Mounts and Vehicles',
@@ -62,19 +63,11 @@ describe('EquipmentItem — plan 07 fixes', () => {
             expect(bodyText()).toContain('50 ft/round');
             expect(bodyText()).not.toContain('miles per day');
         });
-
-        it('keeps the miles figure for an mph speed', () => {
-            renderItem({
-                equipment_category: 'Mounts and Vehicles',
-                vehicle_category: 'Waterborne Vehicles',
-                speed: { quantity: 4, unit: 'mph' },
-            });
-            expect(bodyText()).toContain('4 mph (96 miles per day)');
-        });
     });
 
     describe('C3 — pack contents', () => {
         // contents[].item is a string on all 7 packs; reading .item.name printed "1 undefined".
+        // (Object-shaped items are covered in EquipmentItem.test.jsx.)
         it('renders a string item name', () => {
             renderItem({
                 equipment_category: 'Adventuring Gear',
@@ -85,30 +78,11 @@ describe('EquipmentItem — plan 07 fixes', () => {
             expect(bodyText()).toContain('10 Torch');
             expect(bodyText()).not.toContain('undefined');
         });
-
-        it('still supports an object-shaped item', () => {
-            renderItem({
-                equipment_category: 'Adventuring Gear',
-                contents: [{ item: { name: 'Rope' }, quantity: 2 }],
-            });
-            expect(bodyText()).toContain('2 Rope');
-        });
     });
 
     describe('weapon damage type', () => {
         // damage_type is a string on all 36 weapons; reading .name dropped it.
-        it('renders a string damage type', () => {
-            renderItem({
-                equipment_category: 'Weapon',
-                weapon_category: 'Martial',
-                weapon_range: 'Melee',
-                damage: { damage_dice: '1d8', damage_type: 'Slashing' },
-            });
-            expect(bodyText()).toContain('Damage:');
-            expect(bodyText()).toContain('1d8 Slashing');
-        });
-
-        it('renders a string two-handed damage type', () => {
+        it('renders string damage types for normal and two-handed damage', () => {
             renderItem({
                 equipment_category: 'Weapon',
                 weapon_category: 'Martial',
@@ -116,6 +90,8 @@ describe('EquipmentItem — plan 07 fixes', () => {
                 damage: { damage_dice: '1d8', damage_type: 'Slashing' },
                 two_handed_damage: { damage_dice: '1d10', damage_type: 'Slashing' },
             });
+            expect(bodyText()).toContain('Damage:');
+            expect(bodyText()).toContain('1d8 Slashing');
             expect(bodyText()).toContain('1d10 Slashing');
         });
     });

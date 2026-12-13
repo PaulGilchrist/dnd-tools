@@ -1,53 +1,55 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import MagicItemTraits from './MagicItemTraits';
 
 describe('MagicItemTraits', () => {
-    it('renders nothing without any trait block', () => {
+    it('renders nothing for a null magic item', () => {
+        const { container } = render(<MagicItemTraits magicItem={null} />);
+        expect(container.firstChild).toBeNull();
+    });
+
+    it('renders an empty wrapper for an item with no trait blocks', () => {
         const { container } = render(<MagicItemTraits magicItem={{ name: 'Bead of Force' }} />);
         expect(container.firstChild).not.toBeNull();
         expect(container.textContent).toBe('');
     });
 
-    it('renders nothing for null', () => {
-        const { container } = render(<MagicItemTraits magicItem={null} />);
-        expect(container.firstChild).toBeNull();
+    it.each([
+        ['lightProperties', { lightProperties: {} }],
+        ['healingProperties', { healingProperties: {} }],
+        ['temporaryHitPoints', { temporaryHitPoints: {} }],
+        ['specialEffects', { specialEffects: [] }],
+        ['range', { range: {} }],
+    ])('renders nothing for an empty %s block', (_label, magicItem) => {
+        const { container } = render(<MagicItemTraits magicItem={magicItem} />);
+        expect(container.textContent).toBe('');
     });
 
     describe('light', () => {
-        it('renders both radii', () => {
+        it('renders both radii and the light type', () => {
             render(
                 <MagicItemTraits
-                    magicItem={{ lightProperties: { bright_light_radius: 10, dim_light_radius: 20 } }}
+                    magicItem={{
+                        lightProperties: {
+                            bright_light_radius: 10,
+                            dim_light_radius: 20,
+                            light_type: 'magical',
+                        },
+                    }}
                 />
             );
+            expect(screen.getByText('Light:')).toBeInTheDocument();
             expect(screen.getByText('10 ft. bright, 20 ft. dim')).toBeInTheDocument();
-        });
-
-        it('renders light_type when present', () => {
-            render(
-                <MagicItemTraits
-                    magicItem={{ lightProperties: { bright_light_radius: 5, light_type: 'magical' } }}
-                />
-            );
             expect(screen.getByText('(magical)')).toBeInTheDocument();
-        });
-
-        it('renders nothing for an empty block', () => {
-            const { container } = render(<MagicItemTraits magicItem={{ lightProperties: {} }} />);
-            expect(container.textContent).toBe('');
         });
     });
 
     describe('healing', () => {
-        it('renders the dice', () => {
+        it('renders the dice with a label', () => {
             render(<MagicItemTraits magicItem={{ healingProperties: { hit_points_regained: '1d10' } }} />);
+            expect(screen.getByText('Healing:')).toBeInTheDocument();
             expect(screen.getByText('1d10 HP')).toBeInTheDocument();
-        });
-
-        it('renders nothing without hit points regained', () => {
-            const { container } = render(<MagicItemTraits magicItem={{ healingProperties: {} }} />);
-            expect(container.textContent).toBe('');
         });
     });
 
@@ -63,13 +65,11 @@ describe('MagicItemTraits', () => {
         });
 
         it('renders the amount alone when there is no duration', () => {
-            render(<MagicItemTraits magicItem={{ temporaryHitPoints: { amount: '2d6' } }} />);
+            const { container } = render(
+                <MagicItemTraits magicItem={{ temporaryHitPoints: { amount: '2d6' } }} />
+            );
             expect(screen.getByText('2d6')).toBeInTheDocument();
-        });
-
-        it('renders nothing without an amount', () => {
-            const { container } = render(<MagicItemTraits magicItem={{ temporaryHitPoints: {} }} />);
-            expect(container.textContent).toBe('');
+            expect(container.textContent).not.toMatch(/ for /);
         });
     });
 
@@ -89,13 +89,9 @@ describe('MagicItemTraits', () => {
                     }}
                 />
             );
+            expect(screen.getByText('Special Effects:')).toBeInTheDocument();
             expect(screen.getByText('Spell Absorption:')).toBeInTheDocument();
             expect(screen.getByText(/Can absorb spell energy\./)).toBeInTheDocument();
-        });
-
-        it('renders nothing for an empty list', () => {
-            const { container } = render(<MagicItemTraits magicItem={{ specialEffects: [] }} />);
-            expect(container.textContent).toBe('');
         });
     });
 
@@ -109,6 +105,7 @@ describe('MagicItemTraits', () => {
                     }}
                 />
             );
+            expect(screen.getByText('Ability Checks:')).toBeInTheDocument();
             expect(screen.getByText(/DC 25 Intelligence \(Arcana\): Take control\./)).toBeInTheDocument();
         });
     });
@@ -119,6 +116,7 @@ describe('MagicItemTraits', () => {
                 magicItem={{ conditionsImmunity: ['Paralyzed', 'Restrained'] }}
             />
         );
+        expect(screen.getByText('Condition Immunities:')).toBeInTheDocument();
         expect(screen.getByText('Paralyzed, Restrained')).toBeInTheDocument();
     });
 
@@ -128,12 +126,14 @@ describe('MagicItemTraits', () => {
                 magicItem={{ disadvantageDisadvantage: { disadvantage_on: ['attack rolls'] } }}
             />
         );
+        expect(screen.getByText('Disadvantage on:')).toBeInTheDocument();
         expect(screen.getByText('attack rolls')).toBeInTheDocument();
     });
 
     describe('speed', () => {
         it('suffixes a numeric speed with feet', () => {
             render(<MagicItemTraits magicItem={{ speed: { fly_speed: 50 } }} />);
+            expect(screen.getByText('Speed:')).toBeInTheDocument();
             expect(screen.getByText('fly 50 ft.')).toBeInTheDocument();
         });
 
@@ -172,24 +172,20 @@ describe('MagicItemTraits', () => {
                     magicItem={{ range: { melee_range: 5, ranged_range: { normal: 20, long: 60 } } }}
                 />
             );
-            expect(screen.getByText('20/60 ft.')).toBeInTheDocument();
             expect(screen.getByText('Melee Range:')).toBeInTheDocument();
+            expect(screen.getByText('20/60 ft.')).toBeInTheDocument();
         });
 
         it('title-cases an area-of-effect shape', () => {
             render(
                 <MagicItemTraits
                     magicItem={{
-                        range: { area_of_effect: { shape: 'Sphere', size: '10-foot radius' } },
+                        range: { area_of_effect: { shape: 'sphere', size: '10-foot radius' } },
                     }}
                 />
             );
+            expect(screen.getByText('Area of Effect:')).toBeInTheDocument();
             expect(screen.getByText('Sphere 10-foot radius')).toBeInTheDocument();
-        });
-
-        it('renders nothing for an empty block', () => {
-            const { container } = render(<MagicItemTraits magicItem={{ range: {} }} />);
-            expect(container.textContent).toBe('');
         });
     });
 });

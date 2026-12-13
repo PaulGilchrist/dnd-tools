@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 
@@ -39,60 +40,41 @@ describe('DiceStage — die asset load error', () => {
         sceneState.error = null;
     });
 
-    it('renders the error message when the asset load fails', async () => {
+    it('renders the error message with a dismiss control inside it', async () => {
         sceneState.error = new Error('Failed to fetch');
         render(<DiceStage dieType="d8" rollToken={1} onDismiss={vi.fn()} />);
 
         const chip = await findErrorChip();
         expect(chip).toHaveTextContent('Failed to fetch');
-    });
-
-    it('renders a dismiss control inside the error message', async () => {
-        sceneState.error = new Error('Failed to fetch');
-        render(<DiceStage dieType="d8" rollToken={1} onDismiss={vi.fn()} />);
-
-        const chip = await findErrorChip();
         expect(within(chip).getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
     });
 
-    it('calls onDismiss when the error dismiss control is clicked', async () => {
+    it('dismisses via the control click and via Escape while the error shows', async () => {
         sceneState.error = new Error('Failed to fetch');
         const onDismiss = vi.fn();
         render(<DiceStage dieType="d8" rollToken={1} onDismiss={onDismiss} />);
 
         const chip = await findErrorChip();
         fireEvent.click(within(chip).getByRole('button', { name: 'Dismiss' }));
-
         expect(onDismiss).toHaveBeenCalledTimes(1);
+
+        // Escape is the second escape hatch (onDismiss is mocked, so the error
+        // is still on screen and its listener still armed).
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(onDismiss).toHaveBeenCalledTimes(2);
     });
 
-    it('calls onDismiss on Escape while the error is showing', async () => {
-        sceneState.error = new Error('Failed to fetch');
+    // No error means no chip and no Escape handling: a rolled die is dismissed
+    // by clicking its hit-box, so Escape must stay inert while no error shows.
+    it('stays silent and leaves Escape inert when the roll does not fail', () => {
         const onDismiss = vi.fn();
         render(<DiceStage dieType="d8" rollToken={1} onDismiss={onDismiss} />);
-
-        await findErrorChip();
-        fireEvent.keyDown(document, { key: 'Escape' });
-
-        expect(onDismiss).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not render the error dismiss control when the roll does not fail', () => {
-        render(<DiceStage dieType="d8" rollToken={1} onDismiss={vi.fn()} />);
 
         expect(screen.queryByText('Failed to fetch')).toBeNull();
         expect(document.querySelector('.dice-stage-message')).toBeNull();
         expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
-    });
-
-    // Escape is scoped to the error state — a rolled die is still dismissed by
-    // clicking its hit-box, so Escape must stay inert while no error is shown.
-    it('leaves Escape inert while no error is showing', () => {
-        const onDismiss = vi.fn();
-        render(<DiceStage dieType="d8" rollToken={1} onDismiss={onDismiss} />);
 
         fireEvent.keyDown(document, { key: 'Escape' });
-
         expect(onDismiss).not.toHaveBeenCalled();
     });
 });

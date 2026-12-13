@@ -1,5 +1,12 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import { filterSpells } from '../hooks/useSpellFilter';
+
+// Unit-locks the pure filterSpells predicate. Lane wiring (storage keys,
+// legacy 'Bookmarked' load normalization, the select) is locked in
+// src/components/spells/Spells.test.jsx; the shared bookmarked predicate's
+// value semantics are locked in src/utils/bookmarkedFilter.test.js — here we
+// only pin that filterSpells routes into them, plus its own filter axes.
 
 const createSpell = (overrides = {}) => ({
    index: 'test-spell',
@@ -26,228 +33,137 @@ const createFilter = (overrides = {}) => ({
 });
 
 describe('filterSpells', () => {
+   it('passes any spell when every filter axis is a no-op default', () => {
+      expect(filterSpells(createFilter(), createSpell())).toBe(true);
+   });
+
    describe('casting time filter', () => {
-      it('passes when castingTime is All', () => {
-         const spell = createSpell();
-         const filter = createFilter();
-         expect(filterSpells(filter, spell)).toBe(true);
-       });
+      // Covers both the 5e ('1 action') and 2024 ('action') data spellings,
+      // cross negatives (a spell must not leak into another quick-cast bucket),
+      // and the default branch that rejects unknown filter values.
+      it.each([
+         ['1 action', 'Action', true],
+         ['action', 'Action', true],
+         ['1 bonus action', 'Bonus Action', true],
+         ['bonus action', 'Bonus Action', true],
+         ['1 reaction', 'Reaction', true],
+         ['reaction', 'Reaction', true],
+         ['1 action', 'Bonus Action', false],
+         ['1 bonus action', 'Reaction', false],
+         ['1 action', '1 minute', false],
+      ])('casting_time %p against filter %p -> %p', (castingTime, filterValue, expected) => {
+         expect(filterSpells(createFilter({ castingTime: filterValue }), createSpell({ casting_time: castingTime }))).toBe(expected);
+      });
 
-      it('filters by Action casting time', () => {
-         const spell = createSpell({ casting_time: '1 action' });
-         const filter = createFilter({ castingTime: 'Action' });
-         expect(filterSpells(filter, spell)).toBe(true);
-       });
+      it('Ritual accepts only ritual spells', () => {
+         expect(filterSpells(createFilter({ castingTime: 'Ritual' }), createSpell({ ritual: true }))).toBe(true);
+         expect(filterSpells(createFilter({ castingTime: 'Ritual' }), createSpell({ ritual: false }))).toBe(false);
+      });
 
-      it('rejects non-action spells when filtering for Action', () => {
-         const spell = createSpell({ casting_time: '1 bonus action' });
-         const filter = createFilter({ castingTime: 'Action' });
-         expect(filterSpells(filter, spell)).toBe(false);
-       });
-
-      it('filters by Bonus Action casting time', () => {
-         const spell = createSpell({ casting_time: '1 bonus action' });
-         const filter = createFilter({ castingTime: 'Bonus Action' });
-         expect(filterSpells(filter, spell)).toBe(true);
-       });
-
-      it('filters by Reaction casting time', () => {
-         const spell = createSpell({ casting_time: '1 reaction' });
-         const filter = createFilter({ castingTime: 'Reaction' });
-         expect(filterSpells(filter, spell)).toBe(true);
-       });
-
-      it('filters ritual spells', () => {
-         const spell = createSpell({ ritual: true });
-         const filter = createFilter({ castingTime: 'Ritual' });
-         expect(filterSpells(filter, spell)).toBe(true);
-       });
-
-      it('rejects non-ritual spells when filtering for Ritual', () => {
-         const spell = createSpell({ ritual: false });
-         const filter = createFilter({ castingTime: 'Ritual' });
-         expect(filterSpells(filter, spell)).toBe(false);
-       });
-     });
+      it('Non-Ritual, Long Cast Time accepts long casts but not rituals or quick casts', () => {
+         const filter = createFilter({ castingTime: 'Non-Ritual, Long Cast Time' });
+         expect(filterSpells(filter, createSpell({ casting_time: '10 minutes' }))).toBe(true);
+         expect(filterSpells(filter, createSpell({ casting_time: '10 minutes', ritual: true }))).toBe(false);
+         expect(filterSpells(filter, createSpell({ casting_time: '1 action' }))).toBe(false);
+         expect(filterSpells(filter, createSpell({ casting_time: '1 reaction', ritual: true }))).toBe(false);
+      });
+   });
 
    describe('class filter', () => {
-      it('passes when class filter is All', () => {
-         const spell = createSpell({ classes: ['Wizard'] });
-         const filter = createFilter();
-         expect(filterSpells(filter, spell)).toBe(true);
-       });
-
-      it('matches spell by class', () => {
-         const spell = createSpell({ classes: ['Wizard', 'Sorcerer'] });
-         const filter = createFilter({ class: 'Wizard' });
-         expect(filterSpells(filter, spell)).toBe(true);
-       });
-
-      it('rejects spell when class does not match', () => {
-         const spell = createSpell({ classes: ['Wizard'] });
-         const filter = createFilter({ class: 'Cleric' });
-         expect(filterSpells(filter, spell)).toBe(false);
-       });
-     });
+      it.each([
+         ['Wizard', true],
+         ['Cleric', false],
+      ])('class filter %p against classes [Wizard, Sorcerer] -> %p', (classFilter, expected) => {
+         expect(filterSpells(createFilter({ class: classFilter }), createSpell({ classes: ['Wizard', 'Sorcerer'] }))).toBe(expected);
+      });
+   });
 
    describe('level filter', () => {
-      it('passes when spell level is within range', () => {
-         const spell = createSpell({ level: 3 });
-         const filter = createFilter({ levelMin: 1, levelMax: 5 });
-         expect(filterSpells(filter, spell)).toBe(true);
-       });
-
-      it('rejects spell below minimum level', () => {
-         const spell = createSpell({ level: 1 });
-         const filter = createFilter({ levelMin: 3, levelMax: 5 });
-         expect(filterSpells(filter, spell)).toBe(false);
-       });
-
-      it('rejects spell above maximum level', () => {
-         const spell = createSpell({ level: 9 });
-         const filter = createFilter({ levelMin: 1, levelMax: 5 });
-         expect(filterSpells(filter, spell)).toBe(false);
-       });
-
-      it('passes cantrip (level 0) when min is 0', () => {
-         const spell = createSpell({ level: 0 });
-         const filter = createFilter({ levelMin: 0, levelMax: 0 });
-         expect(filterSpells(filter, spell)).toBe(true);
-       });
-     });
+      // Both bounds are inclusive; the cantrip (level 0) is reachable at min 0.
+      it.each([
+         [3, 1, 5, true],
+         [3, 3, 5, true],
+         [5, 1, 5, true],
+         [1, 3, 5, false],
+         [9, 1, 5, false],
+         [0, 0, 0, true],
+      ])('level %p within [%p, %p] -> %p', (level, levelMin, levelMax, expected) => {
+         expect(filterSpells(createFilter({ levelMin, levelMax }), createSpell({ level }))).toBe(expected);
+      });
+   });
 
    describe('name filter', () => {
-      it('passes when name filter is empty', () => {
-         const spell = createSpell({ name: 'Fireball' });
-         const filter = createFilter();
-         expect(filterSpells(filter, spell)).toBe(true);
-       });
-
-      it('matches name case-insensitively', () => {
-         const spell = createSpell({ name: 'Fireball' });
-         const filter = createFilter({ name: 'fire' });
-         expect(filterSpells(filter, spell)).toBe(true);
-       });
-
-      it('rejects when name does not match', () => {
-         const spell = createSpell({ name: 'Fireball' });
-         const filter = createFilter({ name: 'ice' });
-         expect(filterSpells(filter, spell)).toBe(false);
-       });
-     });
+      it('matches a partial name case-insensitively, in both directions', () => {
+         expect(filterSpells(createFilter({ name: 'fire' }), createSpell({ name: 'Fireball' }))).toBe(true);
+         expect(filterSpells(createFilter({ name: 'ICE' }), createSpell({ name: 'Fireball' }))).toBe(false);
+      });
+   });
 
    describe('status filter', () => {
-      it('passes when status is All', () => {
-         const spell = createSpell({ known: false, prepared: false });
-         const filter = createFilter();
-         expect(filterSpells(filter, spell)).toBe(true);
-       });
+      it.each([
+         [{ known: true }, 'Known', true],
+         [{ known: false }, 'Known', false],
+         [{ known: true, prepared: true, ritual: false }, 'Prepared or Known Ritual', true],
+         [{ known: true, prepared: false, ritual: true }, 'Prepared or Known Ritual', true],
+         [{ known: true, prepared: false, ritual: false }, 'Prepared or Known Ritual', false],
+         [{ known: false, prepared: true, ritual: false }, 'Prepared or Known Ritual', false],
+      ])('spell %p against status filter %p -> %p', (spellFields, status, expected) => {
+         expect(filterSpells(createFilter({ status }), createSpell(spellFields))).toBe(expected);
+      });
+   });
 
-      it('matches known spells', () => {
-         const spell = createSpell({ known: true });
-         const filter = createFilter({ status: 'Known' });
-         expect(filterSpells(filter, spell)).toBe(true);
-       });
-
-      it('rejects unknown spells when filtering for Known', () => {
-         const spell = createSpell({ known: false });
-         const filter = createFilter({ status: 'Known' });
-         expect(filterSpells(filter, spell)).toBe(false);
-       });
-
-      it('matches prepared or known ritual spells', () => {
-         const spell = createSpell({ known: true, prepared: true, ritual: false });
-         const filter = createFilter({ status: 'Prepared or Known Ritual' });
-         expect(filterSpells(filter, spell)).toBe(true);
-       });
-
-      it('matches known ritual spells even if not prepared', () => {
-         const spell = createSpell({ known: true, prepared: false, ritual: true });
-         const filter = createFilter({ status: 'Prepared or Known Ritual' });
-         expect(filterSpells(filter, spell)).toBe(true);
-       });
-
-      it('rejects unknown spells for Prepared or Known Ritual', () => {
-         const spell = createSpell({ known: false, prepared: false, ritual: false });
-         const filter = createFilter({ status: 'Prepared or Known Ritual' });
-         expect(filterSpells(filter, spell)).toBe(false);
-       });
-     });
-
-   // Bookmarked filter (2026-12-11 parity work): shared All / 'true' /
-   // 'false' vocabulary via matchesBookmarkedFilter — the same predicate the
-   // monster/magic-items/equipment lanes use. The legacy persisted
-   // 'Bookmarked' value keeps its Bookmarked Only meaning here as
-   // defense-in-depth for filters that bypass the load-path normalization.
+   // Bookmarked: the predicate's All/'true'/'false'/legacy-'Bookmarked'
+   // semantics are locked in utils/bookmarkedFilter.test.js; what is locked
+   // here is that filterSpells routes spell.bookmarked and filter.bookmarked
+   // into it, including the `|| 'All'` fallback for filters persisted before
+   // the bookmarked axis existed.
    describe('bookmarked filter', () => {
-      it('passes every spell when bookmarked is All', () => {
-         expect(filterSpells(createFilter(), createSpell({ bookmarked: true }))).toBe(true);
-         expect(filterSpells(createFilter(), createSpell({ bookmarked: false }))).toBe(true);
+      it('routes the filter values into the shared bookmarked predicate', () => {
+         const bookmarked = createSpell({ bookmarked: true });
+         const unbookmarked = createSpell({ bookmarked: false });
+         expect(filterSpells(createFilter({ bookmarked: 'true' }), bookmarked)).toBe(true);
+         expect(filterSpells(createFilter({ bookmarked: 'true' }), unbookmarked)).toBe(false);
+         expect(filterSpells(createFilter({ bookmarked: 'false' }), unbookmarked)).toBe(true);
+         expect(filterSpells(createFilter({ bookmarked: 'false' }), bookmarked)).toBe(false);
+         // Defense-in-depth: the legacy persisted literal keeps its
+         // Bookmarked Only meaning even if it bypasses load normalization.
+         expect(filterSpells(createFilter({ bookmarked: 'Bookmarked' }), bookmarked)).toBe(true);
+         expect(filterSpells(createFilter({ bookmarked: 'Bookmarked' }), unbookmarked)).toBe(false);
       });
 
-      it('shows only bookmarked spells for Bookmarked Only', () => {
-         expect(filterSpells(createFilter({ bookmarked: 'true' }), createSpell({ bookmarked: true }))).toBe(true);
-         expect(filterSpells(createFilter({ bookmarked: 'true' }), createSpell({ bookmarked: false }))).toBe(false);
-      });
-
-      it('hides bookmarked spells for Not Bookmarked', () => {
-         expect(filterSpells(createFilter({ bookmarked: 'false' }), createSpell({ bookmarked: false }))).toBe(true);
-         expect(filterSpells(createFilter({ bookmarked: 'false' }), createSpell({ bookmarked: true }))).toBe(false);
-      });
-
-      it('treats the legacy persisted value as Bookmarked Only (defense-in-depth carve-out)', () => {
-         expect(filterSpells(createFilter({ bookmarked: 'Bookmarked' }), createSpell({ bookmarked: true }))).toBe(true);
-         expect(filterSpells(createFilter({ bookmarked: 'Bookmarked' }), createSpell({ bookmarked: false }))).toBe(false);
-      });
-
-      it('defaults a missing bookmarked field to All (filters loaded without the field)', () => {
+      it('treats a filter without the bookmarked field as All', () => {
          const filter = createFilter();
          delete filter.bookmarked;
          expect(filterSpells(filter, createSpell({ bookmarked: true }))).toBe(true);
          expect(filterSpells(filter, createSpell({ bookmarked: false }))).toBe(true);
       });
-
-      it('combines with the other filters', () => {
-         const spell = createSpell({ name: 'Fire Bolt', bookmarked: true });
-         expect(filterSpells(createFilter({ name: 'fire', bookmarked: 'true' }), spell)).toBe(true);
-         expect(filterSpells(createFilter({ name: 'ice', bookmarked: 'true' }), spell)).toBe(false);
-         expect(filterSpells(createFilter({ name: 'fire', bookmarked: 'false' }), spell)).toBe(false);
-      });
    });
 
    describe('combined filters', () => {
-      it('applies all filters together', () => {
-         const spell = createSpell({
-            name: 'Fireball',
-            casting_time: '1 action',
-            classes: ['Wizard'],
-            level: 3,
-            known: true,
-          });
-         const filter = createFilter({
-            castingTime: 'Action',
-            class: 'Wizard',
-            levelMin: 1,
-            levelMax: 5,
-            name: 'fire',
-            status: 'Known',
-          });
-         expect(filterSpells(filter, spell)).toBe(true);
-       });
+      const fullSpell = () => createSpell({
+         name: 'Fireball',
+         casting_time: '1 action',
+         classes: ['Wizard'],
+         level: 3,
+         known: true,
+         bookmarked: true,
+      });
+      const fullFilter = (overrides) => createFilter({
+         castingTime: 'Action',
+         class: 'Wizard',
+         levelMin: 1,
+         levelMax: 5,
+         name: 'fire',
+         status: 'Known',
+         ...overrides,
+      });
 
-      it('rejects when any filter fails', () => {
-         const spell = createSpell({
-            name: 'Fireball',
-            casting_time: '1 action',
-            classes: ['Wizard'],
-            level: 3,
-          });
-         const filter = createFilter({
-            class: 'Cleric', // This will fail
-            levelMin: 1,
-            levelMax: 5,
-          });
-         expect(filterSpells(filter, spell)).toBe(false);
-       });
-     });
+      it('applies every filter axis together', () => {
+         expect(filterSpells(fullFilter({ bookmarked: 'true' }), fullSpell())).toBe(true);
+      });
+
+      it('rejects when one axis fails while the others pass (conjunctive semantics)', () => {
+         expect(filterSpells(fullFilter({ bookmarked: 'false' }), fullSpell())).toBe(false);
+      });
+   });
 });

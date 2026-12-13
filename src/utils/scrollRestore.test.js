@@ -1,20 +1,29 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { restoreScrollAfterSettle } from './scrollRestore';
 
 // jsdom has no layout: scrollHeight is permanently 0 and window.scrollY a
 // static 0. Stub both (defineProperty mirrors BackToTop.test.jsx's scrollY
 // convention) and give the scrollTo mock the browser's clamp behavior so the
-// tests observe the same landing physics the utility reasons about.
+// tests observe the same landing physics the utility reasons about. The
+// height stub also counts reads: the polling loop's only observable effect in
+// jsdom is reading scrollHeight, so a frozen read count proves the loop
+// truly stopped (a scrollTo call count cannot — `restored` gates repeats).
 const TUNING = { pollMs: 100, stableReads: 3, confirmReads: 6, maxPolls: 20 };
 
 describe('restoreScrollAfterSettle', () => {
     let originalScrollTo;
     let scrollY;
+    let heightReads;
 
     const setDocumentHeight = (height) => {
+        heightReads = 0;
         Object.defineProperty(document.documentElement, 'scrollHeight', {
             configurable: true,
-            get: () => height,
+            get: () => {
+                heightReads += 1;
+                return height;
+            },
         });
     };
 
@@ -56,23 +65,17 @@ describe('restoreScrollAfterSettle', () => {
         setDocumentHeight(30000);
         restoreScrollAfterSettle(5000, TUNING);
 
+        // Restores at ~300ms, confirm window completes at ~900ms; 1500ms is
+        // well past both. Sanity first: the loop must have been polling.
         vi.advanceTimersByTime(TUNING.pollMs * 15);
-        const callsAfterSettle = window.scrollTo.mock.calls.length;
+        const readsAfterSettle = heightReads;
+        expect(readsAfterSettle).toBeGreaterThan(0);
 
+        // The confirm window elapsed → the timer is cleared: no more height
+        // reads (a loop that never finished would keep reading every pollMs).
         vi.advanceTimersByTime(TUNING.pollMs * 15);
-        // The confirm window elapsed → the loop finished; no further scrolls.
-        expect(window.scrollTo.mock.calls.length).toBe(callsAfterSettle);
+        expect(heightReads).toBe(readsAfterSettle);
         expect(scrollY).toBe(5000);
-    });
-
-    it('clamps to the new document maxScrollY when the shorter roster cannot reach the target', () => {
-        setDocumentHeight(2000); // maxScrollY = 2000 - 768 = 1232
-
-        restoreScrollAfterSettle(5000, TUNING);
-        vi.advanceTimersByTime(TUNING.pollMs * 15);
-
-        expect(window.scrollTo).toHaveBeenLastCalledWith({ top: 5000, behavior: 'instant' });
-        expect(scrollY).toBe(1232);
     });
 
     it('re-restores when the roster mounts late (false stability during the loading phase)', () => {

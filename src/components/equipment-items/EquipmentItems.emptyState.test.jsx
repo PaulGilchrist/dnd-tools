@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -10,6 +11,13 @@ import { RuleVersionProvider } from '../../context/RuleVersionContext';
 // mocked storage functions, so the Reset button's explicit write-through
 // (this lane persists via onFilterChange, not an effect) is asserted
 // against the persisted value.
+//
+// Coverage boundary: the empty-state MESSAGE alone and the deep-link-path
+// Reset persistence live in sibling files (EquipmentItems.test.jsx
+// "renders the empty state for a zero-match filter", shareUrl "Reset strips
+// the URL filter params"). This file keeps the one unique end-to-end flow:
+// a TYPED (store-seeded, no URL) zero-match filter -> empty state -> Reset
+// restores the list AND persists the canonical defaults.
 vi.mock('../../data/dataService', () => ({
     useEquipment: vi.fn(),
     useWeaponProperties: vi.fn(),
@@ -57,7 +65,6 @@ vi.mock('./WeaponPropertyDescription', () => ({
 vi.mock('./EquipmentItemList', () => ({
     default: vi.fn(({ filteredItems }) => (
         <div data-testid="equipment-item-list">
-            <div data-testid="filtered-item-count">{filteredItems.length}</div>
             {filteredItems.map((item) => (
                 <div key={item.index} data-testid={`item-${item.index}`}>
                     <span>{item.name}</span>
@@ -92,40 +99,24 @@ describe('EquipmentItems — genuine-zero-match empty state', () => {
         useWeaponProperties.mockReturnValue({ data: [], loading: false });
     });
 
-    it('renders the shared empty state (message + Reset) when a filter excludes everything', () => {
+    it('a typed zero-match filter renders the empty state; Reset restores the list and persists the defaults', () => {
         localStorageModule.__getMockStore().equipmentItemsFilter = { ...DEFAULT_EQUIPMENT_FILTER, name: 'zzz-no-match' };
 
         render(wrap(<EquipmentItems />));
 
+        // Empty state with a working reset affordance — and NO items at all
         expect(screen.getByRole('status')).toHaveTextContent('No equipment items match your filters');
         expect(screen.getByRole('button', { name: /reset filters/i })).toBeInTheDocument();
-        expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('0');
         expect(screen.queryByTestId('item-backpack')).not.toBeInTheDocument();
-    });
+        expect(screen.queryByTestId('item-longsword')).not.toBeInTheDocument();
 
-    it('Reset restores the defaults, re-renders the list, and persists the reset', () => {
-        localStorageModule.__getMockStore().equipmentItemsFilter = { ...DEFAULT_EQUIPMENT_FILTER, name: 'zzz-no-match' };
-
-        render(wrap(<EquipmentItems />));
+        // Reset: the list re-renders fully, the empty state is gone, and the
+        // write-through (onFilterChange, not an effect) persisted the defaults
         fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
 
-        // The list re-renders fully and the empty state is gone
-        expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('2');
         expect(screen.getByTestId('item-backpack')).toBeInTheDocument();
         expect(screen.getByTestId('item-longsword')).toBeInTheDocument();
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
-        // This lane persists through onFilterChange (not an effect) — the
-        // write-through put the canonical defaults in the store
         expect(localStorageModule.__getMockStore().equipmentItemsFilter).toEqual(DEFAULT_EQUIPMENT_FILTER);
-    });
-
-    it('renders no empty state when a filter matches items', () => {
-        localStorageModule.__getMockStore().equipmentItemsFilter = { ...DEFAULT_EQUIPMENT_FILTER, name: 'long' };
-
-        render(wrap(<EquipmentItems />));
-
-        expect(screen.getByTestId('item-longsword')).toBeInTheDocument();
-        expect(screen.queryByTestId('item-backpack')).not.toBeInTheDocument();
-        expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
 });

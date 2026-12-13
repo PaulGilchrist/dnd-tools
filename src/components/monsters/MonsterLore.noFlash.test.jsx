@@ -1,5 +1,6 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { RuleVersionProvider } from '../../context/RuleVersionContext';
 
@@ -8,9 +9,12 @@ import { RuleVersionProvider } from '../../context/RuleVersionContext';
 // effect, so the FIRST render after data loads derived typeGroups from the
 // EMPTY state copies — a transient 13-group census before the subtype-derived
 // Ooze group appeared one tick later. The state copies are gone; groups now
-// derive from hook data in render. These tests lock that contract: the first
-// post-load render already includes the subtype-derived group, and the
-// derivation is never fed empty copies.
+// derive from hook data in render. The call-count + exact-args assertions are
+// the regression detectors: a re-introduced state copy would add a second,
+// empty-data derivation call even though the post-act DOM eventually
+// converges (effects flush inside rerender's act, so the census alone would
+// not catch it). Accordion exclusivity and loading-state coverage live in
+// MonsterLore.urlSync.test.jsx and MonsterLore.test.jsx.
 
 // Mutable state for mocking hooks (same pattern as MonsterLore.test.jsx)
 const useMonstersState = { data: [], loading: false };
@@ -65,8 +69,13 @@ import { groupSubtypesByType } from '../../utils/monsterGrouping';
 describe('MonsterLore — no transient group flash', () => {
     // Mini dataset mirroring the real mechanism that produces the 14th group:
     // the 'gray-oozes' subtype's monsters carry type 'Ooze', and 'Ooze' is
-    // ABSENT from monster-types.json — so groupSubtypesByType synthesizes the
-    // Ooze group via resolveParentType's last-resort fallback.
+    // ABSENT from monster-types.json — no type's monsters array matches the
+    // subtype's indices, so groupSubtypesByType synthesizes the Ooze group via
+    // resolveParentType's first-monster type fallback: the group's parent type
+    // is taken from the first monster's own `type` field. (The fixture's
+    // monsters carry capital 'Ooze' while the subtype carries lowercase
+    // 'ooze' — the getElementById('Ooze') assertion below pins that
+    // first-monster source.)
     const noFlashMonsters = [
         { index: 'gray-ooze', name: 'Gray Ooze', type: 'Ooze' },
         { index: 'psychic-gray-ooze', name: 'Psychic Gray Ooze', type: 'Ooze' },
@@ -100,7 +109,6 @@ describe('MonsterLore — no transient group flash', () => {
 
     it('the first post-load render already derives the subtype group — no state-copy intermediate', () => {
         const { rerender } = render(loreElement());
-        expect(screen.getByText('Loading monster lore...')).toBeInTheDocument();
         expect(groupSubtypesByType).not.toHaveBeenCalled();
 
         // Data resolves. Fresh element — rerender with the identical element
@@ -114,12 +122,9 @@ describe('MonsterLore — no transient group flash', () => {
         rerender(loreElement());
 
         // Census on the FIRST post-load render: every group, including the
-        // subtype-derived Ooze group (id on the .outer.card, display-case name).
-        expect(screen.queryByText('Loading monster lore...')).not.toBeInTheDocument();
+        // subtype-derived Ooze group (id on the .outer.card).
         expect(document.querySelectorAll('.outer.card')).toHaveLength(3);
         expect(document.getElementById('Ooze')).toBeInTheDocument();
-        expect(screen.getByText('Beast')).toBeInTheDocument();
-        expect(screen.getByText('Dragon')).toBeInTheDocument();
 
         // The derivation ran ONCE, fed the hook data directly — no render cycle
         // lost to the state copy. Pre-fix this was TWO calls: the first render
@@ -129,34 +134,5 @@ describe('MonsterLore — no transient group flash', () => {
         expect(groupSubtypesByType).toHaveBeenCalledWith(
             noFlashSubtypes, noFlashMonsters, noFlashTypes
         );
-    });
-
-    it('accordion model preserved: one group expanded at a time, every render derives from hook data', () => {
-        useMonstersState.loading = false;
-        useMonstersState.data = noFlashMonsters;
-        useMonsterTypesState.loading = false;
-        useMonsterTypesState.data = noFlashTypes;
-        useMonsterSubtypesState.loading = false;
-        useMonsterSubtypesState.data = noFlashSubtypes;
-        const { container } = render(loreElement());
-
-        // Expand Beast ...
-        fireEvent.click(screen.getByText('Beast').closest('.clickable'));
-        expect(container.querySelector('#Beast')).toHaveClass('active');
-        expect(screen.getByText('Subtypes')).toBeInTheDocument();
-
-        // ... then Dragon: Beast collapses, Dragon expands (single shownSubtype).
-        fireEvent.click(screen.getByText('Dragon').closest('.clickable'));
-        expect(container.querySelector('#Beast')).not.toHaveClass('active');
-        expect(container.querySelector('#Dragon')).toHaveClass('active');
-
-        // Every re-render (initial + each click) derived from the hook data —
-        // never from empty state copies (the removed intermediate).
-        expect(groupSubtypesByType.mock.calls.length).toBeGreaterThan(1);
-        for (const [subtypes, monsters, types] of groupSubtypesByType.mock.calls) {
-            expect(subtypes).toBe(noFlashSubtypes);
-            expect(monsters).toBe(noFlashMonsters);
-            expect(types).toBe(noFlashTypes);
-        }
     });
 });

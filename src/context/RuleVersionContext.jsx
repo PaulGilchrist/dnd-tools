@@ -5,14 +5,20 @@ import { restoreScrollAfterSettle } from '../utils/scrollRestore';
 const RuleVersionContext = createContext(null);
 
 // The only versions the app can render — mirrors ErrorBoundary's
-// SUPPORTED_RULE_VERSIONS and the values the nav toggle writes. A storage
-// event carrying anything else is ignored: adopting a garbage value would
-// make useVersionedData throw into the ErrorBoundary.
+// SUPPORTED_RULE_VERSIONS and the values the nav toggle writes. Garbage is
+// gated at BOTH entry points: the lazy initializer below (fall back to '5e')
+// and the storage-event listener (ignore the event) — adopting a garbage
+// value would make useVersionedData throw into the ErrorBoundary.
 const SUPPORTED_RULE_VERSIONS = ['5e', '2024'];
 
 export function RuleVersionProvider({ children }) {
     const [ruleVersion, setRuleVersion] = useState(() => {
-        return getLocalStorageString(LOCAL_STORAGE_KEYS.RULE_VERSION) || '5e';
+        const stored = getLocalStorageString(LOCAL_STORAGE_KEYS.RULE_VERSION);
+        // Same SUPPORTED_RULE_VERSIONS gate as the storage listener below:
+        // garbage in localStorage (manual edit, an older app build) must not
+        // become the initial ruleVersion — useVersionedData would throw it
+        // into the ErrorBoundary. Missing or unsupported → the '5e' default.
+        return SUPPORTED_RULE_VERSIONS.includes(stored) ? stored : '5e';
     });
 
     // Version-toggle scroll restoration (run-34 QA): the keyed

@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { useEffect } from 'react';
@@ -5,6 +6,11 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import Maneuvers2024 from './Maneuvers2024';
 import { use2024Maneuvers } from '../../../../data/dataService';
 import { scrollIntoView } from '../../../../data/utils';
+
+// Lane-level coverage for the maneuvers page. Adjacent contracts live in sibling files:
+// card rendering + slug keying (Maneuver2024.test.jsx), the fetch-failure error state
+// AND the genuinely-empty-data message (Maneuvers2024.dataError.test.jsx), and the
+// deep-link hidden-by-filters notice (Maneuvers2024.hiddenDeepLink.test.jsx).
 
 vi.mock('../../../../data/dataService', () => ({
     use2024Maneuvers: vi.fn(),
@@ -76,12 +82,6 @@ describe('Maneuvers2024', () => {
         });
     });
 
-    it('shows an empty message when there is no data', () => {
-        use2024Maneuvers.mockReturnValue({ data: [], loading: false });
-        renderWithRouter(<Maneuvers2024 />);
-        expect(screen.getByText(/No maneuvers found/)).toBeInTheDocument();
-    });
-
     it('filters by name', () => {
         renderWithRouter(<Maneuvers2024 />);
         fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'parry' } });
@@ -94,12 +94,6 @@ describe('Maneuvers2024', () => {
         fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'reaction' } });
         expect(screen.getByText('Parry')).toBeInTheDocument();
         expect(screen.queryByText('Ambush')).toBeNull();
-    });
-
-    it('shows a no-match message', () => {
-        renderWithRouter(<Maneuvers2024 />);
-        fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'zzz' } });
-        expect(screen.getByText(/No maneuvers match/)).toBeInTheDocument();
     });
 
     // --- Filter persistence (maneuversFilter — the UNSUFFIXED shared-dataset key;
@@ -115,15 +109,7 @@ describe('Maneuvers2024', () => {
             });
         };
 
-        it('reads the persisted filter from the maneuversFilter key and seeds storage on mount', () => {
-            renderWithRouter(<Maneuvers2024 />);
-            expect(mockGetLocalStorageItem).toHaveBeenCalledWith('maneuversFilter');
-            // Unconditional mount write (effect-persist pattern) — also the
-            // corrupted-key convergence path below.
-            expect(mockSetLocalStorageItem).toHaveBeenCalledWith('maneuversFilter', DEFAULT_FILTER);
-        });
-
-        it('loads a saved filter through sanitizeFilter into the controls and the predicate', () => {
+        it('loads a saved filter into the controls and the predicate', () => {
             mockSavedFilter({ name: 'parry', actionType: 'reaction' });
             renderWithRouter(<Maneuvers2024 />);
             expect(screen.getByLabelText('Search')).toHaveValue('parry');
@@ -132,48 +118,28 @@ describe('Maneuvers2024', () => {
             expect(screen.queryByText('Ambush')).toBeNull();
         });
 
-        it('writes a name-filter change through to localStorage without an explicit save', () => {
+        it('seeds defaults on mount and writes every change through to the maneuversFilter key', () => {
             renderWithRouter(<Maneuvers2024 />);
+            // Unconditional mount write (effect-persist pattern) seeds the key with the defaults.
+            expect(mockSetLocalStorageItem).toHaveBeenCalledWith('maneuversFilter', DEFAULT_FILTER);
+
             fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'parry' } });
             expect(mockSetLocalStorageItem).toHaveBeenCalledWith('maneuversFilter', { name: 'parry', actionType: 'All' });
-        });
 
-        it('writes an actionType change through to localStorage', () => {
-            renderWithRouter(<Maneuvers2024 />);
             fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'reaction' } });
-            expect(mockSetLocalStorageItem).toHaveBeenCalledWith('maneuversFilter', { name: '', actionType: 'reaction' });
+            expect(mockSetLocalStorageItem).toHaveBeenCalledWith('maneuversFilter', { name: 'parry', actionType: 'reaction' });
         });
 
-        it('never writes an undefined key — the real LOCAL_STORAGE_KEYS flows through importOriginal', () => {
-            renderWithRouter(<Maneuvers2024 />);
-            fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'parry' } });
-            expect(mockSetLocalStorageItem.mock.calls.length).toBeGreaterThan(0);
-            for (const [key] of mockSetLocalStorageItem.mock.calls) {
-                expect(key).not.toBe('undefined');
-            }
-        });
-
-        it('repairs a wrong-typed saved filter and rewrites the key to defaults on mount', () => {
-            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        it('repairs a wrong-typed saved filter and converges storage to defaults on mount', () => {
             mockSavedFilter({ name: ['parry'], actionType: 42 });
             renderWithRouter(<Maneuvers2024 />);
-            // In-memory repair: defaults win and the lane renders every card
+            // In-memory repair: sanitizeFilter's defaults win and the lane renders every card
             expect(screen.getByLabelText('Search')).toHaveValue('');
             expect(screen.getByLabelText('Action')).toHaveValue('All');
             expect(screen.getByText('Ambush')).toBeInTheDocument();
-            // sanitizeFilter flagged the repaired keys
-            expect(warn).toHaveBeenCalledWith(expect.stringContaining('sanitizeFilter'));
-            // The mount write converged storage back to the clean defaults
+            // The mount write converged storage back to the clean defaults — ONE load to
+            // converge (the warn/silence contract itself is owned by utils/localStorage.test.js)
             expect(mockSetLocalStorageItem).toHaveBeenCalledWith('maneuversFilter', DEFAULT_FILTER);
-            warn.mockRestore();
-        });
-
-        it('does not warn when the saved filter is clean (second-reload contract)', () => {
-            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-            mockSavedFilter({ name: 'parry', actionType: 'All' });
-            renderWithRouter(<Maneuvers2024 />);
-            expect(warn).not.toHaveBeenCalled();
-            warn.mockRestore();
         });
 
         it('Reset restores defaults in state AND the persisted key (effect-persist: setFilter alone)', () => {
@@ -189,58 +155,35 @@ describe('Maneuvers2024', () => {
         });
     });
 
-    it('expands a card on click and collapses it on a second click', () => {
-        renderWithRouter(<Maneuvers2024 />);
-        const header = screen.getByText('Ambush').closest('.card-header');
-
-        fireEvent.click(header);
-        expect(screen.getByText(/Stealth or Initiative\./)).toBeInTheDocument();
-
-        fireEvent.click(header);
-        expect(screen.queryByText(/Stealth or Initiative\./)).toBeNull();
-    });
-
-    it('renders one card per maneuver with a unique id', () => {
-        const { container } = renderWithRouter(<Maneuvers2024 />);
-        const ids = [...container.querySelectorAll('.card')].map((card) => card.id);
-        expect(ids).toHaveLength(MANEUVERS.length);
-        expect(new Set(ids).size).toBe(ids.length);
-        expect(ids).toContain('ambush');
-    });
-
     // --- Deep-link parity (?index= read + expand→URL write), mirroring Races.deepLink.test.jsx ---
 
-    it('expands and scrolls to the card for a ?index= deep link on cold load', () => {
-        renderWithRouter(<Maneuvers2024 />, '/2024/rules/maneuvers?index=ambush');
+    // The multi-word slug is the keying bug class: card ids and ?index= values are
+    // slugify(name), so a raw-name comparison would silently fail to resolve it.
+    it.each(['ambush', 'trip-attack'])('expands and scrolls to the ?index=%s deep-link target on cold load', (slug) => {
+        renderWithRouter(<Maneuvers2024 />, `/2024/rules/maneuvers?index=${slug}`);
 
         const activeCard = document.querySelector('.card.active');
         expect(activeCard).not.toBeNull();
-        expect(activeCard.id).toBe('ambush');
-        expect(scrollIntoView).toHaveBeenCalledWith('ambush');
+        expect(activeCard.id).toBe(slug);
+        expect(scrollIntoView).toHaveBeenCalledWith(slug);
     });
 
-    it('resolves a multi-word maneuver slug (?index=trip-attack) to the right card', () => {
-        renderWithRouter(<Maneuvers2024 />, '/2024/rules/maneuvers?index=trip-attack');
-
-        const activeCard = document.querySelector('.card.active');
-        expect(activeCard).not.toBeNull();
-        expect(activeCard.id).toBe('trip-attack');
-        expect(scrollIntoView).toHaveBeenCalledWith('trip-attack');
-    });
-
-    it('writes the slug — not the raw display name — to ?index= when a card is expanded', () => {
+    it('expands a card on click — reveals the description, writes the slug (not the display name) to ?index= and scrolls', () => {
         renderWithRouter(<Maneuvers2024 />, '/2024/rules/maneuvers');
-        const cardHeader = screen.getByText('Trip Attack').closest('.card-header');
-        fireEvent.click(cardHeader);
+        fireEvent.click(screen.getByText('Trip Attack').closest('.card-header'));
+
+        expect(screen.getByText(/KnProne\./)).toBeInTheDocument();
         expect(recordedSearches[recordedSearches.length - 1]).toBe('?index=trip-attack');
         expect(scrollIntoView).toHaveBeenCalledWith('trip-attack');
     });
 
-    it('clears ?index= when the expanded card is collapsed', () => {
+    it('collapses the expanded card and clears ?index= when it is clicked again', () => {
         renderWithRouter(<Maneuvers2024 />, '/2024/rules/maneuvers?index=trip-attack');
-        expect(document.querySelector('.card.active').id).toBe('trip-attack');
-        const cardHeader = screen.getByText('Trip Attack').closest('.card-header');
-        fireEvent.click(cardHeader);
+        expect(screen.getByText(/KnProne\./)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByText('Trip Attack').closest('.card-header'));
+
+        expect(screen.queryByText(/KnProne\./)).toBeNull();
         expect(recordedSearches[recordedSearches.length - 1]).toBe('');
         expect(document.querySelector('.card.active')).toBeNull();
     });

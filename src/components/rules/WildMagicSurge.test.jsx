@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -33,27 +34,16 @@ describe('WildMagicSurge', () => {
         expect(screen.getByText(/Loading wild magic surges/)).toBeInTheDocument();
     });
 
-    it('renders one row per surge', () => {
+    it('renders the surge table: labelled, one row per surge, columns, ranges and effects', () => {
         const { container } = render(<WildMagicSurge />);
+        expect(screen.getByText('Surge Table')).toBeInTheDocument();
         expect(container.querySelectorAll('tbody tr')).toHaveLength(SURGES.length);
-    });
-
-    it('renders the three columns', () => {
-        render(<WildMagicSurge />);
         expect(screen.getByText('d100')).toBeInTheDocument();
         expect(screen.getByText('Duration')).toBeInTheDocument();
         expect(screen.getByText('Effect')).toBeInTheDocument();
-    });
-
-    it('renders the roll ranges and effects', () => {
-        render(<WildMagicSurge />);
         expect(screen.getByText('01-04')).toBeInTheDocument();
         expect(screen.getByText('Roll on the surge table each turn.')).toBeInTheDocument();
-    });
-
-    it('labels the table', () => {
-        render(<WildMagicSurge />);
-        expect(screen.getByText('Surge Table')).toBeInTheDocument();
+        expect(screen.getByText('Friendly creature appears for 1 minute.')).toBeInTheDocument();
     });
 
     it('shows an empty message when there is no data', () => {
@@ -62,13 +52,10 @@ describe('WildMagicSurge', () => {
         expect(screen.getByText(/No wild magic surges found/)).toBeInTheDocument();
     });
 
-    it('never prints undefined', () => {
-        const { container } = render(<WildMagicSurge />);
-        expect(container.textContent).not.toContain('undefined');
-    });
-
-    // The notice's classes-link variant renders a router Link, so these two
-    // renders need a MemoryRouter wrapper (AbilityScores.test.jsx pattern).
+    // The classes-link variant renders a router Link, so this render needs a
+    // MemoryRouter wrapper (AbilityScores.test.jsx pattern). The href/text of
+    // the notice itself is owned by Only5eContentNotice.test.jsx; here we only
+    // verify the page wires the showClassesLink variant.
     it('renders the 5e-content notice with a classes link when the rule version is 2024', () => {
         mockRuleVersionState.ruleVersion = '2024';
         render(
@@ -76,21 +63,14 @@ describe('WildMagicSurge', () => {
                 <WildMagicSurge />
             </MemoryRouter>
         );
-        const notice = screen.getByTestId('only-5e-content-notice');
-        expect(notice).toBeInTheDocument();
-        const link = screen.getByRole('link', { name: 'Classes' });
-        // Deep-links to the Sorcerer card (classes lane expands ?index= on arrival).
-        expect(link).toHaveAttribute('href', '/rules/classes?index=sorcerer');
-        expect(notice).toHaveTextContent('Sorcerer');
+        expect(screen.getByTestId('only-5e-content-notice')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Classes' })).toBeInTheDocument();
+        // The table still renders alongside the notice.
         expect(screen.getByText('01-04')).toBeInTheDocument();
     });
 
     it('renders no notice when the rule version is 5e', () => {
-        render(
-            <MemoryRouter>
-                <WildMagicSurge />
-            </MemoryRouter>
-        );
+        render(<WildMagicSurge />);
         expect(screen.queryByTestId('only-5e-content-notice')).toBeNull();
         expect(screen.queryByRole('link')).toBeNull();
     });

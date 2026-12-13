@@ -102,4 +102,4 @@ function RaceSubraces({ race }) {
     );
 }
 
-export { RaceTraits, RaceSubraces, RaceTraitItem };
+export { RaceTraits, RaceSubraces };

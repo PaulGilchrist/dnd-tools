@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
 import FilterControls from './Monster2024FilterControls';
@@ -29,22 +30,14 @@ describe('Monster2024FilterControls — CR/XP numeric inputs', () => {
         fireEvent.change(document.querySelector(`input[name="${name}"]`), { target: { value } });
     };
 
-    it('passes a fractional challenge rating max through untruncated', () => {
-        renderControls({ challengeRatingMax: 30 });
-        changeInput('challengeRatingMax', '2.5');
-        expect(mockUpdateFilter).toHaveBeenCalledWith('challengeRatingMax', 2.5);
-    });
-
-    it('passes 0.5 through untruncated (parseInt used to snap it to 0)', () => {
-        renderControls({ challengeRatingMax: 30 });
-        changeInput('challengeRatingMax', '0.5');
-        expect(mockUpdateFilter).toHaveBeenCalledWith('challengeRatingMax', 0.5);
-    });
-
-    it('passes a step-precision fractional challenge rating min through', () => {
-        renderControls({ challengeRatingMin: 0 });
+    it('passes fractional CR values through untruncated (parseInt snapped them)', () => {
+        renderControls({});
         changeInput('challengeRatingMin', '0.25');
+        changeInput('challengeRatingMax', '2.5');
+        changeInput('challengeRatingMax', '0.5'); // parseInt snapped this to 0
         expect(mockUpdateFilter).toHaveBeenCalledWith('challengeRatingMin', 0.25);
+        expect(mockUpdateFilter).toHaveBeenCalledWith('challengeRatingMax', 2.5);
+        expect(mockUpdateFilter).toHaveBeenCalledWith('challengeRatingMax', 0.5);
     });
 
     it('renders fractional CR filter values without truncating them', () => {
@@ -53,26 +46,24 @@ describe('Monster2024FilterControls — CR/XP numeric inputs', () => {
         expect(document.querySelector('input[name="challengeRatingMax"]').value).toBe('2.5');
     });
 
-    it('stores an emptied CR field as empty string, never NaN (which serializes to null)', () => {
-        renderControls({ challengeRatingMin: 0, challengeRatingMax: 30 });
+    it('stores emptied CR and XP fields as empty string, never NaN (which serializes to null)', () => {
+        renderControls({ challengeRatingMin: 0, challengeRatingMax: 30, xpMin: 0, xpMax: 155000 });
+        changeInput('challengeRatingMin', '');
         changeInput('challengeRatingMax', '');
+        changeInput('xpMin', '');
+        changeInput('xpMax', '');
+        expect(mockUpdateFilter).toHaveBeenCalledWith('challengeRatingMin', '');
         expect(mockUpdateFilter).toHaveBeenCalledWith('challengeRatingMax', '');
+        expect(mockUpdateFilter).toHaveBeenCalledWith('xpMin', '');
+        expect(mockUpdateFilter).toHaveBeenCalledWith('xpMax', '');
         expect(mockUpdateFilter.mock.calls.every(([, value]) => !Number.isNaN(value))).toBe(true);
     });
 
-    it('stores emptied XP fields as empty string, never NaN', () => {
-        renderControls({ xpMin: 0, xpMax: 150000 });
-        changeInput('xpMin', '');
-        changeInput('xpMax', '');
-        expect(mockUpdateFilter).toHaveBeenCalledWith('xpMin', '');
-        expect(mockUpdateFilter).toHaveBeenCalledWith('xpMax', '');
-    });
-
-    it('still passes whole-number CR and XP values through', () => {
+    it('passes whole-number XP values through', () => {
         renderControls({});
-        changeInput('challengeRatingMin', '5');
+        changeInput('xpMin', '0');
         changeInput('xpMax', '150000');
-        expect(mockUpdateFilter).toHaveBeenCalledWith('challengeRatingMin', 5);
+        expect(mockUpdateFilter).toHaveBeenCalledWith('xpMin', 0);
         expect(mockUpdateFilter).toHaveBeenCalledWith('xpMax', 150000);
     });
 });

@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import MonsterRays from './MonsterRays';
@@ -74,10 +75,19 @@ describe('MonsterRays', () => {
         expect(c2.firstChild).toBeNull();
     });
 
-    it('renders a heading and one row per ray', () => {
-        render(<MonsterRays rays={[CHARM_RAY]} />);
+    it('renders a heading, one row per ray, and falls back to the key when the name is missing', () => {
+        const { container } = render(
+            <MonsterRays rays={[
+                { key: 'charm', name: 'Charm Ray' },
+                { key: 'petrification', damage_dice: '6d8' },
+            ]} />
+        );
         expect(screen.getByText('Eye Rays:')).toBeInTheDocument();
+        // One row per ray — the map must not drop or merge entries.
+        expect(container.querySelectorAll('.monster-ray')).toHaveLength(2);
         expect(screen.getByText('Charm Ray')).toBeInTheDocument();
+        // A ray with no name is labeled from its key ("petrification" -> "Petrification").
+        expect(screen.getByText('Petrification')).toBeInTheDocument();
     });
 
     it('suppresses synthesized clauses save_effect already states', () => {
@@ -110,15 +120,15 @@ describe('MonsterRays', () => {
 
     it('keeps clauses save_effect does not state (Freezing Waves)', () => {
         const { container } = render(<MonsterRays rays={[FREEZING_WAVES]} />);
-        const text = container.textContent;
-
-        expect(text).toContain('Strength saving throw');
-        expect(text).toContain('22 (5d8) bludgeoning damage');
-        expect(text).toContain('and 22 (5d8) cold damage');
-        expect(text).toContain('the target has the Prone condition');
-        expect(text).toContain(FREEZING_WAVES.save_effect);
-        // The one fact save_effect DOES state is still suppressed.
-        expect(text).not.toContain('Success: Half;');
+        // Exact clause list: save_ability + bludgeoning + cold + prone survive, while the one
+        // fact save_effect DOES state (Success: Half) is suppressed and save_effect stays verbatim.
+        expect(clauseSpans(container)).toEqual([
+            'Strength saving throw; ',
+            '22 (5d8) bludgeoning damage; ',
+            'and 22 (5d8) cold damage; ',
+            'the target has the Prone condition; ',
+            FREEZING_WAVES.save_effect,
+        ]);
     });
 
     it('renders zero_hp_clause and duration_note verbatim alongside save_effect', () => {
@@ -134,30 +144,58 @@ describe('MonsterRays', () => {
         ]);
     });
 
-    it('renders every clause when the ray has no save_effect', () => {
+    it('synthesizes every clause without save_effect, and prints no Success clause for dc_success "none"', () => {
         const { container } = render(<MonsterRays rays={[NO_SAVE_EFFECT_RAY]} />);
-        const text = container.textContent;
+        // No save_effect to defer to — every synthesized clause renders, in order.
+        expect(clauseSpans(container)).toEqual([
+            'Dexterity saving throw; ',
+            '45 (13d6) fire damage; ',
+            'Success: Half; ',
+            'the target has the Poisoned condition',
+        ]);
 
-        expect(text).toContain('Dexterity saving throw');
-        expect(text).toContain('45 (13d6) fire damage');
-        expect(text).toContain('Success: Half');
-        expect(text).toContain('the target has the Poisoned condition');
+        // dc_success "none" (16 of the 36 real rays, e.g. the Paralyzing Ray) states no success
+        // effect — the Success clause must not render at all, or "Success: None" would surface.
+        const { container: noneContainer } = render(
+            <MonsterRays rays={[{
+                key: 'blast',
+                name: 'Blast Ray',
+                save_ability: 'Dexterity',
+                damage_dice: '2d6',
+                damage_type: 'Force',
+                dc_success: 'none',
+            }]} />
+        );
+        expect(clauseSpans(noneContainer)).toEqual([
+            'Dexterity saving throw; ',
+            '7 (2d6) force damage',
+        ]);
+    });
+
+    it('skips null entries without crashing and rejects non-object entries via the RayRow guard', () => {
+        // Normalization carries arrays through verbatim (monsterAdapters passes whole actions
+        // through; the B7 lair-action test proves null elements reach the UI), so a null ray
+        // must not crash the map's key computation, and a truthy non-object must be rejected by
+        // RayRow's guard instead of rendering garbage.
+        const { container } = render(
+            <MonsterRays rays={[
+                null,
+                { key: 'charm', name: 'Charm Ray', save_ability: 'Wisdom' },
+                'garbage',
+            ]} />
+        );
+        // The null entry is skipped (exactly one row) and the string entry renders no row —
+        // only the valid ray survives, with its clause rendered exactly once.
+        expect(container.querySelectorAll('.monster-ray')).toHaveLength(1);
+        expect(screen.getByText('Charm Ray')).toBeInTheDocument();
+        expect(clauseSpans(container)).toEqual(['Wisdom saving throw']);
     });
 
     it('keeps the engine-internal sub-keys reachable (Q2 decision)', () => {
         const { container } = render(<MonsterRays rays={[CHARM_RAY]} />);
-        // clock_rounds is engine-internal but must not be silently dropped.
+        // clock_rounds is engine-internal but must not be silently dropped: the generic
+        // renderer surfaces it labelled ("Clock rounds: 600") instead.
+        expect(container.textContent).toContain('Clock rounds:');
         expect(container.textContent).toContain('600');
-    });
-
-    it('falls back to the key when a ray has no name', () => {
-        const { container } = render(<MonsterRays rays={[{ key: 'petrification', damage_dice: '6d8' }]} />);
-        expect(container.textContent).toContain('Petrification');
-    });
-
-    it('renders every ray of the Beholder set', () => {
-        const rays = Array.from({ length: 10 }, (_, i) => ({ key: `ray${i}`, name: `Ray ${i}`, damage_dice: '1d6' }));
-        const { container } = render(<MonsterRays rays={rays} />);
-        expect(container.querySelectorAll('.monster-ray')).toHaveLength(10);
     });
 });

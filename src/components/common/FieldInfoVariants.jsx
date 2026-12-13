@@ -7,7 +7,7 @@
  * field. See .opencode/plan/dnd-data-coverage/00-foundation-data-coverage.md.
  */
 import { renderHtmlContent } from '../../utils/htmlUtils';
-import { asList } from '../../utils/fieldFormatters';
+import { asDicePair, asList } from '../../utils/fieldFormatters';
 import { resolveColumns, rowKeyFor } from '../../utils/fieldRenderers';
 
 /** True when a string carries markup worth sanitising rather than printing literally. */
@@ -77,8 +77,13 @@ function ChoiceGroup({ source, config }) {
     return (
         <div>
             <b>{label}:</b>
-            {entries.map((entry) => (
-                <div key={asList(entry.from)}>
+            {entries.map((entry, index) => (
+                // Config-driven entries can legitimately share identical `from` lists (e.g. two
+                // choices drawn from the same option pool), so a content-derived key alone can
+                // collide; the index prefix guarantees uniqueness for any entry set. The list is
+                // static config data, so positional keys are render-stable here.
+                // eslint-disable-next-line react/no-array-index-key
+                <div key={`${index}:${asList(entry.from)}`}>
                     {verb} {entry.choose} from {asList(entry.from)}
                 </div>
             ))}
@@ -93,6 +98,12 @@ function ChoiceGroup({ source, config }) {
  *   { energy_die_num, energy_die_type }  2024 class_levels.energy
  *   { dice_count, dice_value } nested
  *
+ * The dice string itself is delegated to asDicePair so the one-sided shapes are adjudicated in
+ * one place (tidy-up item 17/22, mirroring item 15/22): a count with no die size is malformed
+ * ("2d") and formats to '' — which this component renders as its absent branch (null), while a
+ * bare "d6" (die size, no count) is valid D&D shorthand and still renders. Paired shapes are
+ * byte-identical to the previous inline `{count}d{value}` output.
+ *
  * @param {object} props
  * @param {object} props.source
  * @param {object} props.config - { field?, label, countKey?, valueKey? }
@@ -104,16 +115,13 @@ function DiceInfo({ source, config }) {
 
     const countKey = config.countKey || 'dice_count';
     const valueKey = config.valueKey || 'dice_value';
-    const count = dice[countKey];
-    const value = dice[valueKey];
-    if ((count === undefined || count === null) && (value === undefined || value === null)) {
-        return null;
-    }
+    const diceText = asDicePair(dice, countKey, valueKey);
+    if (diceText === '') return null;
 
     return (
         <div>
             {config.label && (<><b>{config.label}:</b>&nbsp;</>)}
-            {count === undefined || count === null ? '' : count}d{value === undefined || value === null ? '' : value}
+            {diceText}
         </div>
     );
 }

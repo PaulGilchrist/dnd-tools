@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -73,23 +74,18 @@ describe('MagicItems — data fetch failure', () => {
     const renderWithRouter = (component, initialEntries) =>
         render(<MemoryRouter initialEntries={initialEntries}>{component}</MemoryRouter>);
 
-    it('renders a distinct error state when the data fetch fails', () => {
+    it('replaces the lane with an error state instead of a silent empty list', () => {
         mockMagicItemsState.error = new Error('HTTP error! status: 404');
 
         renderWithRouter(<MagicItems />);
 
+        // The error state must show a distinct alert…
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('Could not load magic items');
         expect(alert).toHaveTextContent('Check your connection and try again.');
-    });
 
-    it('does NOT render the silent empty list on a fetch failure', () => {
-        mockMagicItemsState.error = new Error('HTTP error! status: 404');
-
-        renderWithRouter(<MagicItems />);
-
-        // The pre-fix behavior: filter form + zero cards with no message at
-        // all. The error state replaces the lane (same as the loading state).
+        // …and NOT the pre-fix behavior: filter form + zero cards with no
+        // message at all. The error state replaces the whole lane.
         expect(screen.queryByTestId('filter-form-2024')).not.toBeInTheDocument();
         expect(screen.queryAllByTestId(/^magic-item-card-/)).toHaveLength(0);
     });

@@ -17,7 +17,12 @@ import { RaceTraits, RaceSubraces } from './RaceComponents2024';
  */
 function RaceItem2024({ race, expand, onExpand }) {
     const toggleDetails = () => {
-        onExpand(!expand);
+        // Optional-call guard (F8 class, 2026-12-13 wave 2; wave 1 Feat/RaceItem
+        // precedent): onExpand is a parent notification and may be omitted — an
+        // unguarded call threw TypeError on header click. Fully controlled card
+        // (expand prop drives the body), so a prop-less click is a silent no-op —
+        // expansion stays parent-driven.
+        onExpand?.(!expand);
     };
 
     if (!race) {

@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -87,6 +88,11 @@ const renderLane = () =>
         </MemoryRouter>
     );
 
+// getNodeText matches only direct text-node children, so the hint regex hits
+// the .state-text hint lines and never the parent role=status div.
+const noHint = () =>
+    expect(screen.queryByText(/is higher than your maximum/)).not.toBeInTheDocument();
+
 describe('MonsterSearch — genuine-zero-match empty state', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -95,7 +101,7 @@ describe('MonsterSearch — genuine-zero-match empty state', () => {
         useMonstersState.loading = false;
     });
 
-    it('renders the shared empty state (message + Reset) when a filter excludes everything', () => {
+    it('renders the shared empty state (message + Reset, no hint) when a filter excludes everything', () => {
         localStorageModule.__getMockStore().monsterFilter = {
             ...MONSTER_DEFAULT_FILTER,
             name: 'zzz-no-match',
@@ -106,6 +112,9 @@ describe('MonsterSearch — genuine-zero-match empty state', () => {
         expect(screen.getByRole('status')).toHaveTextContent('No monsters match your filters');
         expect(screen.getByRole('button', { name: /reset filters/i })).toBeInTheDocument();
         expect(screen.queryByTestId('monster-goblin')).not.toBeInTheDocument();
+        // Well-ranged numeric defaults (0-30 CR, 0-155000 XP): no inversion
+        // hint line on the generic zero match.
+        noHint();
     });
 
     it('Reset restores the defaults, re-renders the list, and persists the reset', () => {
@@ -150,15 +159,14 @@ describe('MonsterSearch — genuine-zero-match empty state', () => {
 // survives sanitizeFilter and carries no speakable numbers — the
 // Number.isFinite guard skips it (mirroring Spells.jsx): without the guard
 // a numeric min > '' coerces TRUE and would interpolate an empty maximum.
+// (Generic hint-prop rendering lives in common/EmptyFilterState.test.jsx —
+// these tests cover the lane's invertedRangeHint generation logic only.)
 describe('MonsterSearch — inverted-range empty-state hint', () => {
     const crHint = (min, max) => `Your minimum challenge rating (${min}) is higher than your maximum challenge rating (${max}).`;
     const xpHint = (min, max) => `Your minimum XP (${min}) is higher than your maximum XP (${max}).`;
     const seedMonsterFilter = (overrides) => {
         localStorageModule.__getMockStore().monsterFilter = { ...MONSTER_DEFAULT_FILTER, ...overrides };
     };
-    // getNodeText matches only direct text-node children, so the hint regex
-    // hits the .state-text hint lines and never the parent role=status div.
-    const noHint = () => expect(screen.queryByText(/is higher than your maximum/)).not.toBeInTheDocument();
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -167,7 +175,7 @@ describe('MonsterSearch — inverted-range empty-state hint', () => {
         useMonstersState.loading = false;
     });
 
-    it('renders the inversion hint with the empty state for an inverted CR range; Reset still works and persists the defaults', () => {
+    it('renders the inversion hint with the empty state for an inverted CR range', () => {
         seedMonsterFilter({ challengeRatingMin: 20, challengeRatingMax: 5 });
 
         renderLane();
@@ -176,17 +184,10 @@ describe('MonsterSearch — inverted-range empty-state hint', () => {
         expect(screen.getByRole('status')).toHaveTextContent('No monsters match your filters');
         expect(screen.queryByTestId('monster-goblin')).not.toBeInTheDocument();
         expect(screen.queryByTestId('monster-orc')).not.toBeInTheDocument();
-        // ... WITH the explanatory hint carrying the filter's own numbers.
+        // ... WITH the explanatory hint carrying the filter's own numbers,
+        // and the Reset affordance surviving alongside the hint.
         expect(screen.getByText(crHint(20, 5))).toBeInTheDocument();
-
-        // The Reset affordance survives alongside the hint, clears the list,
-        // and the hook's change effect converges the persisted key to the
-        // canonical defaults (asserted against the store, not the UI).
-        fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
-        expect(screen.getByTestId('monster-goblin')).toBeInTheDocument();
-        expect(screen.getByTestId('monster-orc')).toBeInTheDocument();
-        noHint();
-        expect(localStorageModule.__getMockStore().monsterFilter).toEqual(MONSTER_DEFAULT_FILTER);
+        expect(screen.getByRole('button', { name: /reset filters/i })).toBeInTheDocument();
     });
 
     it('renders the XP-equivalent hint for an inverted XP range', () => {
@@ -201,29 +202,21 @@ describe('MonsterSearch — inverted-range empty-state hint', () => {
         expect(screen.queryByText(/Your minimum challenge rating/)).not.toBeInTheDocument();
     });
 
-    it('the cleared-numeric sentinel on the CR bounds produces NO hint — the generic empty state still renders', () => {
-        // 20 > '' coerces TRUE without the guard: this seed is the exact
-        // empty-interpolation regression the Number.isFinite guard blocks.
+    it('produces no hint when a cleared-numeric sentinel (\'\') sits on either range\'s bounds', () => {
+        // 20 > '' coerces TRUE without the Number.isFinite guard: the CR seed
+        // is the exact empty-interpolation regression the guard blocks.
         seedMonsterFilter({ challengeRatingMin: 20, challengeRatingMax: '' });
 
-        renderLane();
+        const first = renderLane();
 
         expect(screen.getByRole('status')).toHaveTextContent('No monsters match your filters');
         expect(screen.queryByTestId('monster-goblin')).not.toBeInTheDocument();
         noHint();
-    });
 
-    it('the cleared-numeric sentinel on the XP bounds produces NO hint', () => {
+        first.unmount();
+
+        // The same guard protects the XP branch (xpMin > '' must not hint).
         seedMonsterFilter({ xpMin: 200000, xpMax: '' });
-
-        renderLane();
-
-        expect(screen.getByRole('status')).toHaveTextContent('No monsters match your filters');
-        noHint();
-    });
-
-    it('shows no hint for a valid-range zero match (CR 25-30 excludes every mock)', () => {
-        seedMonsterFilter({ challengeRatingMin: 25 });
 
         renderLane();
 

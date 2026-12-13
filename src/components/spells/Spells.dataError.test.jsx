@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -75,7 +76,7 @@ describe('Spells — data fetch failure', () => {
     mockRuleVersionState.ruleVersion = '5e';
   });
 
-  it('renders a distinct error state when the data fetch fails', () => {
+  it('renders a distinct error state — NOT the misleading filter-empty state — when the data fetch fails', () => {
     useVersionedDataState.error = fetchFailure;
 
     render(<MemoryRouter><Spells /></MemoryRouter>);
@@ -83,13 +84,8 @@ describe('Spells — data fetch failure', () => {
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('Could not load spells');
     expect(alert).toHaveTextContent('Check your connection and try again.');
-  });
-
-  it('does NOT render the misleading filter-empty state on a fetch failure', () => {
-    useVersionedDataState.error = fetchFailure;
-
-    render(<MemoryRouter><Spells /></MemoryRouter>);
-
+    // The regression: a failed fetch must not fall through to the
+    // filter-empty state — "Reset filters" cannot fix a missing dataset.
     expect(screen.queryByText(/No spells match your filters/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /reset filters/i })).not.toBeInTheDocument();
     // The filter form is hidden during the error state (same as loading) —

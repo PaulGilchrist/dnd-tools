@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -38,7 +39,7 @@ describe('FightingStyles — data fetch failure', () => {
         mockRuleVersionState.ruleVersion = '5e';
     });
 
-    it('renders a distinct error state when the data fetch fails', () => {
+    it('renders a distinct error state on fetch failure — never the misleading empty message', () => {
         useFightingStylesState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<FightingStyles />);
@@ -46,46 +47,36 @@ describe('FightingStyles — data fetch failure', () => {
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('Could not load fighting styles');
         expect(alert).toHaveTextContent('Check your connection and try again.');
-    });
-
-    it('does NOT render the misleading empty message on a fetch failure', () => {
-        useFightingStylesState.error = new Error('The operation was aborted.');
-
-        renderWithRouter(<FightingStyles />);
-
+        // Regression lock: the old silent-empty-state bug rendered "No fighting
+        // styles found." on a failed fetch — the error lane must never do that.
         expect(screen.queryByText(/No fighting styles found/i)).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
     });
 
-    it('Try again triggers the data retry', () => {
+    it('"Try again" retries the fetch and is marked no-print for print output', () => {
         useFightingStylesState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<FightingStyles />);
 
-        fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+        // Regression bug-print-state-notice-buttons-leak: the button sits inside
+        // .state-message OUTSIDE any .card, so print.css's .card-scoped hide
+        // rules never reached it — the no-print utility class is the lock.
+        const button = screen.getByRole('button', { name: /try again/i });
+        fireEvent.click(button);
         expect(useFightingStylesState.retry).toHaveBeenCalledTimes(1);
+        expect(button).toHaveClass('no-print');
     });
 
-    // The error early return sits AFTER the loading branch — a loading render
-    // (including the post-retry refetch) must never show the error state.
-    it('does NOT render the error state during loading', () => {
+    it('the loading branch wins over the error state (no alert while refetching)', () => {
+        // The error early return sits AFTER the loading branch — a loading render
+        // (including the post-retry refetch) must never show the error state.
+        // NOTE: error is deliberately set here; a loading render without error
+        // is the sibling FightingStyles.test.jsx "shows a loading state" case.
         useFightingStylesState.loading = true;
+        useFightingStylesState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<FightingStyles />);
 
         expect(screen.getByText(/Loading fighting styles/)).toBeInTheDocument();
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    });
-
-    // Regression: bug-print-state-notice-buttons-leak — the error-state button
-    // renders inside .state-message OUTSIDE any .card, so print.css's
-    // .card-scoped hide rules never reached it. The no-print utility class is
-    // the lock; the message text still prints.
-    it('marks the "Try again" button no-print so it stays out of print output', () => {
-        useFightingStylesState.error = new Error('The operation was aborted.');
-
-        renderWithRouter(<FightingStyles />);
-
-        expect(screen.getByRole('button', { name: /try again/i })).toHaveClass('no-print');
     });
 });

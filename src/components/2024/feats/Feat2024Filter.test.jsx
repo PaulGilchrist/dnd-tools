@@ -1,5 +1,6 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import Feat2024Filter from './Feat2024Filter';
 
 describe('Feat2024Filter', () => {
@@ -18,75 +19,92 @@ describe('Feat2024Filter', () => {
         vi.clearAllMocks();
     });
 
-    it('renders the filter form with correct class', () => {
+    // Each control must reflect its current value (controlled binding) and emit
+    // the EXACT filter object on change — proving sibling fields are preserved.
+    const fieldCases = [
+        {
+            label: 'Name',
+            filter: createFilter({ name: 'Alert' }),
+            currentValue: 'Alert',
+            changeTo: 'Skill Expert',
+            expected: { name: 'Skill Expert' },
+        },
+        {
+            label: 'Type',
+            filter: createFilter({ type: 'Origin Feat' }),
+            currentValue: 'Origin Feat',
+            changeTo: 'Epic Boon Feat',
+            expected: { type: 'Epic Boon Feat' },
+        },
+        {
+            label: 'Repeatable',
+            filter: createFilter({ repeatable: 'Yes' }),
+            currentValue: 'Yes',
+            changeTo: 'No',
+            expected: { repeatable: 'No' },
+        },
+        {
+            label: 'Min Level',
+            filter: createFilter({ minLevel: 7 }),
+            currentValue: 7,
+            changeTo: '4',
+            expected: { minLevel: 4 },
+            // Empty input must coerce to 0 (parseInt guard), never NaN.
+            second: { changeTo: '', expected: { minLevel: 0 } },
+        },
+        {
+            label: 'Ability Score',
+            filter: createFilter({ abilityScore: 'Constitution' }),
+            currentValue: 'Constitution',
+            changeTo: 'Charisma',
+            expected: { abilityScore: 'Charisma' },
+        },
+    ];
+
+    it.each(fieldCases)('reflects the current $label value and emits an exact update when it changes', ({
+        label,
+        filter,
+        currentValue,
+        changeTo,
+        expected,
+        second,
+    }) => {
+        render(<Feat2024Filter filter={filter} onFilterChange={mockOnFilterChange} />);
+        const control = screen.getByLabelText(label);
+        expect(control).toHaveValue(currentValue);
+
+        fireEvent.change(control, { target: { value: changeTo } });
+        expect(mockOnFilterChange).toHaveBeenCalledWith({ ...filter, ...expected });
+
+        if (second) {
+            fireEvent.change(control, { target: { value: second.changeTo } });
+            expect(mockOnFilterChange).toHaveBeenCalledWith({ ...filter, ...second.expected });
+        }
+    });
+
+    it('offers the full option list for every select', () => {
         render(<Feat2024Filter filter={createFilter()} onFilterChange={mockOnFilterChange} />);
-        const form = document.querySelector('.filter-form');
-        expect(form).toBeInTheDocument();
-    });
+        const optionsOf = (label) =>
+            within(screen.getByLabelText(label))
+                .getAllByRole('option')
+                .map((option) => option.textContent);
 
-    it('renders name input with correct value', () => {
-        render(<Feat2024Filter filter={createFilter({ name: 'Alert' })} onFilterChange={mockOnFilterChange} />);
-        expect(screen.getByLabelText('Name')).toHaveValue('Alert');
-    });
-
-    it('calls onFilterChange when name changes', () => {
-        render(<Feat2024Filter filter={createFilter()} onFilterChange={mockOnFilterChange} />);
-        const nameInput = screen.getByLabelText('Name');
-        fireEvent.change(nameInput, { target: { value: 'Alert' } });
-        expect(mockOnFilterChange).toHaveBeenCalledWith(expect.objectContaining({ name: 'Alert' }));
-    });
-
-    it('renders type select with correct options', () => {
-        render(<Feat2024Filter filter={createFilter()} onFilterChange={mockOnFilterChange} />);
-        expect(screen.getByLabelText('Type')).toBeInTheDocument();
-        expect(screen.getByText('General Feat')).toBeInTheDocument();
-        expect(screen.getByText('Fighting Style Feat')).toBeInTheDocument();
-    });
-
-    it('calls onFilterChange when type changes', () => {
-        render(<Feat2024Filter filter={createFilter()} onFilterChange={mockOnFilterChange} />);
-        const typeSelect = screen.getByLabelText('Type');
-        fireEvent.change(typeSelect, { target: { value: 'General Feat' } });
-        expect(mockOnFilterChange).toHaveBeenCalledWith(expect.objectContaining({ type: 'General Feat' }));
-    });
-
-    it('renders repeatable select with correct options', () => {
-        render(<Feat2024Filter filter={createFilter()} onFilterChange={mockOnFilterChange} />);
-        expect(screen.getByLabelText('Repeatable')).toBeInTheDocument();
-        expect(screen.getByText('Yes')).toBeInTheDocument();
-        expect(screen.getByText('No')).toBeInTheDocument();
-    });
-
-    it('calls onFilterChange when repeatable changes', () => {
-        render(<Feat2024Filter filter={createFilter()} onFilterChange={mockOnFilterChange} />);
-        const repeatableSelect = screen.getByLabelText('Repeatable');
-        fireEvent.change(repeatableSelect, { target: { value: 'Yes' } });
-        expect(mockOnFilterChange).toHaveBeenCalledWith(expect.objectContaining({ repeatable: 'Yes' }));
-    });
-
-    it('renders min level input with correct value', () => {
-        render(<Feat2024Filter filter={createFilter({ minLevel: 4 })} onFilterChange={mockOnFilterChange} />);
-        expect(screen.getByLabelText('Min Level')).toHaveValue(4);
-    });
-
-    it('calls onFilterChange when min level changes', () => {
-        render(<Feat2024Filter filter={createFilter()} onFilterChange={mockOnFilterChange} />);
-        const minLevelInput = screen.getByLabelText('Min Level');
-        fireEvent.change(minLevelInput, { target: { value: '4' } });
-        expect(mockOnFilterChange).toHaveBeenCalledWith(expect.objectContaining({ minLevel: 4 }));
-    });
-
-    it('renders ability score select with correct options', () => {
-        render(<Feat2024Filter filter={createFilter()} onFilterChange={mockOnFilterChange} />);
-        expect(screen.getByLabelText('Ability Score')).toBeInTheDocument();
-        expect(screen.getByText('Strength')).toBeInTheDocument();
-        expect(screen.getByText('Dexterity')).toBeInTheDocument();
-    });
-
-    it('calls onFilterChange when ability score changes', () => {
-        render(<Feat2024Filter filter={createFilter()} onFilterChange={mockOnFilterChange} />);
-        const abilitySelect = screen.getByLabelText('Ability Score');
-        fireEvent.change(abilitySelect, { target: { value: 'Dexterity' } });
-        expect(mockOnFilterChange).toHaveBeenCalledWith(expect.objectContaining({ abilityScore: 'Dexterity' }));
+        expect(optionsOf('Type')).toEqual([
+            'All',
+            'General Feat',
+            'Fighting Style Feat',
+            'Origin Feat',
+            'Epic Boon Feat',
+        ]);
+        expect(optionsOf('Repeatable')).toEqual(['All', 'Yes', 'No']);
+        expect(optionsOf('Ability Score')).toEqual([
+            'All',
+            'Strength',
+            'Dexterity',
+            'Constitution',
+            'Intelligence',
+            'Wisdom',
+            'Charisma',
+        ]);
     });
 });

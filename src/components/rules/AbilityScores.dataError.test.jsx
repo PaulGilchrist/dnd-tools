@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -40,7 +41,13 @@ describe('AbilityScores — data fetch failure', () => {
     const renderWithRouter = (component) =>
         render(<MemoryRouter>{component}</MemoryRouter>);
 
-    it('renders a distinct error state when the data fetch fails', () => {
+    // Consolidates three locks on the one error render: distinct alert copy
+    // (bug-data-fetch-failure-silent-empty-state), the lane header being
+    // replaced rather than left empty, and the Try again button carrying
+    // no-print (bug-print-state-notice-buttons-leak — the button sits inside
+    // .state-message outside any .card, so print.css's .card-scoped hide
+    // rules never reached it; the message text still prints).
+    it('renders a distinct error state — alert copy, no lane header, no-print retry button', () => {
         useAbilityScoresState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<AbilityScores />);
@@ -48,17 +55,9 @@ describe('AbilityScores — data fetch failure', () => {
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('Could not load ability scores');
         expect(alert).toHaveTextContent('Check your connection and try again.');
-    });
-
-    it('does NOT render the lane content on a fetch failure', () => {
-        useAbilityScoresState.error = new Error('The operation was aborted.');
-
-        renderWithRouter(<AbilityScores />);
-
-        // The error state replaces the lane (same as loading) — no header,
-        // no cards; a failed fetch must not read as an empty score list.
+        // A failed fetch must not read as an empty score list — no header, no cards.
         expect(screen.queryByRole('heading', { name: 'Ability Scores' })).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /try again/i })).toHaveClass('no-print');
     });
 
     it('Try again triggers the data retry', () => {
@@ -70,26 +69,17 @@ describe('AbilityScores — data fetch failure', () => {
         expect(useAbilityScoresState.retry).toHaveBeenCalledTimes(1);
     });
 
-    // The error early return sits AFTER the loading branch — a loading render
-    // (including the post-retry refetch) must never show the error state.
-    it('does NOT render the error state during loading', () => {
+    // The loading branch sits BEFORE the error branch, so a loading render
+    // (including a post-retry refetch with a stale error still set) must
+    // never show the error state. Set BOTH flags: with error null the test
+    // would pass even if the branches were reordered.
+    it('does NOT render the error state during loading, even with a stale error', () => {
         useAbilityScoresState.loading = true;
+        useAbilityScoresState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<AbilityScores />);
 
         expect(screen.getByText('Loading ability scores...')).toBeInTheDocument();
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    });
-
-    // Regression: bug-print-state-notice-buttons-leak — the error-state button
-    // renders inside .state-message OUTSIDE any .card, so print.css's
-    // .card-scoped hide rules never reached it. The no-print utility class is
-    // the lock; the message text still prints.
-    it('marks the "Try again" button no-print so it stays out of print output', () => {
-        useAbilityScoresState.error = new Error('The operation was aborted.');
-
-        renderWithRouter(<AbilityScores />);
-
-        expect(screen.getByRole('button', { name: /try again/i })).toHaveClass('no-print');
     });
 });

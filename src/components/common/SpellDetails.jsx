@@ -19,7 +19,8 @@ function SpellDetails({ spell }) {
         }
         
         if (typeof spell.components === 'string') {
-            return spell.components;
+            // A whitespace-only string is absent for display — never let the label dangle.
+            return spell.components.trim() ? spell.components : null;
         }
         
         if (Array.isArray(spell.components) && spell.components.length > 0) {
@@ -38,6 +39,12 @@ function SpellDetails({ spell }) {
         
         return null;
     };
+
+    // Tidy-up 21/22: compute row content once so the Components:/Classes: labels can be
+    // skipped whole when the field is absent/empty (jallarsi's Storm of Radiance carries
+    // no components and no classes — the labels used to dangle over nothing).
+    const componentsContent = renderComponents();
+    const classesText = getClasses(spell);
 
     const renderDamage = () => {
         if (!spell.damage) {
@@ -109,16 +116,24 @@ function SpellDetails({ spell }) {
                     <div>
                         <b>Casting Time:</b>&nbsp;{spell.castingTime}<br />
                         <b>Range:</b>&nbsp;{spell.range}<br />
-                        <b>Components:</b>&nbsp;{renderComponents()}
-                        {spell.material && (
-                            <span>({spell.material})</span>
-                        )}<br />
+                        {componentsContent && (
+                            <>
+                                <b>Components:</b>&nbsp;{componentsContent}
+                                {spell.material && (
+                                    <span>({spell.material})</span>
+                                )}<br />
+                            </>
+                        )}
                         <b>Duration:</b>&nbsp;{spell.concentration && (
                             <span>Concentration,&nbsp;</span>
                         )}{spell.duration}<br />
                     </div>
                     <div>
-                        <b>Classes:</b>&nbsp;{getClasses(spell)}<br />
+                        {classesText && (
+                            <>
+                                <b>Classes:</b>&nbsp;{classesText}<br />
+                            </>
+                        )}
                         {spell.subclasses && spell.subclasses.length > 0 && (
                             <div><b>Subclasses:</b>&nbsp;{spell.subclasses.join(', ')}<br /></div>
                         )}

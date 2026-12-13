@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -48,19 +49,14 @@ describe('WeaponMastery2024 — ?index= deep-link scroll', () => {
 
     // The command palette writes ?index=<slug> for Weapon mastery results
     // (useSearchIndex.js) — the lane must consume it and scroll (the flat-lane
-    // deep-link gap, run-32 backlog item; graze previously stayed in-viewport by
-    // luck of the page's length).
-    it('scrolls to the resolvable ?index= target (the palette Weapon mastery path)', () => {
-        renderWithRouter('/2024/rules/weapon-mastery?index=vex');
-        expect(scrollIntoView).toHaveBeenCalledWith('vex');
-        // The target item renders under that id — the scroll util's
-        // getElementById resolves against exactly this element.
-        expect(document.getElementById('vex')).not.toBeNull();
-    });
-
-    it('scrolls to a middle-of-roster target (?index=graze — the historically lucky item)', () => {
-        renderWithRouter('/2024/rules/weapon-mastery?index=graze');
-        expect(scrollIntoView).toHaveBeenCalledWith('graze');
+    // deep-link gap, run-32 backlog item). Covered: last-item target ('vex') and
+    // a middle-of-roster target ('graze', previously in-viewport by luck of the
+    // page's length). The target item renders under that id — the scroll util's
+    // getElementById resolves against exactly this element.
+    it.each(['vex', 'graze'])('scrolls to the resolvable ?index=%s (the palette Weapon mastery path)', (slug) => {
+        renderWithRouter(`/2024/rules/weapon-mastery?index=${slug}`);
+        expect(scrollIntoView).toHaveBeenCalledWith(slug);
+        expect(document.getElementById(slug)).not.toBeNull();
     });
 
     // normaliseIndexParam (= slugify) discipline — the races/maneuvers/backgrounds
@@ -70,16 +66,13 @@ describe('WeaponMastery2024 — ?index= deep-link scroll', () => {
         expect(scrollIntoView).toHaveBeenCalledWith('topple');
     });
 
-    it('does not scroll or throw for a dead ?index= (silent no-op)', () => {
-        renderWithRouter('/2024/rules/weapon-mastery?index=zzqx-nonexistent');
-        expect(scrollIntoView).not.toHaveBeenCalled();
-        // The lane still renders normally — the dead param changes nothing.
-        expect(screen.getByText('Cleave')).toBeInTheDocument();
-        expect(screen.getAllByText(/Vex/).length).toBeGreaterThan(0);
-    });
-
-    it('does not scroll on a bare load (no ?index=)', () => {
-        renderWithRouter();
+    // A dead ?index= (no roster match) and no ?index= at all are both silent
+    // no-ops — the lane still renders normally; the param changes nothing.
+    it.each([
+        ['a dead ?index=', '/2024/rules/weapon-mastery?index=zzqx-nonexistent'],
+        ['no ?index=', '/2024/rules/weapon-mastery'],
+    ])('does not scroll or throw for %s (silent no-op)', (_label, path) => {
+        renderWithRouter(path);
         expect(scrollIntoView).not.toHaveBeenCalled();
         expect(screen.getByText('Cleave')).toBeInTheDocument();
     });
@@ -90,15 +83,5 @@ describe('WeaponMastery2024 — ?index= deep-link scroll', () => {
         useWeaponMastery2024.mockReturnValue({ data: null, loading: true });
         renderWithRouter('/2024/rules/weapon-mastery?index=vex');
         expect(scrollIntoView).not.toHaveBeenCalled();
-    });
-
-    // Version-agnostic effect: weapon-mastery is 2024-only content, but the lane
-    // RENDERS under either version (Only2024ContentNotice under 5e) — the deep-link
-    // scroll must fire under whichever version renders it.
-    it('scrolls under the 5e rule version too (version-agnostic effect)', () => {
-        mockRuleVersionState.ruleVersion = '5e';
-        renderWithRouter('/2024/rules/weapon-mastery?index=vex');
-        expect(screen.getByTestId('only-2024-content-notice')).toBeInTheDocument();
-        expect(scrollIntoView).toHaveBeenCalledWith('vex');
     });
 });

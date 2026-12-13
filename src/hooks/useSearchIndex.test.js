@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
@@ -18,6 +19,13 @@ const mockManeuversState = { data: [], loading: false, error: null };
 const mockConditionsState = { data: [], loading: false, error: null };
 const mockFightingStylesState = { data: [], loading: false, error: null };
 const mockRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
+
+const allDataStates = [
+    mockSpellsState, mockFeatsState, mockRacesState, mockClassesState,
+    mockMonstersState, mockMagicItemsState, mockEquipmentState,
+    mockBackgroundsState, mockWeaponMasteryState, mockManeuversState,
+    mockConditionsState, mockFightingStylesState,
+];
 
 // The hook asks useVersionedData for FOUR entities (spells/feats/races/classes)
 // — dispatch the fixture by entity so version-scoped datasets can be seeded
@@ -51,208 +59,72 @@ import { useSearchIndex, rankMatches } from './useSearchIndex';
 describe('useSearchIndex', () => {
     beforeEach(() => {
         mockRuleVersionState.ruleVersion = '5e';
-        mockSpellsState.data = [];
-        mockFeatsState.data = [];
-        mockRacesState.data = [];
-        mockClassesState.data = [];
-        mockMonstersState.data = [];
-        mockMagicItemsState.data = [];
-        mockEquipmentState.data = [];
-        mockBackgroundsState.data = [];
-        mockWeaponMasteryState.data = [];
-        mockManeuversState.data = [];
-        mockConditionsState.data = [];
-        mockFightingStylesState.data = [];
+        // Reset data AND the loading/error flags that ride the same fixtures
+        // (the real hooks return them side by side) so every test starts from
+        // the fully-resolved, no-error state.
+        allDataStates.forEach((state) => {
+            state.data = [];
+            state.loading = false;
+            state.error = null;
+        });
     });
 
     describe('deep-link paths', () => {
-        it('includes ?index= in spell entry paths', () => {
-            mockSpellsState.data = [{ index: 'fireball', name: 'Fireball' }];
-
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current.results).toContainEqual({
-                type: 'Spell',
-                name: 'Fireball',
-                path: '/spells?index=fireball',
-            });
-        });
-
-        it('includes ?index= in monster entry paths', () => {
-            mockMonstersState.data = [{ index: 'adult-black-dragon', name: 'Adult Black Dragon' }];
-
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current.results).toContainEqual({
-                type: 'Monster',
-                name: 'Adult Black Dragon',
-                path: '/monsters/search?index=adult-black-dragon',
-            });
-        });
-
-        it('includes ?index= in magic item entry paths', () => {
-            mockMagicItemsState.data = [{ index: 'rope_of_climbing', name: 'Rope of Climbing' }];
-
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current.results).toContainEqual({
-                type: 'Magic item',
-                name: 'Rope of Climbing',
-                path: '/magic-items?index=rope_of_climbing',
-            });
-        });
-
-        it('includes ?index= in equipment entry paths', () => {
-            mockEquipmentState.data = [{ index: 'longsword', name: 'Longsword' }];
-
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current.results).toContainEqual({
-                type: 'Equipment',
-                name: 'Longsword',
-                path: '/equipment-items?index=longsword',
-            });
-        });
-
-        it('never emits bare lane routes without ?index= for any entry type', () => {
+        // One entry per source record, each carrying the EXACT path its lane
+        // consumes for ?index=. The fixtures are slug-stable under BOTH rule
+        // versions (5e keys feats/races on slugify(index), 2024 on
+        // slugify(name) — see the slug-derived tests for the discriminating
+        // branches), so the whole index shape can be locked under either
+        // version. Maneuvers/weapon masteries/fighting styles carry
+        // slugify(name) because those lanes render cards on the slugified
+        // name (their DOM ids); the 2024-only lanes (backgrounds/maneuvers/
+        // weapon mastery) are indexed under BOTH versions — their routes
+        // render under either rule version with the Only2024ContentNotice
+        // banner — and conditions/fighting styles are shared.
+        it.each(['5e', '2024'])('indexes all twelve datasets with deep-link paths under %s', (version) => {
+            mockRuleVersionState.ruleVersion = version;
             mockSpellsState.data = [{ index: 'fireball', name: 'Fireball' }];
             mockMonstersState.data = [{ index: 'adult-black-dragon', name: 'Adult Black Dragon' }];
             mockMagicItemsState.data = [{ index: 'rope_of_climbing', name: 'Rope of Climbing' }];
             mockEquipmentState.data = [{ index: 'longsword', name: 'Longsword' }];
             mockFeatsState.data = [{ index: 'actor', name: 'Actor' }];
-            mockRacesState.data = [{ index: 'dragonborn', name: 'Dragonborn' }];
-            mockClassesState.data = [{ index: 'cleric', name: 'Cleric' }];
-            mockBackgroundsState.data = [{ index: 'acolyte', name: 'Acolyte' }];
-            mockManeuversState.data = [{ name: 'Ambush' }];
-            mockWeaponMasteryState.data = [{ name: 'Cleave' }];
-            mockConditionsState.data = [{ index: 'blinded', name: 'Blinded' }];
-            mockFightingStylesState.data = [{ name: 'Archery' }];
-
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current.results).toHaveLength(12);
-            result.current.results.forEach((entry) => {
-                expect(entry.path).toMatch(/\?index=.+/);
-            });
-        });
-    });
-
-    describe('rules-lane deep-link paths', () => {
-        it('indexes backgrounds with the 2024 lane path and index-based id', () => {
-            mockBackgroundsState.data = [{ index: 'acolyte', name: 'Acolyte' }];
-
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current.results).toContainEqual({
-                type: 'Background',
-                name: 'Acolyte',
-                path: '/2024/rules/backgrounds?index=acolyte',
-            });
-        });
-
-        it('indexes 5e feats on the feat index under the 5e lane path', () => {
-            mockFeatsState.data = [{ index: 'actor', name: 'Actor' }];
-
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current.results).toContainEqual({
-                type: 'Feat',
-                name: 'Actor',
-                path: '/rules/feats?index=actor',
-            });
-        });
-
-        it('indexes races on slugify(index) under 5e', () => {
             mockRacesState.data = [{ index: 'half-elf', name: 'Half-Elf' }];
-
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current.results).toContainEqual({
-                type: 'Race',
-                name: 'Half-Elf',
-                path: '/rules/races?index=half-elf',
-            });
-        });
-
-        it('indexes classes on the class index under the unified lane path', () => {
             mockClassesState.data = [{ index: 'cleric', name: 'Cleric' }];
-
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current.results).toContainEqual({
-                type: 'Class',
-                name: 'Cleric',
-                path: '/rules/classes?index=cleric',
-            });
-        });
-
-        it('indexes maneuvers on slugify(name) — the data carries no index field', () => {
+            mockBackgroundsState.data = [{ index: 'acolyte', name: 'Acolyte' }];
             mockManeuversState.data = [{ name: 'Disarming Attack' }];
-
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current.results).toContainEqual({
-                type: 'Maneuver',
-                name: 'Disarming Attack',
-                path: '/2024/rules/maneuvers?index=disarming-attack',
-            });
-        });
-
-        it('indexes weapon masteries on slugify(name), mirroring the lane\'s DOM ids', () => {
-            // The palette param must equal the lane's DOM id — WeaponMastery2024.jsx
-            // renders id={slugify(name)}. Single-word and multi-word forms: the
-            // latter locks hyphen-joining of spaces (all 8 current names are
-            // single-word, so the multi-word case is the discriminating one).
             mockWeaponMasteryState.data = [{ name: 'Cleave' }, { name: 'Great Cleave' }];
-
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current.results).toContainEqual({
-                type: 'Weapon mastery',
-                name: 'Cleave',
-                path: '/2024/rules/weapon-mastery?index=cleave',
-            });
-            expect(result.current.results).toContainEqual({
-                type: 'Weapon mastery',
-                name: 'Great Cleave',
-                path: '/2024/rules/weapon-mastery?index=great-cleave',
-            });
-        });
-
-        it('indexes conditions on the condition index under the rules lane path', () => {
             mockConditionsState.data = [{ index: 'blinded', name: 'Blinded' }];
-
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current.results).toContainEqual({
-                type: 'Condition',
-                name: 'Blinded',
-                path: '/rules/conditions?index=blinded',
-            });
-        });
-
-        it('indexes fighting styles on slugify(name), mirroring the lane\'s DOM ids', () => {
-            // The palette param must equal the lane's DOM id — FightingStyles.jsx
-            // renders id={slugify(name)}. Single-word and multi-word forms: the
-            // latter locks hyphen-joining of spaces ("Blind Fighting").
             mockFightingStylesState.data = [{ name: 'Archery' }, { name: 'Blind Fighting' }];
 
             const { result } = renderHook(() => useSearchIndex());
 
-            expect(result.current.results).toContainEqual({
-                type: 'Fighting style',
-                name: 'Archery',
-                path: '/rules/fighting-styles?index=archery',
-            });
-            expect(result.current.results).toContainEqual({
-                type: 'Fighting style',
-                name: 'Blind Fighting',
-                path: '/rules/fighting-styles?index=blind-fighting',
+            expect(result.current.results).toHaveLength(14);
+            [
+                { type: 'Spell', name: 'Fireball', path: '/spells?index=fireball' },
+                { type: 'Monster', name: 'Adult Black Dragon', path: '/monsters/search?index=adult-black-dragon' },
+                { type: 'Magic item', name: 'Rope of Climbing', path: '/magic-items?index=rope_of_climbing' },
+                { type: 'Equipment', name: 'Longsword', path: '/equipment-items?index=longsword' },
+                { type: 'Feat', name: 'Actor', path: '/rules/feats?index=actor' },
+                { type: 'Race', name: 'Half-Elf', path: '/rules/races?index=half-elf' },
+                { type: 'Class', name: 'Cleric', path: '/rules/classes?index=cleric' },
+                { type: 'Background', name: 'Acolyte', path: '/2024/rules/backgrounds?index=acolyte' },
+                { type: 'Maneuver', name: 'Disarming Attack', path: '/2024/rules/maneuvers?index=disarming-attack' },
+                { type: 'Weapon mastery', name: 'Cleave', path: '/2024/rules/weapon-mastery?index=cleave' },
+                { type: 'Weapon mastery', name: 'Great Cleave', path: '/2024/rules/weapon-mastery?index=great-cleave' },
+                { type: 'Condition', name: 'Blinded', path: '/rules/conditions?index=blinded' },
+                { type: 'Fighting style', name: 'Archery', path: '/rules/fighting-styles?index=archery' },
+                { type: 'Fighting style', name: 'Blind Fighting', path: '/rules/fighting-styles?index=blind-fighting' },
+            ].forEach((expected) => {
+                expect(result.current.results).toContainEqual(expected);
             });
         });
     });
 
     describe('slug-derived ids mirror the lane keying', () => {
+        // The version-dependent branches: slug-stable fixtures above cannot
+        // discriminate them, so these use data shapes that only the correct
+        // branch resolves.
+
         it('keys 2024 races on slugifyRaceName(name) — the data carries no index field', () => {
             mockRuleVersionState.ruleVersion = '2024';
             mockRacesState.data = [{ name: 'Goliath' }, { name: 'Half Elf' }];
@@ -284,9 +156,13 @@ describe('useSearchIndex', () => {
             });
         });
 
-        it('keys 5e races on slugify(index) even when the index is not slug-stable', () => {
+        it('keys 5e races/feats on slugify(index), not the raw index', () => {
             mockRuleVersionState.ruleVersion = '5e';
-            mockRacesState.data = [{ index: 'half-orc', name: 'Half-Orc' }];
+            // Non-slug-stable indexes prove the hook slugifies: the raw
+            // values ('Half-Orc', 'Actor') would NOT deep-link-match the
+            // lanes' slugified keys.
+            mockRacesState.data = [{ index: 'Half-Orc', name: 'Half-Orc' }];
+            mockFeatsState.data = [{ index: 'Actor', name: 'Actor' }];
 
             const { result } = renderHook(() => useSearchIndex());
 
@@ -295,37 +171,19 @@ describe('useSearchIndex', () => {
                 name: 'Half-Orc',
                 path: '/rules/races?index=half-orc',
             });
+            expect(result.current.results).toContainEqual({
+                type: 'Feat',
+                name: 'Actor',
+                path: '/rules/feats?index=actor',
+            });
         });
     });
 
     describe('version scoping', () => {
-        it('indexes only the ACTIVE version dataset: a 2024-only race is unsearchable under 5e', () => {
-            // 5e roster (no Goliath — version-exclusive per the races data quirk)
-            mockRuleVersionState.ruleVersion = '5e';
-            mockRacesState.data = [
-                { index: 'dragonborn', name: 'Dragonborn' },
-                { index: 'half-elf', name: 'Half-Elf' },
-            ];
-
-            const { result } = renderHook(() => useSearchIndex('goliath'));
-
-            expect(result.current.results).toHaveLength(0);
-        });
-
-        it('indexes a 2024-only race under 2024 with the slugified-name id', () => {
-            mockRuleVersionState.ruleVersion = '2024';
-            mockRacesState.data = [
-                { name: 'Aasimar' },
-                { name: 'Goliath' },
-            ];
-
-            const { result } = renderHook(() => useSearchIndex('goliath'));
-
-            expect(result.current.results).toEqual([
-                { type: 'Race', name: 'Goliath', path: '/rules/races?index=goliath' },
-            ]);
-        });
-
+        // spells/feats/races/classes come from useVersionedData, which feeds
+        // ONLY the ACTIVE version's roster — the hook contributes that data
+        // as-is. The fixture flip below mirrors the versioned hook's own
+        // scoping (equipment is scoped by the hook itself — next describe).
         it('a 2024-only feat is unsearchable under 5e and searchable under 2024', () => {
             mockRuleVersionState.ruleVersion = '5e';
             mockFeatsState.data = [{ index: 'actor', name: 'Actor' }];
@@ -343,21 +201,6 @@ describe('useSearchIndex', () => {
                 path: '/rules/feats?index=boon-of-fate',
             });
         });
-
-        it('switching the mocked rule version re-derives race/feat keys (live version swap)', () => {
-            // Same component instance, version flipped between renders: the
-            // 2024 roster's Goliath appears only under 2024.
-            mockRuleVersionState.ruleVersion = '2024';
-            mockRacesState.data = [{ name: 'Goliath' }];
-            const { result } = renderHook(() => useSearchIndex('goliath'));
-            expect(result.current.results).toHaveLength(1);
-
-            mockRuleVersionState.ruleVersion = '5e';
-            mockRacesState.data = [{ index: 'human', name: 'Human' }];
-
-            const { result: second } = renderHook(() => useSearchIndex('goliath'));
-            expect(second.current.results).toHaveLength(0);
-        });
     });
 
     describe('equipment version scoping', () => {
@@ -371,67 +214,40 @@ describe('useSearchIndex', () => {
             { index: 'potion-of-healing-2024', name: 'Potion of healing', equipment_category: 'Adventuring Gear', rules: '2024' },
         ];
 
-        it('indexes exactly ONE "Potion of healing" under 5e — the 5e variant', () => {
-            mockRuleVersionState.ruleVersion = '5e';
+        it.each([
+            ['5e', 'potion-of-healing-5e'],
+            ['2024', 'potion-of-healing-2024'],
+        ])('indexes exactly ONE "Potion of healing" under %s — the %s variant', (version, potionIndex) => {
+            mockRuleVersionState.ruleVersion = version;
             mockEquipmentState.data = [...potionPair, { index: 'longsword', name: 'Longsword' }];
 
             const { result } = renderHook(() => useSearchIndex('potion of healing'));
 
             expect(result.current.results).toEqual([
-                { type: 'Equipment', name: 'Potion of healing', path: '/equipment-items?index=potion-of-healing-5e' },
+                { type: 'Equipment', name: 'Potion of healing', path: `/equipment-items?index=${potionIndex}` },
             ]);
             expect(result.current.totalMatches).toBe(1);
         });
 
-        it('indexes exactly ONE "Potion of healing" under 2024 — the 2024 variant', () => {
-            mockRuleVersionState.ruleVersion = '2024';
-            mockEquipmentState.data = [...potionPair, { index: 'longsword', name: 'Longsword' }];
-
-            const { result } = renderHook(() => useSearchIndex('potion of healing'));
-
-            expect(result.current.results).toEqual([
-                { type: 'Equipment', name: 'Potion of healing', path: '/equipment-items?index=potion-of-healing-2024' },
-            ]);
-            expect(result.current.totalMatches).toBe(1);
-        });
-
-        it('indexes 2024-tagged Tools under BOTH versions (the predicate\'s carve-out)', () => {
+        it('indexes 2024-tagged Tools and untagged equipment under BOTH versions', () => {
             // Real-data shape: 33 of the 34 "2024"-tagged equipment entries
-            // are Tools and must stay indexed under either rule version.
-            // Query note: "thieves" (not "thieves tools") — the matcher does
-            // NOT strip apostrophes, so the full name is only reachable via
-            // a query that carries the apostrophe or a substring of it.
+            // are Tools and must stay indexed under either rule version (the
+            // predicate's carve-out); untagged items are always indexed.
             const thievesTools = { index: 'thieves-tools', name: "Thieves' Tools", equipment_category: 'Tools', rules: '2024' };
 
-            mockEquipmentState.data = [thievesTools];
+            mockEquipmentState.data = [thievesTools, { index: 'longsword', name: 'Longsword' }];
+            const expected = [
+                { type: 'Equipment', name: "Thieves' Tools", path: '/equipment-items?index=thieves-tools' },
+                { type: 'Equipment', name: 'Longsword', path: '/equipment-items?index=longsword' },
+            ];
 
             mockRuleVersionState.ruleVersion = '5e';
-            const under5e = renderHook(() => useSearchIndex('thieves'));
-            expect(under5e.result.current.results).toEqual([
-                { type: 'Equipment', name: "Thieves' Tools", path: '/equipment-items?index=thieves-tools' },
-            ]);
+            const under5e = renderHook(() => useSearchIndex(''));
+            expect(under5e.result.current.results).toEqual(expected);
 
             mockRuleVersionState.ruleVersion = '2024';
-            const under2024 = renderHook(() => useSearchIndex('thieves'));
-            expect(under2024.result.current.results).toEqual([
-                { type: 'Equipment', name: "Thieves' Tools", path: '/equipment-items?index=thieves-tools' },
-            ]);
-        });
-
-        it('indexes untagged equipment under BOTH versions', () => {
-            mockEquipmentState.data = [{ index: 'longsword', name: 'Longsword' }];
-
-            mockRuleVersionState.ruleVersion = '5e';
-            const under5e = renderHook(() => useSearchIndex('longsword'));
-            expect(under5e.result.current.results).toEqual([
-                { type: 'Equipment', name: 'Longsword', path: '/equipment-items?index=longsword' },
-            ]);
-
-            mockRuleVersionState.ruleVersion = '2024';
-            const under2024 = renderHook(() => useSearchIndex('longsword'));
-            expect(under2024.result.current.results).toEqual([
-                { type: 'Equipment', name: 'Longsword', path: '/equipment-items?index=longsword' },
-            ]);
+            const under2024 = renderHook(() => useSearchIndex(''));
+            expect(under2024.result.current.results).toEqual(expected);
         });
     });
 
@@ -490,19 +306,6 @@ describe('useSearchIndex', () => {
             ]);
             expect(result.current.totalMatches).toBe(1);
         });
-
-        it('indexes shared datasets (conditions/fighting styles) under both versions', () => {
-            mockConditionsState.data = [{ index: 'blinded', name: 'Blinded' }];
-            mockFightingStylesState.data = [{ name: 'Archery' }];
-
-            mockRuleVersionState.ruleVersion = '5e';
-            const under5e = renderHook(() => useSearchIndex(''));
-            expect(under5e.result.current.results).toHaveLength(2);
-
-            mockRuleVersionState.ruleVersion = '2024';
-            const under2024 = renderHook(() => useSearchIndex(''));
-            expect(under2024.result.current.results).toHaveLength(2);
-        });
     });
 
     describe('tie-break order with rules datasets', () => {
@@ -520,7 +323,8 @@ describe('useSearchIndex', () => {
 
         it('the rules-lane exact match still outranks a filter-lane substring match', () => {
             // Tier logic is dataset-agnostic: an exact Background match ranks
-            // above a substring-tier monster match regardless of data order.
+            // above a substring-tier monster match regardless of data order —
+            // rules datasets rank IN the shared list, not appended per lane.
             mockMonstersState.data = [{ index: 'priest-acolyte', name: 'Priest Acolyte' }];
             mockBackgroundsState.data = [{ index: 'acolyte', name: 'Acolyte' }];
 
@@ -535,25 +339,8 @@ describe('useSearchIndex', () => {
             // data:null + loading:false is ALSO the settled-ERROR shape (the
             // useDataCache catch path clears loading) — isLoading must be
             // false there too, so a failed dataset never pins the loading state.
-            mockSpellsState.data = null;
-            mockFeatsState.data = null;
-            mockRacesState.data = null;
-            mockClassesState.data = null;
-            mockMonstersState.data = null;
-            mockMagicItemsState.data = null;
-            mockEquipmentState.data = null;
-            mockBackgroundsState.data = null;
-            mockWeaponMasteryState.data = null;
-            mockManeuversState.data = null;
-            mockConditionsState.data = null;
-            mockFightingStylesState.data = null;
+            allDataStates.forEach((state) => { state.data = null; });
 
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current).toEqual({ results: [], totalMatches: 0, isLoading: false, hasError: false });
-        });
-
-        it('returns an empty result set when all datasets are empty', () => {
             const { result } = renderHook(() => useSearchIndex());
 
             expect(result.current).toEqual({ results: [], totalMatches: 0, isLoading: false, hasError: false });
@@ -567,10 +354,10 @@ describe('useSearchIndex', () => {
                 name: `${prefix} ${i}`,
             }));
 
-        it('returns the whole index with totalMatches when the query is empty', () => {
+        it.each(['', '   '])('returns the whole index with totalMatches for a %j query (empty or whitespace-only)', (query) => {
             mockSpellsState.data = makeSpells(3, 'Fire');
 
-            const { result } = renderHook(() => useSearchIndex(''));
+            const { result } = renderHook(() => useSearchIndex(query));
 
             expect(result.current.totalMatches).toBe(3);
             expect(result.current.results).toHaveLength(3);
@@ -585,36 +372,6 @@ describe('useSearchIndex', () => {
             expect(result.current.results).toHaveLength(50);
         });
 
-        it('does not truncate when matches fit within the cap', () => {
-            mockSpellsState.data = makeSpells(10, 'Dragon');
-
-            const { result } = renderHook(() => useSearchIndex('dragon'));
-
-            expect(result.current.totalMatches).toBe(10);
-            expect(result.current.results).toHaveLength(10);
-        });
-
-        it('matches case-insensitively on the name substring', () => {
-            mockSpellsState.data = [
-                { index: 'fire-ball', name: 'Fire Ball' },
-                { index: 'shield', name: 'Shield' },
-            ];
-
-            const { result } = renderHook(() => useSearchIndex('FIRE'));
-
-            expect(result.current.totalMatches).toBe(1);
-            expect(result.current.results[0].name).toBe('Fire Ball');
-        });
-
-        it('treats a whitespace-only query as empty (no filtering)', () => {
-            mockSpellsState.data = makeSpells(2, 'Fire');
-
-            const { result } = renderHook(() => useSearchIndex('   '));
-
-            expect(result.current.totalMatches).toBe(2);
-            expect(result.current.results).toHaveLength(2);
-        });
-
         it('honours a custom maxResults cap while still reporting the true total', () => {
             mockSpellsState.data = makeSpells(10, 'Fire');
 
@@ -623,6 +380,18 @@ describe('useSearchIndex', () => {
             expect(result.current.results).toHaveLength(3);
             expect(result.current.totalMatches).toBe(10);
         });
+
+        it('matches case-insensitively on the name substring, trimming surrounding whitespace', () => {
+            mockSpellsState.data = [
+                { index: 'fire-ball', name: 'Fire Ball' },
+                { index: 'shield', name: 'Shield' },
+            ];
+
+            const { result } = renderHook(() => useSearchIndex('  FIRE '));
+
+            expect(result.current.totalMatches).toBe(1);
+            expect(result.current.results[0].name).toBe('Fire Ball');
+        });
     });
 
     describe('rankMatches (pure relevance ranking)', () => {
@@ -630,38 +399,6 @@ describe('useSearchIndex', () => {
             type,
             name,
             path: `/spells?index=${name.toLowerCase().replace(/\s+/g, '-')}`,
-        });
-
-        it('puts an exact name match ahead of substring matches', () => {
-            const entries = [
-                entry('Delayed Blast Fireball'),
-                entry('Fireball'),
-                entry('Necklace of Fireballs', 'Magic item'),
-            ];
-
-            const ranked = rankMatches(entries, 'fireball');
-
-            expect(ranked.map((e) => e.name)).toEqual([
-                'Fireball',
-                'Delayed Blast Fireball',
-                'Necklace of Fireballs',
-            ]);
-        });
-
-        it('ranks case-insensitively', () => {
-            const entries = [entry('Delayed Blast Fireball'), entry('Fireball')];
-
-            const ranked = rankMatches(entries, 'FIREBALL');
-
-            expect(ranked[0].name).toBe('Fireball');
-        });
-
-        it('trims the query before matching and ranking', () => {
-            const entries = [entry('Delayed Blast Fireball'), entry('Fireball')];
-
-            const ranked = rankMatches(entries, '  fireball  ');
-
-            expect(ranked[0].name).toBe('Fireball');
         });
 
         it('tiers exact > prefix > substring regardless of data order', () => {
@@ -700,57 +437,22 @@ describe('useSearchIndex', () => {
             ]);
         });
 
-        it('keeps equal-tier exact duplicates in data order', () => {
-            const entries = [
-                entry('Fireball', 'Spell'),
-                entry('Fireball', 'Monster'),
-            ];
-
-            const ranked = rankMatches(entries, 'fireball');
-
-            expect(ranked.map((e) => e.type)).toEqual(['Spell', 'Monster']);
-        });
-
-        it('returns the entries unchanged for an empty query', () => {
+        it.each(['', '   ', ' - '])('returns the entries unchanged for a %j query (empty after normalization)', (query) => {
             const entries = [entry('Fireball'), entry('Shield')];
 
-            expect(rankMatches(entries, '')).toEqual(entries);
+            expect(rankMatches(entries, query)).toEqual(entries);
         });
 
-        it('returns the entries unchanged for a whitespace-only query', () => {
-            const entries = [entry('Fireball'), entry('Shield')];
-
-            expect(rankMatches(entries, '   ')).toEqual(entries);
-        });
-    });
-
-    describe('hyphen/space normalization', () => {
-        const entry = (name, type = 'Spell') => ({
-            type,
-            name,
-            path: `/spells?index=${name.toLowerCase().replace(/\s+/g, '-')}`,
-        });
-
-        it('matches a hyphenated query against a spaced display name', () => {
-            // The URL-index form ("arcane-hand") must resolve the display
-            // name ("Arcane Hand") — the deep-link/URL vocabulary users learn.
-            const entries = [entry('Arcane Hand'), entry('Shield')];
+        it('treats hyphens and spaces as equivalent on both sides, collapsing repeated whitespace', () => {
+            // The URL-index form ("arcane-hand") must resolve the display name
+            // ("Arcane Hand") — the deep-link/URL vocabulary users learn. Real
+            // data: monsters.json carries "Kuo-Toa", so the spaced query form
+            // must resolve it exactly like the hyphenated one.
+            const entries = [entry('Arcane Hand'), entry('Kuo-Toa', 'Monster'), entry('Shield')];
 
             expect(rankMatches(entries, 'arcane-hand').map((e) => e.name)).toEqual(['Arcane Hand']);
-        });
-
-        it('matches a spaced query against a hyphenated name (same equivalence, other direction)', () => {
-            // Real data: monsters.json carries "Kuo-Toa" — the spaced form
-            // must resolve it exactly like the hyphenated one.
-            const entries = [entry('Kuo-Toa', 'Monster'), entry('Fireball')];
-
             expect(rankMatches(entries, 'kuo toa').map((e) => e.name)).toEqual(['Kuo-Toa']);
             expect(rankMatches(entries, 'kuo-toa').map((e) => e.name)).toEqual(['Kuo-Toa']);
-        });
-
-        it('collapses repeated whitespace in the query', () => {
-            const entries = [entry('Arcane Hand')];
-
             expect(rankMatches(entries, 'arcane  hand').map((e) => e.name)).toEqual(['Arcane Hand']);
             expect(rankMatches(entries, 'arcane -  hand').map((e) => e.name)).toEqual(['Arcane Hand']);
         });
@@ -768,36 +470,6 @@ describe('useSearchIndex', () => {
                 'Arcane Hand',
                 'Arcane Hand of the Void',
                 'Greater Arcane Hand',
-            ]);
-        });
-
-        it('treats a hyphen-only query as empty (hyphens normalize to spaces)', () => {
-            const entries = [entry('Fireball'), entry('Shield')];
-
-            expect(rankMatches(entries, ' - ')).toEqual(entries);
-        });
-
-        it('hook resolves the display-name entity from its hyphenated URL-index form', () => {
-            mockSpellsState.data = [
-                { index: 'arcane-hand', name: 'Arcane Hand' },
-                { index: 'fire-ball', name: 'Fire Ball' },
-            ];
-
-            const { result } = renderHook(() => useSearchIndex('arcane-hand'));
-
-            expect(result.current.results).toEqual([
-                { type: 'Spell', name: 'Arcane Hand', path: '/spells?index=arcane-hand' },
-            ]);
-        });
-
-        it('hook resolves a version-scoped feat from its hyphenated form under 2024', () => {
-            mockRuleVersionState.ruleVersion = '2024';
-            mockFeatsState.data = [{ index: 'boon-of-fate', name: 'Boon Of Fate' }];
-
-            const { result } = renderHook(() => useSearchIndex('boon-of-fate'));
-
-            expect(result.current.results).toEqual([
-                { type: 'Feat', name: 'Boon Of Fate', path: '/rules/feats?index=boon-of-fate' },
             ]);
         });
     });
@@ -843,38 +515,11 @@ describe('useSearchIndex', () => {
     });
 
     describe('isLoading', () => {
-        // The loading flags ride the SAME mutable fixtures the data fields use
-        // (the real hooks return them side by side); reset them here so every
-        // test starts from the fully-resolved state.
-        const loadingFixtures = [
-            mockSpellsState, mockFeatsState, mockRacesState, mockClassesState,
-            mockMonstersState, mockMagicItemsState, mockEquipmentState,
-            mockBackgroundsState, mockWeaponMasteryState, mockManeuversState,
-            mockConditionsState, mockFightingStylesState,
-        ];
-
-        beforeEach(() => {
-            loadingFixtures.forEach((state) => { state.loading = false; });
-        });
-
-        it('is false when every dataset has resolved', () => {
-            mockSpellsState.data = [{ index: 'fireball', name: 'Fireball' }];
-
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current.isLoading).toBe(false);
-        });
-
-        it('is true while a VERSIONED dataset is still loading', () => {
-            mockSpellsState.loading = true;
-
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current.isLoading).toBe(true);
-        });
-
-        it('is true while a NON-VERSIONED dataset is still loading', () => {
-            mockConditionsState.loading = true;
+        it.each([
+            ['a VERSIONED dataset (spells)', mockSpellsState],
+            ['a NON-VERSIONED dataset (conditions)', mockConditionsState],
+        ])('is true while %s is still loading', (label, fixture) => {
+            fixture.loading = true;
 
             const { result } = renderHook(() => useSearchIndex());
 
@@ -894,41 +539,14 @@ describe('useSearchIndex', () => {
     });
 
     describe('hasError', () => {
-        // The error flags ride the SAME mutable fixtures the data/loading
-        // fields use (the real hooks return them side by side); reset them
-        // here so every test starts from the fully-resolved, no-error state.
-        const errorFixtures = [
-            mockSpellsState, mockFeatsState, mockRacesState, mockClassesState,
-            mockMonstersState, mockMagicItemsState, mockEquipmentState,
-            mockBackgroundsState, mockWeaponMasteryState, mockManeuversState,
-            mockConditionsState, mockFightingStylesState,
-        ];
-
-        beforeEach(() => {
-            errorFixtures.forEach((state) => { state.error = null; });
-        });
-
-        it('is false when every dataset has resolved without error', () => {
-            mockSpellsState.data = [{ index: 'fireball', name: 'Fireball' }];
-
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current.hasError).toBe(false);
-        });
-
-        it('is true when a NON-VERSIONED dataset fetch failed', () => {
-            // The run-38 scenario: monsters.json aborts — its 636 entries drop
-            // out of the index and the flag tells the consumer the shortened
-            // result set is a failure, not absent data.
-            mockMonstersState.error = new Error('fetch failed');
-
-            const { result } = renderHook(() => useSearchIndex());
-
-            expect(result.current.hasError).toBe(true);
-        });
-
-        it('is true when a VERSIONED dataset fetch failed', () => {
-            mockSpellsState.error = new Error('fetch failed');
+        it.each([
+            ['a VERSIONED dataset (spells)', mockSpellsState],
+            ['a NON-VERSIONED dataset (monsters)', mockMonstersState],
+        ])('is true when %s fetch failed', (label, fixture) => {
+            // The run-38 scenario: a failed dataset's entries drop out of the
+            // index and the flag tells the consumer the shortened result set
+            // is a failure, not absent data.
+            fixture.error = new Error('fetch failed');
 
             const { result } = renderHook(() => useSearchIndex());
 

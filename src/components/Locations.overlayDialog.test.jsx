@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -9,8 +10,9 @@ import Locations from './Locations';
 // document.activeElement stayed BODY on open, and Tab moved focus to page
 // content BEHIND the overlay. The shared useOverlayDialog hook supplies the
 // contract (src/hooks/useOverlayDialog.js); these are the Locations consumer
-// locks (monster-image side: MonsterCard.test.jsx). Mutable-state mock mirrors
-// the sibling Locations test files.
+// locks (monster-image side: MonsterCard.test.jsx). Open/close mechanics,
+// Escape/click-close vs lane state, and the img-error fallback itself live in
+// Locations.test.jsx / Locations.imageFallback.test.jsx — not re-proven here.
 const useLocationsState = { data: [], loading: false };
 
 vi.mock('../data/dataService', () => ({
@@ -71,23 +73,18 @@ describe('Locations — cover overlay dialog semantics', () => {
         return overlay;
     };
 
-    it('renders dialog semantics carrying the location name', () => {
+    it('opens with dialog semantics, a focusable close button, and focus moved INTO the overlay', () => {
         const overlay = openWaterdeepOverlay();
         expect(overlay).toHaveAttribute('role', 'dialog');
         expect(overlay).toHaveAttribute('aria-modal', 'true');
         // The entity name — the same source the print-map alt uses — not the
         // overlay img's generic "Location map" alt.
         expect(overlay).toHaveAttribute('aria-label', 'Waterdeep');
-    });
-
-    it('contains a focusable close button and moves focus INTO the overlay on open', () => {
-        const overlay = openWaterdeepOverlay();
+        // The close button is the overlay's only focusable...
         const closeButton = overlay.querySelector('.cover-overlay-close');
-        expect(closeButton).not.toBeNull();
         expect(closeButton).toHaveAttribute('aria-label', 'Close');
-        // Focus landed inside — activeElement is not BODY while open.
+        // ...and focus landed on it — activeElement is never BODY while open.
         expect(document.activeElement).toBe(closeButton);
-        expect(document.activeElement).not.toBe(document.body);
     });
 
     it('Tab wraps inside the overlay — focus never reaches content behind it', () => {
@@ -104,48 +101,39 @@ describe('Locations — cover overlay dialog semantics', () => {
         expect(overlay.contains(document.activeElement)).toBe(true);
     });
 
-    it('the close button dismisses the overlay, leaving the card expanded', () => {
-        const overlay = openWaterdeepOverlay();
-        fireEvent.click(overlay.querySelector('.cover-overlay-close'));
-        expect(document.querySelector('.cover-overlay')).toBeNull();
-        // Lane state untouched (same contract as the sibling close tests):
-        // overlay close is orthogonal to the URL-driven card state.
-        const activeCard = document.querySelector('.card.active');
-        expect(activeCard).not.toBeNull();
-        expect(activeCard.id).toBe('waterdeep');
-    });
-
-    it('closing returns focus to the Image button that opened the overlay', () => {
+    it('both close paths dismiss the overlay, leave the card expanded, and return focus to the opener', () => {
         renderAt('/locations?index=waterdeep');
         const imageButton = screen.getByRole('button', { name: 'Image' });
         fireEvent.click(imageButton);
         expect(document.querySelector('.cover-overlay')).not.toBeNull();
 
-        // Escape path: focus returns to the opener...
-        fireEvent.keyDown(document, { key: 'Escape' });
+        // Close-button path: overlay gone, lane state untouched (overlay close
+        // is orthogonal to the URL-driven card state)...
+        fireEvent.click(document.querySelector('.cover-overlay-close'));
         expect(document.querySelector('.cover-overlay')).toBeNull();
+        const activeCard = document.querySelector('.card.active');
+        expect(activeCard).not.toBeNull();
+        expect(activeCard.id).toBe('waterdeep');
+        // ...and focus returned to the opener.
         expect(document.activeElement).toBe(imageButton);
 
-        // ...and so does the close-button path (reopen first).
+        // Escape path (reopen first): same dismiss contract.
         fireEvent.click(imageButton);
-        fireEvent.click(document.querySelector('.cover-overlay-close'));
+        fireEvent.keyDown(document, { key: 'Escape' });
         expect(document.querySelector('.cover-overlay')).toBeNull();
         expect(document.activeElement).toBe(imageButton);
     });
 
-    it('the error state keeps the dialog semantics and the close button focused', () => {
+    it('the dialog contract and close-button focus survive the img-error swap', () => {
         const overlay = openWaterdeepOverlay();
         fireEvent.error(overlay.querySelector('img'));
-        // The failed-map message swaps in, but the close button lives outside
+        // The failed-map message swaps in (message itself is locked in
+        // Locations.imageFallback.test.jsx), but the close button lives OUTSIDE
         // the img/error swap — dialog contract + focus stay intact.
         expect(screen.getByRole('alert')).toBeInTheDocument();
         expect(overlay).toHaveAttribute('role', 'dialog');
         expect(overlay).toHaveAttribute('aria-modal', 'true');
         expect(document.activeElement).toBe(overlay.querySelector('.cover-overlay-close'));
-        // Escape still closes the error state and returns focus.
-        fireEvent.keyDown(document, { key: 'Escape' });
-        expect(document.querySelector('.cover-overlay')).toBeNull();
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Image' }));
     });
 
     it('close is a no-throw when the opener unmounted while the overlay was open', () => {

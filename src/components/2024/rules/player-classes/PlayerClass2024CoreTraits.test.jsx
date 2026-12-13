@@ -1,151 +1,76 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import PlayerClass2024CoreTraits from './PlayerClass2024CoreTraits';
 
 describe('PlayerClass2024CoreTraits', () => {
-    it('returns null when playerClass is not provided', () => {
+    it('renders nothing when no playerClass is provided', () => {
         const { container } = render(<PlayerClass2024CoreTraits playerClass={null} />);
         expect(container.firstChild).toBeNull();
     });
 
-    it('displays core traits heading', () => {
+    it('renders every core trait row from a fully populated class', () => {
         const playerClass = {
             primary_ability: 'Strength',
-            hit_point_die: 12,
+            hit_point_die: 'd12',
             saving_throw_proficiencies: ['Strength', 'Constitution'],
-        };
-        render(<PlayerClass2024CoreTraits playerClass={playerClass} />);
-        expect(screen.getByText('Core Traits')).toBeInTheDocument();
-    });
-
-    it('displays primary ability', () => {
-        const playerClass = {
-            primary_ability: 'Strength',
-            hit_point_die: 12,
-        };
-        render(<PlayerClass2024CoreTraits playerClass={playerClass} />);
-        expect(screen.getByText(/Primary Ability/)).toBeInTheDocument();
-        expect(screen.getByText(/Strength/)).toBeInTheDocument();
-    });
-
-    it('formats hit die from number', () => {
-        const playerClass = {
-            hit_point_die: 12,
-        };
-        render(<PlayerClass2024CoreTraits playerClass={playerClass} />);
-        expect(screen.getByText(/Hit Die/)).toBeInTheDocument();
-        expect(screen.getByText(/d12/)).toBeInTheDocument();
-    });
-
-    it('formats hit die from string', () => {
-        const playerClass = {
-            hit_point_die: 'd10',
-        };
-        render(<PlayerClass2024CoreTraits playerClass={playerClass} />);
-        expect(screen.getByText(/Hit Die/)).toBeInTheDocument();
-        expect(screen.getByText(/d10/)).toBeInTheDocument();
-    });
-
-    it('displays saving throw proficiencies', () => {
-        const playerClass = {
-            saving_throw_proficiencies: ['Strength', 'Constitution'],
-        };
-        render(<PlayerClass2024CoreTraits playerClass={playerClass} />);
-        expect(screen.getByText(/Saving Throw Proficiencies/)).toBeInTheDocument();
-        expect(screen.getByText(/Strength/)).toBeInTheDocument();
-        expect(screen.getByText(/Constitution/)).toBeInTheDocument();
-    });
-
-    it('displays skill proficiencies', () => {
-        const playerClass = {
-            skill_proficiency_choices: 'Choose 2 from: Athletics, Perception',
-        };
-        render(<PlayerClass2024CoreTraits playerClass={playerClass} />);
-        expect(screen.getByText(/Skill Proficiencies/)).toBeInTheDocument();
-        expect(screen.getByText(/Athletics/)).toBeInTheDocument();
-    });
-
-    it('displays weapon proficiencies', () => {
-        const playerClass = {
+            skill_proficiencies: 'Choose 2 from: Athletics, Perception',
             weapon_proficiencies: 'Simple weapons, martial weapons',
-        };
-        render(<PlayerClass2024CoreTraits playerClass={playerClass} />);
-        expect(screen.getByText(/Weapon Proficiencies/)).toBeInTheDocument();
-        expect(screen.getByText(/Simple weapons/)).toBeInTheDocument();
-    });
-
-    it('displays armor training', () => {
-        const playerClass = {
             armor_training: 'Light armor, medium armor, shields',
-        };
-        render(<PlayerClass2024CoreTraits playerClass={playerClass} />);
-        expect(screen.getByText(/Armor Training/)).toBeInTheDocument();
-        expect(screen.getByText(/Light armor/)).toBeInTheDocument();
-    });
-
-    it('displays tool proficiencies', () => {
-        const playerClass = {
-            tool_proficiencies: 'Choose one type of artisan\'s tools',
-        };
-        render(<PlayerClass2024CoreTraits playerClass={playerClass} />);
-        expect(screen.getByText(/Tool Proficiencies/)).toBeInTheDocument();
-    });
-
-    it('displays starting equipment', () => {
-        const playerClass = {
+            tool_proficiencies: "Artisan's tools",
+            languages: ['Common', 'Elvish'],
             starting_equipment: 'Leather armor, longsword, shield',
         };
-        render(<PlayerClass2024CoreTraits playerClass={playerClass} />);
-        expect(screen.getByText(/Starting Equipment/)).toBeInTheDocument();
-        expect(screen.getByText(/Leather armor/)).toBeInTheDocument();
-    });
-});
-
-describe('PlayerClass2024CoreTraits — plan 02 fields', () => {
-    it('renders languages', () => {
-        render(<PlayerClass2024CoreTraits playerClass={{ languages: ['Druidic'] }} />);
-        expect(document.body.textContent).toContain('Languages:');
-        expect(document.body.textContent).toContain('Druidic');
-    });
-
-    it('skips an empty languages array', () => {
-        const { container } = render(<PlayerClass2024CoreTraits playerClass={{ languages: [] }} />);
-        expect(container.textContent).not.toContain('Languages');
-    });
-
-    it('renders language choices', () => {
-        render(
-            <PlayerClass2024CoreTraits
-                playerClass={{ language_choices: { choose: 1, from: ['Celestial', 'Draconic'] } }}
-            />
-        );
-        expect(document.body.textContent).toContain('Choose 1 from Celestial, Draconic');
+        const { container } = render(<PlayerClass2024CoreTraits playerClass={playerClass} />);
+        const text = container.textContent;
+        expect(text).toContain('Core Traits');
+        expect(text).toContain('Primary Ability:');
+        expect(text).toContain('Strength');
+        expect(text).toContain('Hit Die:');
+        expect(text).toContain('d12');
+        expect(text).toContain('Saving Throw Proficiencies:');
+        expect(text).toContain('Strength, Constitution');
+        expect(text).toContain('Skill Proficiencies:');
+        expect(text).toContain('Choose 2 from: Athletics, Perception');
+        expect(text).toContain('Weapon Proficiencies:');
+        expect(text).toContain('Simple weapons, martial weapons');
+        expect(text).toContain('Armor Training:');
+        expect(text).toContain('Light armor, medium armor, shields');
+        expect(text).toContain('Tool Proficiencies:');
+        expect(text).toContain("Artisan's tools");
+        expect(text).toContain('Languages:');
+        expect(text).toContain('Common, Elvish');
+        expect(text).toContain('Starting Equipment:');
+        expect(text).toContain('Leather armor, longsword, shield');
     });
 
-    // All three key spellings collapse into a single "Skill Proficiencies" row (see the user
-    // decision recorded in the plan README); the first key present wins.
-    it('renders skill_proficiencies_choices under the shared label', () => {
-        render(
-            <PlayerClass2024CoreTraits
-                playerClass={{ skill_proficiencies_choices: 'Choose 2 from History, Insight' }}
-            />
-        );
-        expect(document.body.textContent).toContain('Skill Proficiencies:');
-        expect(document.body.textContent).toContain('Choose 2 from History, Insight');
+    it('formats the hit die whether it arrives as a number or a string', () => {
+        const asNumber = render(<PlayerClass2024CoreTraits playerClass={{ hit_point_die: 12 }} />);
+        expect(asNumber.container.textContent).toContain('Hit Die:');
+        expect(asNumber.container.textContent).toContain('d12');
+
+        const asString = render(<PlayerClass2024CoreTraits playerClass={{ hit_point_die: 'd10' }} />);
+        expect(asString.container.textContent).toContain('Hit Die:');
+        expect(asString.container.textContent).toContain('d10');
     });
 
-    it('renders skill_proficiencies (the third spelling) under the shared label', () => {
-        render(
-            <PlayerClass2024CoreTraits
-                playerClass={{ skill_proficiencies: 'Choose 2: Acrobatics, Stealth' }}
-            />
-        );
-        expect(document.body.textContent).toContain('Skill Proficiencies:');
-        expect(document.body.textContent).toContain('Choose 2: Acrobatics, Stealth');
+    // The data carries three near-identically-named keys for this one concept; each must map
+    // to the single shared "Skill Proficiencies" row (user decision recorded in the plan README).
+    it('shows each of the three skill-proficiency key spellings under the shared label', () => {
+        const cases = {
+            skill_proficiency_choices: 'Choose any 2 from Nature',
+            skill_proficiencies_choices: 'Choose 2 from History, Insight',
+            skill_proficiencies: 'Choose 2: Acrobatics, Stealth',
+        };
+        for (const [key, value] of Object.entries(cases)) {
+            const { container } = render(<PlayerClass2024CoreTraits playerClass={{ [key]: value }} />);
+            expect(container.textContent).toContain('Skill Proficiencies:');
+            expect(container.textContent).toContain(value);
+        }
     });
 
-    it('prefers skill_proficiency_choices when more than one key is present', () => {
-        render(
+    it('prefers the first skill-proficiency key when several are present', () => {
+        const { container } = render(
             <PlayerClass2024CoreTraits
                 playerClass={{
                     skill_proficiency_choices: 'Choose any 2 from Nature',
@@ -153,12 +78,29 @@ describe('PlayerClass2024CoreTraits — plan 02 fields', () => {
                 }}
             />
         );
-        expect(document.body.textContent).toContain('Choose any 2 from Nature');
-        expect(document.body.textContent).not.toContain('Choose 2: Stealth');
+        expect(container.textContent).toContain('Choose any 2 from Nature');
+        expect(container.textContent).not.toContain('Choose 2: Stealth');
     });
 
-    it('shows spellcasting ability only where the class casts', () => {
-        const { unmount } = render(
+    it('renders language choices via the shared ChoiceInfo row', () => {
+        const { container } = render(
+            <PlayerClass2024CoreTraits
+                playerClass={{ language_choices: { choose: 1, from: ['Celestial', 'Draconic'] } }}
+            />
+        );
+        expect(container.textContent).toContain('Choose 1 from Celestial, Draconic');
+    });
+
+    it('omits rows whose value is empty', () => {
+        const noLanguages = render(<PlayerClass2024CoreTraits playerClass={{ languages: [] }} />);
+        expect(noLanguages.container.textContent).not.toContain('Languages');
+
+        const noTools = render(<PlayerClass2024CoreTraits playerClass={{ tool_proficiencies: '' }} />);
+        expect(noTools.container.textContent).not.toContain('Tool Proficiencies');
+    });
+
+    it('shows the spellcasting ability only for classes that actually cast', () => {
+        const casting = render(
             <PlayerClass2024CoreTraits
                 playerClass={{
                     spell_casting_ability: 'Intelligence',
@@ -166,10 +108,9 @@ describe('PlayerClass2024CoreTraits — plan 02 fields', () => {
                 }}
             />
         );
-        expect(document.body.textContent).toContain('Spellcasting Ability');
-        unmount();
+        expect(casting.container.textContent).toContain('Spellcasting Ability');
 
-        render(
+        const nonCasting = render(
             <PlayerClass2024CoreTraits
                 playerClass={{
                     spell_casting_ability: 'Intelligence',
@@ -178,11 +119,6 @@ describe('PlayerClass2024CoreTraits — plan 02 fields', () => {
                 }}
             />
         );
-        expect(document.body.textContent).not.toContain('Spellcasting Ability');
-    });
-
-    it('skips an empty tool_proficiencies string', () => {
-        const { container } = render(<PlayerClass2024CoreTraits playerClass={{ tool_proficiencies: '' }} />);
-        expect(container.textContent).not.toContain('Tool Proficiencies');
+        expect(nonCasting.container.textContent).not.toContain('Spellcasting Ability');
     });
 });

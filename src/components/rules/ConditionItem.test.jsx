@@ -1,8 +1,11 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import ConditionItem from './ConditionItem';
 import { renderHtmlContent } from '../../utils/htmlUtils';
 
+// Pass-through html pipeline: keeps dangerouslySetInnerHTML observable as DOM
+// text without coupling this test to DOMPurify (covered in htmlUtils.test.js).
 vi.mock('../../utils/htmlUtils', () => ({
   renderHtmlContent: vi.fn((html) => ({ __html: html })),
 }));
@@ -19,97 +22,76 @@ describe('ConditionItem', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('renders condition name', () => {
+  it('renders the condition name collapsed by default', () => {
     render(<ConditionItem condition={mockCondition} />);
     expect(screen.getByText('Blinded')).toBeInTheDocument();
-  });
-
-  it('is not expanded by default', () => {
-    render(<ConditionItem condition={mockCondition} />);
     expect(screen.queryByText('A blinded creature cannot see.')).not.toBeInTheDocument();
   });
 
-  it('expands when expand prop is true', () => {
+  it('expands to show the description rendered through the html pipeline', () => {
     render(<ConditionItem condition={mockCondition} expand={true} />);
     expect(screen.getByText('A blinded creature cannot see.')).toBeInTheDocument();
+    // Composition contract: the description text goes through renderHtmlContent.
+    expect(renderHtmlContent).toHaveBeenCalledWith('<p>A blinded creature cannot see.</p>');
   });
 
-  it('toggles expansion when header is clicked', () => {
+  it('header click reports the inverted state as a boolean, never the event', () => {
+    // The shared cardToggleProps forwards the triggering event to its toggle;
+    // this lane must convert it back to a boolean for the parent (controlled
+    // component — onExpand drives the next render).
     const onExpand = vi.fn();
-    render(<ConditionItem condition={mockCondition} onExpand={onExpand} />);
+    const { rerender } = render(<ConditionItem condition={mockCondition} expand={false} onExpand={onExpand} />);
     fireEvent.click(screen.getByText('Blinded'));
     expect(onExpand).toHaveBeenCalledWith(true);
-  });
 
-  it('collapses when clicked again', () => {
-    const onExpand = vi.fn();
-    render(<ConditionItem condition={mockCondition} expand={true} onExpand={onExpand} />);
+    rerender(<ConditionItem condition={mockCondition} expand={true} onExpand={onExpand} />);
     fireEvent.click(screen.getByText('Blinded'));
     expect(onExpand).toHaveBeenCalledWith(false);
   });
 
-  it('renders description html content', () => {
-    render(<ConditionItem condition={mockCondition} expand={true} />);
-    expect(renderHtmlContent).toHaveBeenCalledWith('<p>A blinded creature cannot see.</p>');
-  });
-
-  it('handles condition without desc', () => {
-    const conditionNoDesc = { index: 'charmed', name: 'Charmed' };
-    render(<ConditionItem condition={conditionNoDesc} expand={true} />);
+  it('renders a condition without a description', () => {
+    render(<ConditionItem condition={{ index: 'charmed', name: 'Charmed' }} expand={true} />);
     expect(screen.getByText('Charmed')).toBeInTheDocument();
   });
 
-  // Keyboard-toggle contract (run-48 backlog fix): the whole-header variant of
-  // the shared cardToggleProps pattern on the simplest lane.
-  describe('keyboard toggle contract', () => {
-    const header = () => screen.getByText('Blinded').closest('[role="button"]');
+  it('keyboard toggle contract: header owns the toggle and Enter reports the inverted state', () => {
+    // cardToggleProps itself is locked in utils/cardToggleProps.test.jsx; this
+    // verifies the wiring: ConditionItem's whole-header variant spreads it, and
+    // the keydown path reports a boolean (not the forwarded event).
+    const onExpand = vi.fn();
+    render(<ConditionItem condition={mockCondition} expand={false} onExpand={onExpand} />);
 
-    const pressKey = (key) => {
-      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
-      // act()-wrapped: React 19 does not flush state updates outside act.
-      act(() => {
-        header().dispatchEvent(event);
-      });
-      return event;
-    };
+    const header = screen.getByText('Blinded').closest('[role="button"]');
+    expect(header).toHaveAttribute('tabindex', '0');
+    expect(header).toHaveAttribute('aria-expanded', 'false');
 
-    it('header is a focusable button with aria-expanded tracking the expand prop', () => {
-      const { rerender } = render(<ConditionItem condition={mockCondition} expand={false} />);
-      expect(header()).toHaveAttribute('role', 'button');
-      expect(header()).toHaveAttribute('tabindex', '0');
-      expect(header()).toHaveAttribute('aria-expanded', 'false');
-
-      rerender(<ConditionItem condition={mockCondition} expand={true} />);
-      expect(header()).toHaveAttribute('aria-expanded', 'true');
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    // act()-wrapped: React 19 does not flush state updates outside act.
+    act(() => {
+      header.dispatchEvent(event);
     });
 
-    it('Enter toggles expansion (onExpand with the inverted state)', () => {
-      const onExpand = vi.fn();
-      render(<ConditionItem condition={mockCondition} expand={false} onExpand={onExpand} />);
+    expect(event.defaultPrevented).toBe(true);
+    expect(onExpand).toHaveBeenCalledWith(true);
+  });
 
-      pressKey('Enter');
+  // Regression (F8 class, 2026-12-13 wave 1): onExpand is optional — the parent
+  // notification must never throw when the prop is omitted. ConditionItem is
+  // fully controlled (isExpanded = expand prop — the rules-lane family shape
+  // shared with AbilityScore/Feat/RaceItem), so with the prop omitted both
+  // header toggle paths (mouse click and the shared cardToggleProps keyboard
+  // contract) are silent no-ops: the card stays collapsed and expansion remains
+  // parent-driven. Pre-fix this threw TypeError: onExpand is not a function.
+  it('does not throw on click or keyboard with no onExpand prop; card stays collapsed (controlled)', () => {
+    render(<ConditionItem condition={mockCondition} expand={false} />);
+    const toggle = screen.getByText('Blinded').closest('[role="button"]');
 
-      expect(onExpand).toHaveBeenCalledWith(true);
-    });
+    expect(() => fireEvent.click(toggle)).not.toThrow();
+    expect(screen.queryByText('A blinded creature cannot see.')).not.toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
-    it('Space toggles too and prevents the page scroll', () => {
-      const onExpand = vi.fn();
-      render(<ConditionItem condition={mockCondition} expand={true} onExpand={onExpand} />);
-
-      const event = pressKey(' ');
-
-      expect(event.defaultPrevented).toBe(true);
-      expect(onExpand).toHaveBeenCalledWith(false);
-    });
-
-    it('other keys are inert', () => {
-      const onExpand = vi.fn();
-      render(<ConditionItem condition={mockCondition} expand={false} onExpand={onExpand} />);
-
-      const event = pressKey('Escape');
-
-      expect(event.defaultPrevented).toBe(false);
-      expect(onExpand).not.toHaveBeenCalled();
-    });
+    expect(() => fireEvent.keyDown(toggle, { key: 'Enter' })).not.toThrow();
+    expect(screen.queryByText('A blinded creature cannot see.')).not.toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 });

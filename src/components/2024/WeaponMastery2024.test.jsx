@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -23,67 +24,38 @@ import { useWeaponMastery2024 } from '../../data/dataService';
 const renderWithRouter = (component) =>
     render(<MemoryRouter initialEntries={['/2024/rules/weapon-mastery']}>{component}</MemoryRouter>);
 
+// Coverage lives in the sibling files, not here:
+//  - loading + fetch-error states: WeaponMastery2024.dataError.test.jsx
+//    (its branch-order test locks the loading text on the same early return)
+//  - ?index= deep-link scroll: WeaponMastery2024.deepLinkScroll.test.jsx
+//  - banner visibility (5e shows / 2024 hides / switch action):
+//    common/Only2024ContentNotice.test.jsx — the lane renders the notice
+//    unconditionally, so only its wiring/placement is lane-specific.
 describe('WeaponMastery2024', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mockRuleVersionState.ruleVersion = '5e';
     });
 
-    it('shows loading state when data is loading', () => {
-        useWeaponMastery2024.mockReturnValue({ 
-            data: null, 
-            loading: true 
-        });
-        
-        renderWithRouter(<WeaponMastery2024 />);
-        expect(screen.getByText('Loading weapon masteries...')).toBeInTheDocument();
-    });
-
-    it('renders weapon list when data loads', () => {
+    it('renders every weapon name and description from the loaded roster', () => {
         const weaponsData = [
-            { name: 'Vex', description: 'When you hit a creature with this weapon...' },
-            { name: 'Push', description: 'When you hit a creature with this weapon...' },
-        ];
-        
-        useWeaponMastery2024.mockReturnValue({ 
-            data: weaponsData, 
-            loading: false 
-        });
-        
-        renderWithRouter(<WeaponMastery2024 />);
-        expect(screen.getByText('Vex')).toBeInTheDocument();
-        expect(screen.getByText('Push')).toBeInTheDocument();
-    });
-
-    it('renders weapon descriptions', () => {
-        const weaponsData = [
-            { name: 'Vex', description: 'When you hit a creature with this weapon...' },
-        ];
-        
-        useWeaponMastery2024.mockReturnValue({ 
-            data: weaponsData, 
-            loading: false 
-        });
-        
-        renderWithRouter(<WeaponMastery2024 />);
-        expect(screen.getByText('When you hit a creature with this weapon...')).toBeInTheDocument();
-    });
-
-    it('renders multiple weapons', () => {
-        const weaponsData = [
-            { name: 'Vex', description: 'Description 1' },
-            { name: 'Push', description: 'Description 2' },
-            { name: 'Slow', description: 'Description 3' },
+            { name: 'Vex', description: 'Advantage on the next attack roll.' },
+            { name: 'Push', description: 'Push a creature up to 10 feet away.' },
+            { name: 'Slow', description: "Subtract the damage roll from the target's Speed." },
         ];
 
-        useWeaponMastery2024.mockReturnValue({ 
-            data: weaponsData, 
-            loading: false 
+        useWeaponMastery2024.mockReturnValue({
+            data: weaponsData,
+            loading: false
         });
-        
+
         renderWithRouter(<WeaponMastery2024 />);
-        const weaponItems = document.querySelectorAll('.weapon-mastery-item');
-        expect(weaponItems).toHaveLength(3);
+
+        expect(document.querySelectorAll('.weapon-mastery-item')).toHaveLength(3);
+        weaponsData.forEach((weapon) => {
+            expect(screen.getByText(weapon.name)).toBeInTheDocument();
+            expect(screen.getByText(weapon.description)).toBeInTheDocument();
+        });
     });
 
     // The DOM id must be slugify(name) — the repo-wide convention for name-keyed
@@ -92,7 +64,7 @@ describe('WeaponMastery2024', () => {
     // mastery names are single-word (raw === slugified), so the multi-word entry
     // is the discriminating case: 'Great Cleave' -> 'great-cleave' fails under
     // the pre-fix id={weapon.name}.
-    it('keys each entry on its slugified name — a valid whitespace-free HTML id', () => {
+    it('keys each entry on its slugified name — valid whitespace-free id, display name verbatim', () => {
         const weaponsData = [
             { name: 'Cleave', description: 'Description 1' },
             { name: 'Graze', description: 'Description 2' },
@@ -108,23 +80,11 @@ describe('WeaponMastery2024', () => {
         const ids = [...container.querySelectorAll('.weapon-mastery-item')].map((el) => el.id);
         expect(ids).toEqual(['cleave', 'graze', 'great-cleave']);
         ids.forEach((id) => expect(id).not.toMatch(/\s/));
-    });
 
-    // A slugified multi-word id must resolve via getElementById (exact,
-    // case-sensitive) AND via a PLAIN CSS selector — no CSS.escape needed.
-    it('resolves a multi-word slug via getElementById, display name preserved', () => {
-        const weaponsData = [
-            { name: 'Great Cleave', description: 'Description 1' },
-        ];
-
-        useWeaponMastery2024.mockReturnValue({
-            data: weaponsData,
-            loading: false
-        });
-
-        const { container } = renderWithRouter(<WeaponMastery2024 />);
+        // A slugified multi-word id must resolve via getElementById (exact,
+        // case-sensitive — the API scrollIntoView uses) AND via a PLAIN CSS
+        // selector — no CSS.escape needed.
         const byId = document.getElementById('great-cleave');
-        expect(byId).not.toBeNull();
         expect(byId).toBe(container.querySelector('#great-cleave'));
         expect(byId).toHaveClass('weapon-mastery-item');
         // The display name still renders verbatim — only the id is slugified.
@@ -155,34 +115,7 @@ describe('WeaponMastery2024', () => {
             & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('shows the 2024-only banner when the rule version is 5e', () => {
-        useWeaponMastery2024.mockReturnValue({
-            data: [{ name: 'Cleave', description: 'Description 1' }],
-            loading: false
-        });
-
-        renderWithRouter(<WeaponMastery2024 />);
-
-        const notice = screen.getByTestId('only-2024-content-notice');
-        expect(notice).toHaveTextContent('2024 rules');
-    });
-
-    it('hides the 2024-only banner when the rule version is 2024', () => {
-        mockRuleVersionState.ruleVersion = '2024';
-        useWeaponMastery2024.mockReturnValue({
-            data: [{ name: 'Cleave', description: 'Description 1' }],
-            loading: false
-        });
-
-        renderWithRouter(<WeaponMastery2024 />);
-
-        expect(screen.queryByTestId('only-2024-content-notice')).toBeNull();
-        // Page content still renders without the banner.
-        expect(screen.getByRole('heading', { level: 1, name: 'Weapon Mastery' })).toBeInTheDocument();
-        expect(screen.getByText('Cleave')).toBeInTheDocument();
-    });
-
-    it('renders the 2024-only banner above the page header', () => {
+    it('includes the 2024-only banner above the page header', () => {
         useWeaponMastery2024.mockReturnValue({
             data: [{ name: 'Cleave', description: 'Description 1' }],
             loading: false
@@ -192,6 +125,7 @@ describe('WeaponMastery2024', () => {
 
         // Document-order lock (jsdom has no geometry): the banner precedes the page-header.
         const notice = screen.getByTestId('only-2024-content-notice');
+        expect(notice).toHaveTextContent('2024 rules');
         const pageHeader = document.querySelector('.page-header');
         expect(notice.compareDocumentPosition(pageHeader)
             & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

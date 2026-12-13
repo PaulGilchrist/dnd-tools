@@ -1,14 +1,14 @@
 function WarlockStats({ class_specific }) {
     if (!class_specific) return null;
 
-    const hasMysticAracanum = (
+    const hasMysticArcanum = (
         class_specific.mystic_arcanum_level_6 > 0 || 
         class_specific.mystic_arcanum_level_7 > 0 || 
         class_specific.mystic_arcanum_level_8 > 0 || 
         class_specific.mystic_arcanum_level_9 > 0
     );
 
-    if (!class_specific.invocations_known && !hasMysticAracanum) return null;
+    if (!class_specific.invocations_known && !hasMysticArcanum) return null;
 
     return (
         <div>
@@ -18,7 +18,7 @@ function WarlockStats({ class_specific }) {
                 </div>
             )}
 
-            {hasMysticAracanum && (
+            {hasMysticArcanum && (
                 <div>
                     <b>Mystic Arcanum:</b><br />
                     {class_specific.mystic_arcanum_level_6 > 0 && (

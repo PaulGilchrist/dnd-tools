@@ -11,7 +11,6 @@
     /* Backgrounds */
     --background-color-main: #000;
     --background-color-body: #111;
-    --background-color-header: #232;
     --background-color-header-inner: #202320;
     --background-color-card: #222;
     --background-color-card-hover: #2a2a2a;
@@ -40,7 +39,6 @@
     --background-color-point-cost: #333;
     --background-color-level-count: #1a4a1a;
     --background-color-level-count-exceeded: #4a1a1a;
-    --background-color-item-tag-more: #665500;
     --background-color-checkbox: #333;
 
     /* Text */
@@ -112,7 +110,6 @@
     /* Shadows */
     --shadow-color: rgba(0, 0, 0, 0.3);
     --shadow-focus: rgba(76, 175, 80, 0.5);
-    --shadow_selected: rgba(76, 175, 80, 0.4);
 
     color-scheme: light dark;
     font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;

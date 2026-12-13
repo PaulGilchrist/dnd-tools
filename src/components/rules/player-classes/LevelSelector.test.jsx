@@ -1,10 +1,7 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import LevelSelector from './LevelSelector';
-
-vi.mock('../../../data/utils', () => ({
-    scrollIntoView: vi.fn(),
-}));
 
 describe('LevelSelector', () => {
     const mockPlayerClass = {
@@ -21,10 +18,13 @@ describe('LevelSelector', () => {
         vi.clearAllMocks();
     });
 
-    it('returns null when playerClass is not provided', () => {
+    it.each([
+        ['no playerClass', null],
+        ['a playerClass without class_levels', {}],
+    ])('renders nothing given %s', (_label, playerClass) => {
         const { container } = render(
             <LevelSelector
-                playerClass={null}
+                playerClass={playerClass}
                 shownLevel={1}
                 onShowLevel={onShowLevel}
             />
@@ -32,31 +32,7 @@ describe('LevelSelector', () => {
         expect(container.firstChild).toBeNull();
     });
 
-    it('returns null when class_levels is not present', () => {
-        const { container } = render(
-            <LevelSelector
-                playerClass={{}}
-                shownLevel={1}
-                onShowLevel={onShowLevel}
-            />
-        );
-        expect(container.firstChild).toBeNull();
-    });
-
-    it('displays level buttons', () => {
-        render(
-            <LevelSelector
-                playerClass={mockPlayerClass}
-                shownLevel={1}
-                onShowLevel={onShowLevel}
-            />
-        );
-        expect(screen.getByText('1')).toBeInTheDocument();
-        expect(screen.getByText('2')).toBeInTheDocument();
-        expect(screen.getByText('3')).toBeInTheDocument();
-    });
-
-    it('shows "Choose Level" text', () => {
+    it('renders the Choose Level heading with a button per level', () => {
         render(
             <LevelSelector
                 playerClass={mockPlayerClass}
@@ -65,9 +41,12 @@ describe('LevelSelector', () => {
             />
         );
         expect(screen.getByText('Choose Level')).toBeInTheDocument();
+        ['1', '2', '3'].forEach((level) => {
+            expect(screen.getByText(level)).toBeInTheDocument();
+        });
     });
 
-    it('highlights the selected level', () => {
+    it('marks only the shown level active', () => {
         render(
             <LevelSelector
                 playerClass={mockPlayerClass}
@@ -75,11 +54,13 @@ describe('LevelSelector', () => {
                 onShowLevel={onShowLevel}
             />
         );
-        const level2Button = screen.getByText('2');
-        expect(level2Button).toHaveClass('active');
+        // `active` is the styled selection state (.btn-outline-primary.active in index.css).
+        expect(screen.getByText('2')).toHaveClass('active');
+        expect(screen.getByText('1')).not.toHaveClass('active');
+        expect(screen.getByText('3')).not.toHaveClass('active');
     });
 
-    it('calls onShowLevel when a level button is clicked', () => {
+    it('reports the clicked level via onShowLevel', () => {
         render(
             <LevelSelector
                 playerClass={mockPlayerClass}
@@ -87,8 +68,7 @@ describe('LevelSelector', () => {
                 onShowLevel={onShowLevel}
             />
         );
-        const level3Button = screen.getByText('3');
-        level3Button.click();
+        screen.getByText('3').click();
         expect(onShowLevel).toHaveBeenCalledWith(3);
     });
 });

@@ -1,14 +1,17 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import Monster2024 from './Monster2024';
 
 vi.mock('../../common/MonsterCard', () => ({
-    default: vi.fn(({ monster, cardType, expand, version }) => (
+    default: vi.fn(({ monster, cardType, expand, onExpand, onBookmarkChange }) => (
         <div data-testid="monster-card">
             <span data-testid="card-type">{cardType}</span>
             <span data-testid="card-expand">{String(expand)}</span>
-            <span data-testid="card-version">{version}</span>
             <span data-testid="card-name">{monster?.name}</span>
+            <span data-testid="card-normalized">{String(monster?.normalized)}</span>
+            <button data-testid="expand-btn" onClick={onExpand}>expand</button>
+            <button data-testid="bookmark-btn" onClick={() => onBookmarkChange(true)}>bookmark</button>
         </div>
     )),
 }));
@@ -38,55 +41,42 @@ describe('Monster2024', () => {
         vi.clearAllMocks();
     });
 
-    it('returns null when monster is not provided', () => {
-        const { container } = render(<Monster2024 monster={null} />);
+    it.each([
+        ['null', null],
+        ['undefined', undefined],
+    ])('renders nothing when monster is %s', (_label, monster) => {
+        const { container } = render(<Monster2024 monster={monster} />);
         expect(container.firstChild).toBeNull();
     });
 
-    it('returns null when monster is undefined', () => {
-        const { container } = render(<Monster2024 monster={undefined} />);
-        expect(container.firstChild).toBeNull();
-    });
-
-    it('normalizes monster data using normalizeMonster2024', () => {
+    it('normalizes the raw monster data before passing it to MonsterCard', () => {
         const monster = createMonster();
         render(<Monster2024 monster={monster} />);
         expect(normalizeMonster2024).toHaveBeenCalledWith(monster);
-    });
-
-    it('passes normalized monster to MonsterCard', () => {
-        const monster = createMonster();
-        render(<Monster2024 monster={monster} />);
         expect(screen.getByTestId('card-name')).toHaveTextContent('Goblin');
+        expect(screen.getByTestId('card-normalized')).toHaveTextContent('true');
     });
 
-    it('defaults cardType to outer', () => {
+    it('defaults cardType to "outer"', () => {
         render(<Monster2024 monster={createMonster()} />);
         expect(screen.getByTestId('card-type')).toHaveTextContent('outer');
     });
 
-    it('passes cardType to MonsterCard', () => {
-        render(<Monster2024 monster={createMonster()} cardType="inner" />);
+    it('forwards cardType, expand, and callbacks to MonsterCard', () => {
+        render(
+            <Monster2024
+                monster={createMonster()}
+                cardType="inner"
+                expand={true}
+                onExpand={mockOnExpand}
+                onBookmarkChange={mockOnBookmarkChange}
+            />
+        );
         expect(screen.getByTestId('card-type')).toHaveTextContent('inner');
-    });
-
-    it('passes version 2024 to MonsterCard', () => {
-        render(<Monster2024 monster={createMonster()} />);
-        expect(screen.getByTestId('card-version')).toHaveTextContent('2024');
-    });
-
-    it('passes expand prop to MonsterCard', () => {
-        render(<Monster2024 monster={createMonster()} expand={true} />);
         expect(screen.getByTestId('card-expand')).toHaveTextContent('true');
-    });
-
-    it('passes onExpand callback to MonsterCard', () => {
-        render(<Monster2024 monster={createMonster()} onExpand={mockOnExpand} />);
-        expect(screen.getByTestId('monster-card')).toBeInTheDocument();
-    });
-
-    it('passes onBookmarkChange callback to MonsterCard', () => {
-        render(<Monster2024 monster={createMonster()} onBookmarkChange={mockOnBookmarkChange} />);
-        expect(screen.getByTestId('monster-card')).toBeInTheDocument();
+        fireEvent.click(screen.getByTestId('expand-btn'));
+        expect(mockOnExpand).toHaveBeenCalledTimes(1);
+        fireEvent.click(screen.getByTestId('bookmark-btn'));
+        expect(mockOnBookmarkChange).toHaveBeenCalledWith(true);
     });
 });

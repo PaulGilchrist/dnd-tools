@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, useSearchParams, useNavigate } from 'react-router-dom';
@@ -160,6 +161,11 @@ describe('Spells — Back navigation re-applies the URL filter', () => {
     expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
     expect(screen.queryByTestId('spell-acid-splash')).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    // The typing persists like any filter change ...
+    expect(setLocalStorageItem).toHaveBeenCalledWith('spellFilter', expect.objectContaining({ name: 'fire' }));
+    // ... while the stale URL param stays put (typing never rewrites the URL,
+    // and the re-apply effect never re-fires on an unchanged location).
+    expect(urlParams().get('name')).toBe('zzqxqq');
   });
 
   // Idempotency lock for the equality bail-out: the mount load already
@@ -170,5 +176,6 @@ describe('Spells — Back navigation re-applies the URL filter', () => {
 
     const writes = setLocalStorageItem.mock.calls.filter(([key]) => key === 'spellFilter');
     expect(writes).toHaveLength(1); // the mount-time save effect, once
+    expect(writes[0][1]).toEqual(expect.objectContaining({ name: 'zzqxqq' }));
   });
 });

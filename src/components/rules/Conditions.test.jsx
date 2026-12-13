@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -22,14 +23,13 @@ vi.mock('../../context/RuleVersionContext', () => ({
 }));
 
 vi.mock('./ConditionItem', () => ({
-  default: vi.fn(({ condition, expand, onExpand, ruleVersion }) => (
+  default: vi.fn(({ condition, expand, onExpand }) => (
     // id + active class mirror the real ConditionItem card contract: the card
     // element carries id={condition.index} and toggles .active with expand —
     // the list wrapper must not duplicate the id (id-uniqueness regression
     // lock, docs/test-setup-playbook.md).
     <div id={condition?.index} className={expand ? 'card active' : 'card'} data-testid={`condition-${condition?.index}`}>
       <span>{condition?.name}</span>
-      <span data-testid="rule-version">{ruleVersion}</span>
       <button onClick={() => onExpand(!expand)}>Toggle</button>
     </div>
   )),
@@ -46,6 +46,9 @@ describe('Conditions', () => {
     useConditionsState.data = [];
     useConditionsState.loading = false;
     vi.clearAllMocks();
+    // clearAllMocks keeps return values — re-pin the default so the 2024
+    // override in the ruleVersion test can't leak into later tests.
+    mockUseRuleVersion.mockReturnValue({ ruleVersion: '5e' });
   });
 
   const renderWithRouter = (component) =>
@@ -57,28 +60,24 @@ describe('Conditions', () => {
     expect(screen.getByText('Loading conditions...')).toBeInTheDocument();
   });
 
-  it('renders page header', async () => {
+  it('renders page header and description', async () => {
     await act(async () => {
       useConditionsState.data = mockConditions;
       renderWithRouter(<Conditions />);
     });
-    expect(screen.getByText('Conditions')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Conditions' })).toBeInTheDocument();
+    expect(screen.getByText(/A condition is a temporary game state/)).toBeInTheDocument();
   });
 
-  it('renders all conditions that match ruleVersion', async () => {
+  it('renders only the conditions matching the current ruleVersion', async () => {
     await act(async () => {
       useConditionsState.data = mockConditions;
       renderWithRouter(<Conditions />);
     });
+    // ruleVersion '5e': matching conditions render, the 2024-only one is
+    // filtered out (condition.rules && condition.rules !== ruleVersion).
     expect(screen.getByText('Blinded')).toBeInTheDocument();
     expect(screen.getByText('Charmed')).toBeInTheDocument();
-  });
-
-  it('filters out conditions that do not match ruleVersion', async () => {
-    await act(async () => {
-      useConditionsState.data = mockConditions;
-      renderWithRouter(<Conditions />);
-    });
     expect(screen.queryByText('Exhaustion')).not.toBeInTheDocument();
   });
 
@@ -96,48 +95,26 @@ describe('Conditions', () => {
     expect(document.querySelectorAll('#charmed')).toHaveLength(1);
   });
 
-  it('expands the toggled condition card — .card.active carries the condition index', async () => {
+  it('expand toggle writes the URL and activates the card; toggling off deactivates it', async () => {
     await act(async () => {
       useConditionsState.data = [{ index: 'blinded', name: 'Blinded' }];
       renderWithRouter(<Conditions />);
     });
-    fireEvent.click(screen.getByText('Toggle'));
     // Cross-lane-safe expansion read (docs/test-setup-playbook.md): find the
     // expanded card via .card.active and read the id OFF it — never
     // getElementById(index) + classList, which the wrapper id used to shadow.
+    expect(document.querySelector('.card.active')).toBeNull();
+
+    fireEvent.click(screen.getByText('Toggle'));
     const activeCard = document.querySelector('.card.active');
     expect(activeCard).not.toBeNull();
     expect(activeCard.id).toBe('blinded');
+
+    fireEvent.click(screen.getByText('Toggle'));
+    expect(document.querySelector('.card.active')).toBeNull();
   });
 
-  it('passes ruleVersion to ConditionItem', async () => {
-    await act(async () => {
-      useConditionsState.data = mockConditions;
-      renderWithRouter(<Conditions />);
-    });
-    const ruleVersions = screen.getAllByTestId('rule-version');
-    ruleVersions.forEach((el) => expect(el.textContent).toBe('5e'));
-  });
-
-  it('handles expand when ConditionItem toggles', async () => {
-    await act(async () => {
-      useConditionsState.data = mockConditions;
-      renderWithRouter(<Conditions />);
-    });
-    const toggleButtons = screen.getAllByText('Toggle');
-    fireEvent.click(toggleButtons[0]);
-    expect(screen.getAllByTestId('condition-blinded').length).toBeGreaterThan(0);
-  });
-
-  it('shows page description', async () => {
-    await act(async () => {
-      useConditionsState.data = mockConditions;
-      renderWithRouter(<Conditions />);
-    });
-    expect(screen.getByText(/A condition is a temporary game state/)).toBeInTheDocument();
-  });
-
-  it('handles URL index parameter', async () => {
+  it('URL ?index parameter scrolls to the card and expands it on load', async () => {
     // Make requestAnimationFrame run its callback synchronously so the
     // scroll effect fires within the act() flush
     const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
@@ -157,70 +134,31 @@ describe('Conditions', () => {
     // scrollIntoView is mocked at module level (see vi.mock above); doMock
     // inside the test has no effect since the module is already loaded
     expect(scrollIntoView).toHaveBeenCalledWith('blinded');
+    // The same URL param drives shownCard → expand={shownCard === index}.
+    expect(document.querySelector('.card.active')?.id).toBe('blinded');
     rafSpy.mockRestore();
   });
 
-  it('handles missing conditions data gracefully', async () => {
+  it('filters by ruleVersion 2024 and shows conditions without a rules property', async () => {
+    mockUseRuleVersion.mockReturnValue({ ruleVersion: '2024' });
+    await act(async () => {
+      // 'daze' has no rules property — the falsy branch must default to shown.
+      useConditionsState.data = [...mockConditions, { index: 'daze', name: 'Dazed' }];
+      renderWithRouter(<Conditions />);
+    });
+    expect(screen.getByText('Exhaustion')).toBeInTheDocument();
+    expect(screen.queryByText('Blinded')).not.toBeInTheDocument();
+    expect(screen.getByText('Dazed')).toBeInTheDocument();
+  });
+
+  it('renders gracefully when conditions data is missing', async () => {
     await act(async () => {
       useConditionsState.data = null;
       renderWithRouter(<Conditions />);
     });
-    // Should not crash, just render empty list
-    expect(screen.getByText('Conditions')).toBeInTheDocument();
-  });
-
-  it('handles empty conditions array', async () => {
-    await act(async () => {
-      useConditionsState.data = [];
-      renderWithRouter(<Conditions />);
-    });
-    expect(screen.getByText('Conditions')).toBeInTheDocument();
-  });
-
-  it('renders conditions without rules property (default to 5e)', async () => {
-    const conditionsWithoutRules = [
-      { index: 'blinded', name: 'Blinded' },
-      { index: 'charmed', name: 'Charmed' },
-    ];
-    
-    await act(async () => {
-      useConditionsState.data = conditionsWithoutRules;
-      renderWithRouter(<Conditions />);
-    });
-    
-    expect(screen.getByText('Blinded')).toBeInTheDocument();
-    expect(screen.getByText('Charmed')).toBeInTheDocument();
-  });
-
-  it('handles ruleVersion 2024', async () => {
-    mockUseRuleVersion.mockReturnValue({ ruleVersion: '2024' });
-    
-    await act(async () => {
-      useConditionsState.data = mockConditions;
-      renderWithRouter(<Conditions />);
-    });
-    
-    // Should show Exhaustion (which has rules: '2024')
-    expect(screen.getByText('Exhaustion')).toBeInTheDocument();
-    // Should not show 5e conditions
+    // Optional chaining on the fetch result: header still renders, no cards,
+    // no crash (the empty-array case hits the identical render path).
+    expect(screen.getByRole('heading', { name: 'Conditions' })).toBeInTheDocument();
     expect(screen.queryByText('Blinded')).not.toBeInTheDocument();
-  });
-
-  it('collapses card when expand is toggled off', async () => {
-    mockUseRuleVersion.mockReturnValue({ ruleVersion: '5e' });
-    
-    await act(async () => {
-      useConditionsState.data = mockConditions;
-      renderWithRouter(<Conditions />);
-    });
-    
-    const toggleButtons = screen.getAllByText('Toggle');
-    // Expand
-    fireEvent.click(toggleButtons[0]);
-    // Collapse
-    fireEvent.click(toggleButtons[0]);
-    
-    // Should still show the condition
-    expect(screen.getByText('Blinded')).toBeInTheDocument();
   });
 });

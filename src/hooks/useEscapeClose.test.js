@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, fireEvent } from '@testing-library/react';
 
@@ -8,58 +9,44 @@ import { useEscapeClose } from './useEscapeClose';
 // shared hook contract; the consumer-level locks live in Locations.test.jsx
 // and MonsterCard.test.jsx.
 describe('useEscapeClose', () => {
-    it('calls onClose on Escape while active', () => {
-        const onClose = vi.fn();
-        renderHook(() => useEscapeClose(true, onClose));
-
-        fireEvent.keyDown(document, { key: 'Escape' });
-
-        expect(onClose).toHaveBeenCalledTimes(1);
-    });
-
-    it('ignores keys other than Escape', () => {
+    it('fires onClose on Escape and only Escape, while active', () => {
         const onClose = vi.fn();
         renderHook(() => useEscapeClose(true, onClose));
 
         fireEvent.keyDown(document, { key: 'Enter' });
         fireEvent.keyDown(document, { key: 'a' });
-
         expect(onClose).not.toHaveBeenCalled();
-    });
-
-    it('is a no-op while inactive — Escape never reaches onClose', () => {
-        const onClose = vi.fn();
-        renderHook(() => useEscapeClose(false, onClose));
 
         fireEvent.keyDown(document, { key: 'Escape' });
-
-        expect(onClose).not.toHaveBeenCalled();
+        expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('stops listening once deactivated', () => {
+    it('attaches the listener only while active: no-op inactive, live on reactivation, silent after deactivation', () => {
         const onClose = vi.fn();
         const { rerender } = renderHook(
             ({ active }) => useEscapeClose(active, onClose),
-            { initialProps: { active: true } }
+            { initialProps: { active: false } }
         );
+
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(onClose).not.toHaveBeenCalled();
+
+        rerender({ active: true });
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(onClose).toHaveBeenCalledTimes(1);
 
         rerender({ active: false });
         fireEvent.keyDown(document, { key: 'Escape' });
-
-        expect(onClose).not.toHaveBeenCalled();
+        expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('removes the document listener on unmount', () => {
+    it('stops responding to Escape after unmount', () => {
         const onClose = vi.fn();
-        const removeSpy = vi.spyOn(document, 'removeEventListener');
         const { unmount } = renderHook(() => useEscapeClose(true, onClose));
 
         unmount();
-
-        expect(removeSpy).toHaveBeenCalledWith('keydown', expect.any(Function));
-        // The removed listener no longer fires.
         fireEvent.keyDown(document, { key: 'Escape' });
+
         expect(onClose).not.toHaveBeenCalled();
-        removeSpy.mockRestore();
     });
 });

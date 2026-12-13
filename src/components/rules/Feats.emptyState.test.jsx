@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -6,13 +7,20 @@ import { RuleVersionProvider } from '../../context/RuleVersionContext';
 
 // Genuine-zero-match empty state (bug-feats-lane-silent-empty-state): the 2024
 // feats lane previously rendered a SILENT empty list — no message, no Reset.
+// Scope of this file: the empty state's positive path (zero match renders it)
+// and its recovery path (Reset restores, re-renders, and PERSISTS). Neighbouring
+// guards live in sibling files and are NOT re-tested here: loading message
+// (Feats.test.jsx), fetch-failure error state (Feats.dataError.test.jsx),
+// 5e passthrough rendering (Feats.test.jsx), hidden-deep-link suppression
+// (Feats.hiddenDeepLink.test.jsx), the EmptyFilterState component itself
+// (common/EmptyFilterState.test.jsx).
+//
 // Mock setup mirrors EquipmentItems.emptyState.test.jsx (closest sibling: same
-// explicit write-through persistence) and Feats.test.jsx (useVersionedData /
-// dataServiceCore / card mocks). The in-memory store routes through the mocked
-// storage functions, so the Reset button's write-through is asserted against
-// the PERSISTED value — the write-through handler is this lane's persistence
-// path (the mount-time effect is a convergence safety net, not the reset
-// path).
+// explicit write-through persistence). The in-memory store routes through the
+// mocked storage functions, so the Reset button's write-through is asserted
+// against the PERSISTED value — the write-through handler is this lane's
+// persistence path (the mount-time effect is a convergence safety net, not the
+// reset path).
 const useVersionedDataState = { data: [], loading: false };
 
 // importOriginal + spread: useVersionGatedDeepLinkTarget also imports
@@ -88,10 +96,6 @@ const mockFeats2024 = [
     { name: 'Actor', type: 'General Feat' },
     { name: 'Alert', type: 'General Feat' },
 ];
-const mockFeats5e = [
-    { index: 'alert', name: 'Alert' },
-    { index: 'great-weapon-master', name: 'Great Weapon Master' },
-];
 
 // Mirrors Feats.jsx's module-private DEFAULT_FEAT_FILTER.
 const DEFAULT_FEAT_FILTER = { name: '', type: 'All', repeatable: 'All', minLevel: 0, abilityScore: 'All' };
@@ -114,7 +118,8 @@ describe('Feats — genuine-zero-match empty state (2024)', () => {
     });
 
     it('renders the shared empty state (message + Reset) when the name filter excludes everything', () => {
-        // The repro value: a typed name that matches no feat.
+        // The repro value: a typed name that matches no feat. Also proves the
+        // predicate excludes — zero cards alongside the message.
         localStorageModule.__getMockStore().featFilter2024 = { ...DEFAULT_FEAT_FILTER, name: 'zzzq' };
 
         render(wrap(<Feats />));
@@ -125,7 +130,7 @@ describe('Feats — genuine-zero-match empty state (2024)', () => {
         expect(count2024Cards()).toBe(0);
     });
 
-    it('Reset restores the defaults, re-renders the list, and PERSISTS the reset (write-through)', () => {
+    it('Reset restores the defaults, re-renders the list without the empty state, and PERSISTS the reset (write-through)', () => {
         // The real-world stale value from the bug report: a persisted
         // name:"All" is not a wildcard — no 2024 feat name contains "all".
         localStorageModule.__getMockStore().featFilter2024 = { ...DEFAULT_FEAT_FILTER, name: 'All' };
@@ -135,7 +140,8 @@ describe('Feats — genuine-zero-match empty state (2024)', () => {
 
         fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
 
-        // The list re-renders fully and the empty state is gone.
+        // The list re-renders fully and the empty state is gone — this is also
+        // the negative guard: matching items never show the empty state.
         expect(count2024Cards()).toBe(2);
         expect(screen.getByTestId('feat2024-Actor')).toBeInTheDocument();
         expect(screen.getByTestId('feat2024-Alert')).toBeInTheDocument();
@@ -144,46 +150,5 @@ describe('Feats — genuine-zero-match empty state (2024)', () => {
         // — the reset must land in the store, or a reload resurrects the
         // zero-match filter.
         expect(localStorageModule.__getMockStore().featFilter2024).toEqual(DEFAULT_FEAT_FILTER);
-    });
-
-    it('renders no empty state when the filter matches items', () => {
-        localStorageModule.__getMockStore().featFilter2024 = { ...DEFAULT_FEAT_FILTER, name: 'Act' };
-
-        render(wrap(<Feats />));
-
-        expect(screen.getByTestId('feat2024-Actor')).toBeInTheDocument();
-        expect(screen.queryByTestId('feat2024-Alert')).not.toBeInTheDocument();
-        expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    });
-
-    it('a failed fetch (data null) does NOT show the filter-empty state', () => {
-        // The lane has no error state of its own; a failed fetch must keep
-        // the pre-existing silent UI rather than blame the filters
-        // (EmptyFilterState contract: loaded data with zero matches only).
-        useVersionedDataState.data = null;
-
-        render(wrap(<Feats />));
-
-        expect(screen.queryByRole('status')).not.toBeInTheDocument();
-        expect(screen.queryByText(/No feats match your filters/)).not.toBeInTheDocument();
-    });
-
-    it('renders no empty state while loading', () => {
-        useVersionedDataState.loading = true;
-
-        render(wrap(<Feats />));
-
-        expect(screen.getByText('Loading feats...')).toBeInTheDocument();
-        expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    });
-
-    it('renders no empty state under 5e — the feats filter UI (and its empty state) is 2024-only', () => {
-        localStorageModule.__getMockStore().ruleVersion = '5e';
-        useVersionedDataState.data = mockFeats5e;
-
-        render(wrap(<Feats />));
-
-        expect(screen.getByTestId('feat-alert')).toBeInTheDocument();
-        expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
 });

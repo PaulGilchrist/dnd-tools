@@ -12,10 +12,8 @@ import { MAX_NAME_LENGTH } from '../../utils/filterName';
  */
 function SpellFilter({ filter, onFilterChange }) {
     const handleChange = (field, value) => {
-        if (onFilterChange) {
-            onFilterChange({ ...filter, [field]: value });
-           }
-       };
+        onFilterChange({ ...filter, [field]: value });
+    };
 
     return (
            <form className="filter-form" onSubmit={(e) => e.preventDefault()}>

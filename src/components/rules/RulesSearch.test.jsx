@@ -1,7 +1,15 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import RulesSearch from './RulesSearch';
+
+// Component-level behavior locks for the rules search lane. Matching and
+// highlighting are unit-tested in ruleSearchUtils.test.js and
+// RuleSearchItem.test.jsx; keyboard shortcuts (↑↓ / Alt+J/K / Escape) are
+// locked in RulesSearch.shortcuts.test.jsx. This file covers only the
+// mouse/URL-driven scroll contracts, the match counter, and the zero-match
+// feedback gates.
 
 const mockRules = [
     {
@@ -101,6 +109,14 @@ describe('RulesSearch', () => {
             </MemoryRouter>
         );
 
+    const searchFor = (value) =>
+        fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
+            target: { value }
+        });
+
+    const counterText = () =>
+        document.querySelector('.match-count-display').textContent.trim();
+
     describe('deep-link scroll (?index=)', () => {
         it('scrolls to the linked rule on a cold-load deep link', () => {
             renderRulesSearch(['/rules/general?index=special-types-of-movement']);
@@ -117,16 +133,11 @@ describe('RulesSearch', () => {
             expect(window.scrollTo).toHaveBeenCalledWith({ top: 311, behavior: 'smooth' });
         });
 
-        it('does not scroll on load when there is no index param', () => {
-            renderRulesSearch();
-
-            act(() => {});
-
-            expect(window.scrollTo).not.toHaveBeenCalled();
-        });
-
-        it('does not scroll for an index that matches no rule', () => {
-            renderRulesSearch(['/rules/general?index=not-a-real-rule']);
+        it.each([
+            ['no index param', '/rules/general'],
+            ['an index that matches no rule', '/rules/general?index=not-a-real-rule']
+        ])('does not scroll on load (%s)', (_label, entry) => {
+            renderRulesSearch([entry]);
 
             act(() => {
                 if (rafCallback) rafCallback(0);
@@ -136,10 +147,18 @@ describe('RulesSearch', () => {
         });
     });
 
+    // Regression (bug-rules-general-match-nav-mark-below-fold): match nav used
+    // to scroll to the SECTION's top, so a match deep inside a tall section
+    // left its <mark> below the fold with no visible cue. Nav must target the
+    // highlighted mark itself (browser find-in-page behavior) — but the
+    // click-to-anchor / deep-link path keeps its section-top landing contract.
     describe('click-to-anchor', () => {
-        it('scrolls to a rule when its item is clicked', () => {
+        it('lands on the element top, not the highlighted mark, even when a mark renders', () => {
             renderRulesSearch();
-            stubGeometry('special-types-of-movement');
+            searchFor('burrowing');
+
+            // Tall section: element top at docY 500, its mark 763px lower
+            stubGeometry('special-types-of-movement', { elementTop: 500, markTop: 1263 });
 
             // Clicking the item navigates to /rules/general?index=<rule>,
             // which must then scroll the item into view
@@ -150,44 +169,23 @@ describe('RulesSearch', () => {
                 rafCallback(0);
             });
 
+            // 500 (element doc top) - 61 (navbar) - 128 (sticky header)
             expect(window.scrollTo).toHaveBeenCalledWith({ top: 311, behavior: 'smooth' });
+            // NOT the mark (1263 - 61 - 128 = 1074)
+            expect(window.scrollTo).not.toHaveBeenCalledWith({ top: 1074, behavior: 'smooth' });
         });
     });
 
-    describe('match navigation regression', () => {
-        it('still scrolls to the current match via the ▼ button', () => {
-            renderRulesSearch();
-
-            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
-                target: { value: 'burrowing' }
-            });
-
-            stubGeometry('special-types-of-movement');
-
-            // ▼ (next match): single match wraps to itself and scrolls to it
-            const buttons = document.querySelectorAll('.rules-navigation button');
-            fireEvent.click(buttons[1]);
-
-            expect(window.scrollTo).toHaveBeenCalledWith({ top: 311, behavior: 'smooth' });
-        });
-    });
-
-    // Regression (bug-rules-general-match-nav-mark-below-fold): match nav used
-    // to scroll to the SECTION's top, so a match deep inside a tall section
-    // left its <mark> below the fold with no visible cue. Nav must target the
-    // highlighted mark itself (browser find-in-page behavior).
     describe('match navigation scroll target (mark vs section top)', () => {
-        it('scrolls to the highlighted mark deep inside a tall section', () => {
+        it('▼ scrolls to the highlighted mark deep inside a tall section', () => {
             renderRulesSearch();
-
-            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
-                target: { value: 'burrowing' }
-            });
+            searchFor('burrowing');
 
             // Tall section: element top at docY 500, its mark 763px lower
             // (the real #vision-and-light layout from the bug report)
             stubGeometry('special-types-of-movement', { elementTop: 500, markTop: 1263 });
 
+            // ▼ (next match): single match wraps to itself and scrolls to it
             const buttons = document.querySelectorAll('.rules-navigation button');
             fireEvent.click(buttons[1]);
 
@@ -197,15 +195,13 @@ describe('RulesSearch', () => {
             expect(window.scrollTo).not.toHaveBeenCalledWith({ top: 311, behavior: 'smooth' });
         });
 
-        it('falls back to the element top when the match has no rendered mark', () => {
+        it('▼ falls back to the element top when the match has no rendered mark', () => {
             renderRulesSearch();
 
             // "saving throw" matches rolling-for-half-damage through its
             // TAG-STRIPPED description, but the raw HTML never contains the
             // phrase, so no <mark> renders for it
-            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
-                target: { value: 'saving throw' }
-            });
+            searchFor('saving throw');
             expect(
                 document.querySelector('#rolling-for-half-damage mark.search-highlight')
             ).toBeNull();
@@ -218,234 +214,103 @@ describe('RulesSearch', () => {
             // 500 (element doc top) - 61 (navbar) - 128 (sticky header)
             expect(window.scrollTo).toHaveBeenCalledWith({ top: 311, behavior: 'smooth' });
         });
-
-        it('click-to-anchor still lands on the element top even when marks render', () => {
-            renderRulesSearch();
-
-            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
-                target: { value: 'burrowing' }
-            });
-
-            stubGeometry('special-types-of-movement', { elementTop: 500, markTop: 1263 });
-
-            // Clicking the item navigates to ?index= — the deep-link path's
-            // documented contract is the section-top landing, not the mark
-            fireEvent.click(document.getElementById('special-types-of-movement'));
-
-            expect(rafCallback).toBeDefined();
-            act(() => {
-                rafCallback(0);
-            });
-
-            expect(window.scrollTo).toHaveBeenCalledWith({ top: 311, behavior: 'smooth' });
-            expect(window.scrollTo).not.toHaveBeenCalledWith({ top: 1074, behavior: 'smooth' });
-        });
     });
 
-    describe('match dedupe regression (name+desc overlap)', () => {
-        it('counts an item once when BOTH its name and description contain the query', () => {
+    // Regression (match dedupe, name+desc overlap): the old code pushed a name
+    // match AND a desc match for the same item, inflating the counter to
+    // "1 / 2" and giving ▼ a phantom duplicate stop. (findRuleMatches dedupe
+    // itself is unit-tested in ruleSearchUtils.test.js; this locks the
+    // component wiring and the no-phantom-stop navigation behavior.)
+    describe('match dedupe (name+desc overlap)', () => {
+        it('counts an item once and never stops twice on it', () => {
             renderRulesSearch();
 
             // "fly" appears in the "Flying Movement" rule's name AND description
-            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
-                target: { value: 'fly' }
-            });
+            searchFor('fly');
+            expect(counterText()).toBe('1 / 1');
 
-            // Must be "1 / 1" — the old code pushed a name match AND a desc
-            // match for the same item, inflating this to "1 / 2"
-            expect(document.querySelector('.match-count-display').textContent.trim()).toBe('1 / 1');
-        });
-
-        it('▼ never visits a phantom duplicate stop for the same item', () => {
-            renderRulesSearch();
-
-            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
-                target: { value: 'fly' }
-            });
-
-            const buttons = document.querySelectorAll('.rules-navigation button');
             // With a single distinct match, ▼ stays on stop 1 of 1 (wraps to itself)
+            const buttons = document.querySelectorAll('.rules-navigation button');
             fireEvent.click(buttons[1]);
-            expect(document.querySelector('.match-count-display').textContent.trim()).toBe('1 / 1');
+            expect(counterText()).toBe('1 / 1');
             fireEvent.click(buttons[1]);
-            expect(document.querySelector('.match-count-display').textContent.trim()).toBe('1 / 1');
+            expect(counterText()).toBe('1 / 1');
         });
     });
 
     // Regression (duplicate match counters, 2026-12-10): the sticky bar used
-    // to render TWO counters with identical info — .match-counter ("X of N",
-    // inside the input wrapper) AND .match-count-display ("X / N", inside the
-    // ▲▼ nav row). The nav-row one is the more discoverable; the input-wrapper
-    // counter and its CSS were removed. Lock the single-counter contract.
+    // to render TWO counters with identical info — .match-counter ("X of N")
+    // AND .match-count-display ("X / N"). The input-wrapper counter was
+    // removed; lock the single-counter contract and its live updates.
     describe('single match counter', () => {
-        it('renders exactly one counter (.match-count-display, none .match-counter) with a query active', () => {
+        it('renders exactly one counter (no legacy .match-counter) and updates live via ▼', () => {
             renderRulesSearch();
-
-            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
-                target: { value: 'movement' }
-            });
+            searchFor('movement');
 
             expect(document.querySelectorAll('.match-count-display')).toHaveLength(1);
             expect(document.querySelector('.match-counter')).toBeNull();
-        });
-
-        it('the surviving counter updates live when navigating matches via the ▼ button', () => {
-            renderRulesSearch();
-
-            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
-                target: { value: 'movement' }
-            });
-            expect(document.querySelector('.match-count-display').textContent.trim()).toBe('1 / 3');
+            expect(counterText()).toBe('1 / 3');
 
             stubGeometry('special-types-of-movement');
             const buttons = document.querySelectorAll('.rules-navigation button');
             fireEvent.click(buttons[1]);
 
-            expect(document.querySelector('.match-count-display').textContent.trim()).toBe('2 / 3');
-        });
-
-        it('clearing the query via Escape removes the counter from the DOM', () => {
-            renderRulesSearch();
-
-            const input = screen.getByPlaceholderText('Search all rules...');
-            fireEvent.change(input, { target: { value: 'movement' } });
-            expect(document.querySelector('.match-count-display')).not.toBeNull();
-
-            fireEvent.keyDown(input, { key: 'Escape' });
-
-            expect(input.value).toBe('');
-            expect(document.querySelector('.match-count-display')).toBeNull();
-            expect(document.querySelector('.match-counter')).toBeNull();
+            expect(counterText()).toBe('2 / 3');
         });
     });
 
-    // Zero-match feedback (2026-12-10 run 9 backlog): a non-empty query that
-    // matches nothing rendered no feedback in the sticky bar — the 54 sections
-    // just sat unhighlighted, indistinguishable from "search not working".
-    // The bar now shows "No matches" (the command palette's empty-state copy)
-    // inside .rules-search-container, gated on the TRIMMED query so empty and
-    // whitespace-only queries stay silent. Mutually exclusive with the
-    // ▲▼ nav row (matches.length > 0), keeping one feedback element per state.
-    describe('zero-match feedback ("No matches" indicator)', () => {
-        const typeQuery = (value) => {
-            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
-                target: { value }
-            });
-        };
-
-        it('renders "No matches" inside the sticky search container for a zero-match query', () => {
+    // Zero-match feedback (2026-12-10): a non-empty query that matches nothing
+    // rendered no feedback — the sections just sat unhighlighted,
+    // indistinguishable from "search not working". The sticky bar now shows
+    // "No matches" and the flow bottom a "No rules found matching …" state.
+    // Both gates key on the TRIMMED query (trimmedSearch), so empty and
+    // whitespace-only queries stay silent lane-wide, and the indicator is
+    // mutually exclusive with the ▲▼ nav row (matches.length > 0).
+    // (Escape-clearing is locked in RulesSearch.shortcuts.test.jsx; the
+    // feedback removal after clearing is a consequence of the same gate.)
+    describe('zero-match feedback', () => {
+        it('shows the sticky-bar indicator and the bottom empty state for a genuine zero-match query — and nothing else', () => {
             renderRulesSearch();
-            typeQuery('zzqxnotarule');
+            searchFor('zzqxnotarule');
 
             const indicator = document.querySelector('.rules-search-no-matches');
             expect(indicator).not.toBeNull();
             expect(indicator.textContent).toBe('No matches');
-            // Inside the sticky bar itself — not buried below the 54-section flow
+            // Inside the sticky bar itself — not buried below the flow
             expect(indicator.closest('.rules-search-container')).not.toBeNull();
-        });
-
-        it('zero-match state renders no counter and no highlight marks', () => {
-            renderRulesSearch();
-            typeQuery('zzqxnotarule');
-
-            expect(document.querySelector('.match-count-display')).toBeNull();
-            expect(document.querySelectorAll('mark.search-highlight')).toHaveLength(0);
-        });
-
-        it('is absent when the query has matches — the single counter shows instead', () => {
-            renderRulesSearch();
-            typeQuery('movement');
-
-            expect(document.querySelector('.rules-search-no-matches')).toBeNull();
-            expect(document.querySelectorAll('.match-count-display')).toHaveLength(1);
-        });
-
-        it('is absent for an empty query', () => {
-            renderRulesSearch();
-
-            expect(document.querySelector('.rules-search-no-matches')).toBeNull();
-        });
-
-        it('is absent for a whitespace-only query', () => {
-            renderRulesSearch();
-            typeQuery('   ');
-
-            expect(document.querySelector('.rules-search-no-matches')).toBeNull();
-            // Whitespace trims to no matches — but expresses no query, so the
-            // bar stays silent and no counter/marks appear either
-            expect(document.querySelector('.match-count-display')).toBeNull();
-            expect(document.querySelectorAll('mark.search-highlight')).toHaveLength(0);
-        });
-
-        it('live transition: a matching query after a zero-match query swaps the indicator for the counter', () => {
-            renderRulesSearch();
-            const input = screen.getByPlaceholderText('Search all rules...');
-
-            typeQuery('zzqxnotarule');
-            expect(document.querySelector('.rules-search-no-matches')).not.toBeNull();
-
-            fireEvent.change(input, { target: { value: 'movement' } });
-
-            expect(document.querySelector('.rules-search-no-matches')).toBeNull();
-            expect(document.querySelector('.match-count-display')).not.toBeNull();
-        });
-
-        it('clearing the query via Escape removes the indicator', () => {
-            renderRulesSearch();
-            const input = screen.getByPlaceholderText('Search all rules...');
-
-            typeQuery('zzqxnotarule');
-            expect(document.querySelector('.rules-search-no-matches')).not.toBeNull();
-
-            fireEvent.keyDown(input, { key: 'Escape' });
-
-            expect(input.value).toBe('');
-            expect(document.querySelector('.rules-search-no-matches')).toBeNull();
-        });
-    });
-
-    // Regression (bug-rules-general-whitespace-query-bottom-empty-state): the
-    // bottom "No rules found matching …" empty state was gated on the RAW
-    // query's truthiness while the sticky-bar indicator above had already been
-    // gated on the TRIMMED query — a whitespace-only query rendered a false
-    // blame message (`No rules found matching "   "`) while the bar stayed
-    // silent. Both gates now key on one trimmed source of truth
-    // (trimmedSearch), so a whitespace-only query stays silent lane-wide.
-    describe('bottom empty state (.empty-search-results)', () => {
-        const typeQuery = (value) => {
-            fireEvent.change(screen.getByPlaceholderText('Search all rules...'), {
-                target: { value }
-            });
-        };
-
-        it('is absent for a whitespace-only query (spaces and tab)', () => {
-            renderRulesSearch();
-
-            typeQuery('   ');
-            expect(document.querySelector('.empty-search-results')).toBeNull();
-            // Lane-wide silence: the sticky-bar indicator stays absent too
-            expect(document.querySelector('.rules-search-no-matches')).toBeNull();
-
-            typeQuery('\t');
-            expect(document.querySelector('.empty-search-results')).toBeNull();
-            expect(document.querySelector('.rules-search-no-matches')).toBeNull();
-        });
-
-        it('is absent for an empty query', () => {
-            renderRulesSearch();
-
-            expect(document.querySelector('.empty-search-results')).toBeNull();
-        });
-
-        it('still renders for a genuine zero-match query, alongside the bar indicator', () => {
-            renderRulesSearch();
-            typeQuery('zzqxnotarule');
 
             const emptyState = document.querySelector('.empty-search-results');
             expect(emptyState).not.toBeNull();
             expect(emptyState.textContent).toBe('No rules found matching "zzqxnotarule"');
-            // Both feedback surfaces agree on a real zero-match query
+
+            // Feedback is mutually exclusive with the match counter/nav row
+            expect(document.querySelector('.match-count-display')).toBeNull();
+            expect(document.querySelectorAll('mark.search-highlight')).toHaveLength(0);
+        });
+
+        it.each([
+            ['empty', ''],
+            ['whitespace-only', '   '],
+            ['tab-only', '\t']
+        ])('stays silent lane-wide for a %s query', (_label, value) => {
+            renderRulesSearch();
+            searchFor(value);
+
+            expect(document.querySelector('.rules-search-no-matches')).toBeNull();
+            expect(document.querySelector('.empty-search-results')).toBeNull();
+            expect(document.querySelector('.match-count-display')).toBeNull();
+            expect(document.querySelectorAll('mark.search-highlight')).toHaveLength(0);
+        });
+
+        it('swaps the indicator for the counter when a matching query replaces a zero-match one', () => {
+            renderRulesSearch();
+            searchFor('zzqxnotarule');
             expect(document.querySelector('.rules-search-no-matches')).not.toBeNull();
+
+            searchFor('movement');
+
+            expect(document.querySelector('.rules-search-no-matches')).toBeNull();
+            expect(document.querySelector('.match-count-display')).not.toBeNull();
         });
     });
 

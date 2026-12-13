@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import { getPrerequisites, classHasSpellcasting, stripOptionCategory } from './classUtils';
 
@@ -46,17 +47,62 @@ describe('stripOptionCategory', () => {
         expect(stripOptionCategory(['Pact of the Blade', 'Pact of the Chain'])).toEqual(['Pact of the Blade', 'Pact of the Chain']);
     });
 
-    it('returns an empty array for non-array input', () => {
+    it('is safe on malformed input: non-array yields [], non-string entries pass through', () => {
         expect(stripOptionCategory(undefined)).toEqual([]);
         expect(stripOptionCategory('nope')).toEqual([]);
-    });
-
-    it('passes non-string entries through', () => {
         expect(stripOptionCategory([null, 5])).toEqual([null, 5]);
     });
 });
 
 describe('getPrerequisites', () => {
+    it('renders a feature prerequisite from the real {index, name, type} data shape', () => {
+        // Exact on-disk shape from public/data/classes.json (subclasses[*].spells[*].prerequisites):
+        // {index, name, type} with NO `feature` key — the old prerequisite.feature.substring(14)
+        // crashed here with "Cannot read properties of undefined (reading 'substring')".
+        expect(getPrerequisites([{
+            index: 'circle-of-the-land-arctic',
+            type: 'feature',
+            name: 'Circle of the Land: Arctic',
+        }])).toBe('feature Circle of the Land: Arctic');
+    });
+
+    it('drops a feature prerequisite that has no name instead of crashing', () => {
+        expect(getPrerequisites([{ type: 'feature' }])).toBe('');
+    });
+
+    it('renders a spell prerequisite from the {index, name, type} shape', () => {
+        // Hypothetical shape: no spell-type prerequisites exist on disk yet (feature.prerequisites
+        // is never populated either), so this mirrors the 5e API's {index, name, type} convention
+        // rather than an observed file. The old body prerequisite.spell.substring(12) would
+        // crash on the real shape; case 'Spell' was also mis-capitalized and unreachable.
+        expect(getPrerequisites([{
+            index: 'flaming-sphere',
+            type: 'spell',
+            name: 'Flaming Sphere',
+        }])).toBe('spell Flaming Sphere');
+    });
+
+    it('drops a spell prerequisite that has no name instead of crashing', () => {
+        expect(getPrerequisites([{ type: 'spell' }])).toBe('');
+    });
+
+    it('renders a proficiency prerequisite from the {index, name, type} shape', () => {
+        // Hypothetical shape: no proficiency-type prerequisites exist on disk yet (prerequisites
+        // in public/data/classes.json are level/feature only), so this mirrors the 5e API's
+        // {index, name, type} convention rather than an observed file. The old body
+        // prerequisite.proficiency.substring(19) hardcoded a prefix offset into a fabricated
+        // 'proficiency:...' string; on any real shape it produced garbage (or crashed).
+        expect(getPrerequisites([{
+            index: 'martial-weapons',
+            type: 'proficiency',
+            name: 'Martial Weapons',
+        }])).toBe('proficiency Martial Weapons');
+    });
+
+    it('drops a proficiency prerequisite that has no name instead of crashing', () => {
+        expect(getPrerequisites([{ type: 'proficiency' }])).toBe('');
+    });
+
     it('drops level prerequisites (they render as nothing)', () => {
         expect(getPrerequisites([{ type: 'level', index: 'cleric-1', name: 'Cleric 1' }])).toBe('');
     });

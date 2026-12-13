@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -6,6 +7,13 @@ import Races from './Races';
 import { fetchAndCache } from '../../data/dataServiceCore';
 import { scrollIntoView } from '../../data/utils';
 
+// Race-tier coverage for the Races lane. Delegated to sibling files (do NOT
+// duplicate here):
+//  • loading/error branches + retry — Races.dataError.test.jsx
+//  • deep-link case/version insensitivity + toggle URL round-trip —
+//    Races.deepLink.test.jsx
+//  • subrace-tier deep links, 5e wrapper-id uniqueness, unresolvable ?index=
+//    silent no-op, storage-silent mount — Races.subraceDeepLink.test.jsx
 const useVersionedDataState = { data: [], loading: false };
 const mockRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
 
@@ -35,16 +43,14 @@ vi.mock('../../data/utils', () => ({
 // No utils/localStorage mock: the lane no longer touches storage at all (the
 // vestigial racesFilter mount-seed write was deleted — nothing ever read it
 // back), so the old full-replacement mock with its invented RACES_FILTER key
-// (the tautological anti-pattern docs/test-setup-playbook.md flags) is gone.
-// The "never a raw localStorage write" lock below asserts against the REAL
-// jsdom localStorage instead of a mock's call log.
+// is gone. The "never a raw localStorage write" lock below asserts against
+// the REAL jsdom localStorage instead of a mock's call log.
 
 vi.mock('./RaceItem', () => ({
   default: vi.fn(({ race, expand, onExpand }) => (
     // id + active class mirror the real RaceItem card contract: the card
     // element carries id={race.index} and toggles .active with expand — the
-    // 5e list wrapper must not duplicate the id (id-uniqueness regression
-    // lock, docs/test-setup-playbook.md).
+    // 5e list wrapper must not duplicate the id.
     <div id={race?.index} className={expand ? 'card active' : 'card'} data-testid={`race-${race?.index}`}>
       <span>{race?.name}</span>
       <button onClick={() => onExpand(!expand)}>Toggle</button>
@@ -55,8 +61,7 @@ vi.mock('./RaceItem', () => ({
 // Async factory: the card id must come from the REAL slugifyRaceName (not a
 // hand-rolled lowercase/replace clone — docs/test-setup-playbook.md: never
 // mock constant logic with invented values). id + active class mirror the
-// real RaceItem2024 card contract: the card carries id={slugifyRaceName(name)}
-// and toggles .active with expand. (The 2024 list wrapper carries the RAW
+// real RaceItem2024 card contract. (The 2024 list wrapper carries the RAW
 // display name — a different string, so no id duplication.)
 vi.mock('../2024/rules/races/RaceItem2024', async () => {
   const { slugifyRaceName } = await import('../../utils/raceUtils');
@@ -87,58 +92,14 @@ describe('Races', () => {
     vi.clearAllMocks();
   });
 
-  const renderWithRouter = (component) =>
-    render(<MemoryRouter>{component}</MemoryRouter>);
-
-  it('shows loading message when loading', () => {
-    useVersionedDataState.loading = true;
-    renderWithRouter(<Races />);
-    expect(screen.getByText('Loading races...')).toBeInTheDocument();
-  });
-
-  it('renders page header', async () => {
+  it('renders the page header and every race card', async () => {
     await act(async () => {
       useVersionedDataState.data = mockRaces;
-      renderWithRouter(<Races />);
+      render(<MemoryRouter><Races /></MemoryRouter>);
     });
-    expect(screen.getByText('Races')).toBeInTheDocument();
-  });
-
-  it('renders all races', async () => {
-    await act(async () => {
-      useVersionedDataState.data = mockRaces;
-      renderWithRouter(<Races />);
-    });
+    expect(screen.getByRole('heading', { name: 'Races' })).toBeInTheDocument();
     expect(screen.getByTestId('race-hill-dwarf')).toBeInTheDocument();
     expect(screen.getByTestId('race-mountain-dwarf')).toBeInTheDocument();
-  });
-
-  it('renders each race index exactly once as a DOM id under 5e (card carries it; wrapper must not duplicate)', async () => {
-    await act(async () => {
-      useVersionedDataState.data = mockRaces;
-      renderWithRouter(<Races />);
-    });
-    // Regression lock: the 5e list wrapper used to carry id={race.index},
-    // identical to the card's own id (duplicate nested DOM ids — invalid
-    // HTML; the same class d83b305 cleaned in spells/monsters/equipment).
-    // Only the card carries the id now, so each index must appear exactly
-    // once — re-adding a wrapper id flips the count to 2 and fails.
-    expect(document.querySelectorAll('#hill-dwarf')).toHaveLength(1);
-    expect(document.querySelectorAll('#mountain-dwarf')).toHaveLength(1);
-  });
-
-  it('expands the toggled race card — .card.active carries the race index', async () => {
-    await act(async () => {
-      useVersionedDataState.data = mockRaces;
-      renderWithRouter(<Races />);
-    });
-    fireEvent.click(screen.getAllByText('Toggle')[0]);
-    // Cross-lane-safe expansion read (docs/test-setup-playbook.md): find the
-    // expanded card via .card.active and read the id OFF it — never
-    // getElementById(index) + classList, which the wrapper id used to shadow.
-    const activeCard = document.querySelector('.card.active');
-    expect(activeCard).not.toBeNull();
-    expect(activeCard.id).toBe('hill-dwarf');
   });
 });
 
@@ -150,8 +111,9 @@ describe('Races', () => {
 // RuleVersionContext setter (never a raw localStorage write). The races lane
 // adds a twist the other lanes don't have: 2024 races carry no `index` field
 // and key on the slugified name, so the hook's matcher handles BOTH keying
-// schemes (see useVersionGatedDeepLinkTarget.test.js).
-describe('Races — version-gated deep-link notice', () => {
+// schemes (see useVersionGatedDeepLinkTarget.test.js). Subrace-tier notices
+// live in Races.subraceDeepLink.test.jsx.
+describe('Races — version-gated deep-link notice (race tier)', () => {
   // Real data shapes: 5e races carry an `index`; 2024/races.json entries have
   // none and key on the slugified name.
   const halfElf = { index: 'half-elf', name: 'Half-Elf' };       // 5e-only
@@ -176,54 +138,51 @@ describe('Races — version-gated deep-link notice', () => {
     fetchAndCache.mockImplementation(() => Promise.resolve([]));
   });
 
-  it('renders a version-aware notice for a 5e-only race under 2024', async () => {
-    mockRuleVersionState.ruleVersion = '2024';
-    useVersionedDataState.data = [aasimar, dragonborn2024]; // 2024 dataset — no Half-Elf
+  // Both directions of the asymmetric rosters, and both keying schemes: the
+  // 5e-only lookup matches race.index; the 2024-only lookup matches the
+  // slugified name (no index field).
+  it.each([
+    {
+      label: 'a 5e-only race under 2024',
+      version: '2024',
+      data: [aasimar, dragonborn2024], // 2024 dataset — no Half-Elf
+      param: 'half-elf',
+      fetchKey: 'races',
+      sibling: [halfElf],
+      raceName: 'Half-Elf',
+      contentVersion: '5e',
+    },
+    {
+      label: 'a 2024-only race under 5e (name slug, no index field)',
+      version: '5e',
+      data: [halfElf, dragonborn5e], // 5e dataset — no Aasimar
+      param: 'aasimar',
+      fetchKey: 'races2024',
+      sibling: [aasimar],
+      raceName: 'Aasimar',
+      contentVersion: '2024',
+    },
+  ])('renders a version-aware notice for $label', async ({
+    version, data, param, fetchKey, sibling, raceName, contentVersion,
+  }) => {
+    mockRuleVersionState.ruleVersion = version;
+    useVersionedDataState.data = data;
     fetchAndCache.mockImplementation((key) =>
-      Promise.resolve(key === 'races' ? [halfElf] : []));
+      Promise.resolve(key === fetchKey ? sibling : []));
 
-    render(racesElement('/rules/races?index=half-elf'));
+    render(racesElement(`/rules/races?index=${param}`));
 
     const notice = await screen.findByTestId('version-gated-content-notice');
-    expect(notice).toHaveTextContent('Half-Elf');
-    expect(notice).toHaveTextContent('5e rules');
-    expect(notice).toHaveTextContent('The app is set to 2024');
-    expect(screen.getByTestId('version-gated-switch')).toHaveTextContent('Switch to 5e');
+    expect(notice).toHaveTextContent(raceName);
+    expect(notice).toHaveTextContent(`${contentVersion} rules`);
+    expect(notice).toHaveTextContent(`The app is set to ${version}`);
+    expect(screen.getByTestId('version-gated-switch')).toHaveTextContent(`Switch to ${contentVersion}`);
     // The target card cannot exist under the active version — the notice is
     // the only signal (previously a silent no-op).
-    expect(document.querySelector('#half-elf')).toBeNull();
+    expect(document.getElementById(param)).toBeNull();
   });
 
-  it('symmetrically: a 2024-only race under 5e gets 2024 wording — the sibling lookup matches the name slug with no index field', async () => {
-    useVersionedDataState.data = [halfElf, dragonborn5e]; // 5e dataset — no Aasimar
-    fetchAndCache.mockImplementation((key) =>
-      Promise.resolve(key === 'races2024' ? [aasimar] : []));
-
-    render(racesElement('/rules/races?index=aasimar'));
-
-    const notice = await screen.findByTestId('version-gated-content-notice');
-    expect(notice).toHaveTextContent('Aasimar');
-    expect(notice).toHaveTextContent('2024 rules');
-    expect(notice).toHaveTextContent('The app is set to 5e');
-    expect(screen.getByTestId('version-gated-switch')).toHaveTextContent('Switch to 2024');
-  });
-
-  it('switch action goes through the context setter — never a raw localStorage write', async () => {
-    useVersionedDataState.data = [halfElf, dragonborn5e];
-    fetchAndCache.mockImplementation(() => Promise.resolve([aasimar]));
-
-    render(racesElement('/rules/races?index=aasimar'));
-    await screen.findByTestId('version-gated-content-notice');
-
-    fireEvent.click(screen.getByTestId('version-gated-switch'));
-
-    expect(mockRuleVersionState.setRuleVersion).toHaveBeenCalledWith('2024');
-    // Real jsdom localStorage (no storage mock in this file): the switch must
-    // go through the context setter, never a raw write to the ruleVersion key.
-    expect(localStorage.getItem('ruleVersion')).toBeNull();
-  });
-
-  it('after the version swaps, the notice is gone, the target card renders expanded, and the lane scrolls to it', async () => {
+  it('switch action goes through the context setter (never a raw localStorage write), and after the swap the notice is gone and the target card renders expanded and scrolled to', async () => {
     useVersionedDataState.data = [halfElf, dragonborn5e]; // 5e dataset — no Aasimar
     fetchAndCache.mockImplementation(() => Promise.resolve([aasimar]));
 
@@ -232,6 +191,13 @@ describe('Races — version-gated deep-link notice', () => {
     // Drop any pre-switch calls: the 5e render never resolves the target, so
     // the lane's scroll effect stays silent until the post-switch remount.
     scrollIntoView.mockClear();
+
+    fireEvent.click(screen.getByTestId('version-gated-switch'));
+
+    // The switch must go through the context setter, never a raw write to the
+    // ruleVersion key (real jsdom localStorage — no storage mock in this file).
+    expect(mockRuleVersionState.setRuleVersion).toHaveBeenCalledWith('2024');
+    expect(localStorage.getItem('ruleVersion')).toBeNull();
 
     // Simulate the post-switch state: version + version-scoped data swapped.
     // The real app remounts the subtree on a version change (keyed
@@ -249,45 +215,38 @@ describe('Races — version-gated deep-link notice', () => {
     expect(activeCard.id).toBe('aasimar');
   });
 
-  it('renders no notice for an in-version name-keyed target under 2024 — no false-positive gated notice, no sibling fetch', async () => {
-    mockRuleVersionState.ruleVersion = '2024';
-    useVersionedDataState.data = [aasimar, dragonborn2024];
+  // Negative path, both keying schemes: a target that IS in the active version
+  // must not trigger the sibling fetch or a false-positive notice — an
+  // index-only matcher would find dragonborn in the 5e sibling and gate a race
+  // that is present.
+  it.each([
+    {
+      label: 'name-keyed target under 2024',
+      version: '2024',
+      data: [aasimar, dragonborn2024],
+      param: 'dragonborn',
+    },
+    {
+      label: 'index-keyed target under 5e',
+      version: '5e',
+      data: [halfElf, dragonborn5e],
+      param: 'half-elf',
+    },
+  ])('renders no notice for an in-version $label — no sibling fetch, card expands and scrolls', async ({
+    version, data, param,
+  }) => {
+    mockRuleVersionState.ruleVersion = version;
+    useVersionedDataState.data = data;
 
-    render(racesElement('/rules/races?index=dragonborn'));
+    render(racesElement(`/rules/races?index=${param}`));
 
     // The lane's own scroll effect proves the target resolved in the ACTIVE
-    // dataset via the name slug; the sibling lookup must never run — an
-    // index-only matcher would find dragonborn in the 5e sibling and render a
-    // notice for a race that IS in the active version.
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('dragonborn'));
+    // dataset.
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith(param));
     expect(fetchAndCache).not.toHaveBeenCalled();
     expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
     const activeCard = document.querySelector('.card.active');
     expect(activeCard).not.toBeNull();
-    expect(activeCard.id).toBe('dragonborn');
-  });
-
-  it('renders no notice for an in-version index-keyed target under 5e', async () => {
-    useVersionedDataState.data = [halfElf, dragonborn5e];
-
-    render(racesElement('/rules/races?index=half-elf'));
-
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('half-elf'));
-    expect(fetchAndCache).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
-    const activeCard = document.querySelector('.card.active');
-    expect(activeCard).not.toBeNull();
-    expect(activeCard.id).toBe('half-elf');
-  });
-
-  it('renders no notice when the target is absent from BOTH versions', async () => {
-    useVersionedDataState.data = [halfElf, dragonborn5e];
-    fetchAndCache.mockImplementation(() => Promise.resolve([aasimar]));
-
-    render(racesElement('/rules/races?index=nonexistent'));
-
-    // Let the sibling lookup settle before asserting silence.
-    await waitFor(() => expect(fetchAndCache).toHaveBeenCalled());
-    expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
+    expect(activeCard.id).toBe(param);
   });
 });

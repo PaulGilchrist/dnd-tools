@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, useSearchParams, useNavigate } from 'react-router-dom';
@@ -167,50 +168,56 @@ describe('EquipmentItems — Back/Forward expansion sync (URL is the source of t
         useWeaponProperties.mockReturnValue({ data: [], loading: false });
     });
 
-    // Acceptance criteria 1+3 verbatim: cold expanded → collapse → URL filter-
-    // only → Back re-lands the ?index= entry AND the card re-expands; the
-    // reverse leg (Forward to the param-less entry) collapses it.
-    it('Back collapses and Back again re-expands — the expansion follows ?index=, not a stale copy', () => {
-        render(wrap(['/equipment-items?index=longsword']));
+    // Acceptance criteria 1-3 in ONE history walk: the expansion always
+    // follows ?index= (the lane DERIVES shownCard from the URL via the shared
+    // cardIndexFromParams — no useState copy to diverge). Pre-fix the copy
+    // stayed expanded after Back onto a param-less entry with no ?index= in
+    // the address bar. The user-toggle collapse leg closes the loop (click →
+    // URL strip → derive → collapse); the URL-side merge/strip semantics are
+    // locked in EquipmentItems.shareUrl.test.jsx.
+    it('expansion follows ?index= across Back/Forward and a user collapse — the URL is the source of truth', () => {
+        // History: [?index=longsword, param-less, ?index=rope] — MemoryRouter
+        // starts at the LAST entry (the expanded one).
+        render(wrap([
+            '/equipment-items?index=longsword',
+            '/equipment-items',
+            '/equipment-items?index=rope',
+        ]));
 
-        // Cold deep link: the card is expanded (aria-expanded truthful).
-        expect(activeCardIds()).toEqual(['longsword']);
-        expect(screen.getByTestId('toggle-longsword')).toHaveAttribute('aria-expanded', 'true');
+        // Cold deep link: the target card is expanded (aria-expanded truthful).
+        expect(activeCardIds()).toEqual(['rope']);
+        expect(screen.getByTestId('toggle-rope')).toHaveAttribute('aria-expanded', 'true');
 
-        // Collapse: the URL strips ONLY ?index= and the card collapses.
-        fireEvent.click(screen.getByTestId('toggle-longsword'));
+        // Back onto the param-less entry: the card COLLAPSES (no ?index=).
+        fireEvent.click(screen.getByTestId('back'));
         expect(urlParams().toString()).toBe('');
         expect(activeCardIds()).toEqual([]);
 
-        // Back: the ?index= entry returns ...
+        // Back again: the ?index=longsword entry re-lands ...
         fireEvent.click(screen.getByTestId('back'));
         expect(urlParams().toString()).toBe('index=longsword');
-
-        // ... and the card RE-EXPANDS (pre-fix: the useState copy stayed
-        // expanded — the address bar and the visible expansion silently
-        // diverged with no ?index= in the URL).
+        // ... and the OTHER card expands from the URL alone.
         expect(activeCardIds()).toEqual(['longsword']);
-        expect(screen.getByTestId('toggle-longsword')).toHaveAttribute('aria-expanded', 'true');
-    });
 
-    // Acceptance criterion 2: Forward onto an ?index= entry expands the target.
-    it('Forward onto an ?index= entry expands the target card', () => {
-        // History: [filter-only entry, merged entry] — MemoryRouter starts at
-        // the LAST entry (the expanded one). The index target PASSES the
-        // filter (a filter-hidden target is the DeepLinkHiddenNotice
-        // scenario, locked elsewhere).
-        render(wrap(['/equipment-items?name=rope', '/equipment-items?name=rope&index=rope']));
-
+        // Forward onto the param-less entry collapses it again ...
+        fireEvent.click(screen.getByTestId('forward'));
+        expect(activeCardIds()).toEqual([]);
+        // ... and Forward onto an ?index= entry EXPANDS the target (criterion 2).
+        fireEvent.click(screen.getByTestId('forward'));
+        expect(urlParams().toString()).toBe('index=rope');
         expect(activeCardIds()).toEqual(['rope']);
 
-        // Back: the filter-only entry — the card collapses (no ?index=).
-        fireEvent.click(screen.getByTestId('back'));
-        expect(urlParams().toString()).toBe('name=rope');
+        // User-initiated collapse: the toggle strips ?index= and the card
+        // collapses (URL side locked in shareUrl.test.jsx).
+        fireEvent.click(screen.getByTestId('toggle-rope'));
+        expect(urlParams().toString()).toBe('');
         expect(activeCardIds()).toEqual([]);
 
-        // Forward: the ?index= entry returns ... and the card EXPANDS.
-        fireEvent.click(screen.getByTestId('forward'));
-        expect(urlParams().toString()).toBe('name=rope&index=rope');
+        // Back re-lands the ?index=rope entry the toggle pushed off ...
+        fireEvent.click(screen.getByTestId('back'));
+        expect(urlParams().toString()).toBe('index=rope');
+        // ... and the card RE-EXPANDS (pre-fix: the useState copy kept its
+        // own state — the address bar and the visible expansion diverged).
         expect(activeCardIds()).toEqual(['rope']);
         expect(screen.getByTestId('toggle-rope')).toHaveAttribute('aria-expanded', 'true');
     });
@@ -232,7 +239,11 @@ describe('EquipmentItems — Back/Forward expansion sync (URL is the source of t
 
         // The expansion is unchanged (already matching)...
         expect(activeCardIds()).toEqual(['longsword']);
-        // ...no re-scroll (the scroll effect is keyed on the index value,
+        // Give any re-scheduled scroll a chance to fire (jsdom rAF is
+        // timer-driven, ~16ms) before asserting the negative — a synchronous
+        // check would pass even if the effect re-ran and scheduled a re-scroll.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        // ... no re-scroll (the scroll effect is keyed on the index value,
         // which did not change), ...
         expect(scrollIntoView.mock.calls.length).toBe(scrollsAfterMount);
         // ...and no new storage writes (the convergence effect is compare-

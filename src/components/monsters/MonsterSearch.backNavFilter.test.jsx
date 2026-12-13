@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, useSearchParams, useNavigate } from 'react-router-dom';
@@ -8,9 +9,13 @@ import { MemoryRouter, useSearchParams, useNavigate } from 'react-router-dom';
 // useMonsterFilter useState initializer), so Reset-from-deep-link → Back left
 // the address bar asserting a filter the UI ignored (636-card defaults + empty
 // #name) until a manual reload. Mock setup mirrors MonsterSearch.shareUrl.
-// .test.jsx (REAL useMonsterFilter hook + store-backed localStorage); the
+// test.jsx (REAL useMonsterFilter hook + store-backed localStorage); the
 // FilterControls mock gains a Name input so the typed-filter guard test can
 // drive the real updateFilter path.
+//
+// Scope note: the re-apply hook's internals (equality bail-out, inert on
+// param-less URLs) are locked in src/hooks/useUrlFilterReapply.test.jsx —
+// this file covers only the LANE-level wiring of the hook.
 const useMonstersState = { data: [], loading: false, error: null, retry: vi.fn() };
 
 vi.mock('../../data/dataServiceHooks', () => ({
@@ -187,15 +192,5 @@ describe('MonsterSearch — Back navigation re-applies the URL filter', () => {
         // ... while the stale URL param stays put (typing never rewrites it,
         // and the re-apply effect never re-fires on an unchanged location).
         expect(urlParams().get('name')).toBe('zzqx');
-    });
-
-    // Idempotency lock for the equality bail-out: the mount load already
-    // applied the URL filter, so the effect must not re-set state — a second
-    // setFilter would re-run the hook's save effect and double the mount write.
-    it('a param-carrying mount applies the URL filter exactly once (equality bail-out — no churn)', () => {
-        render(laneElement('/monsters/search?name=zzqx'));
-
-        const writes = localStorageModule.setLocalStorageItem.mock.calls.filter(([key]) => key === 'monsterFilter');
-        expect(writes).toHaveLength(1); // the hook's mount-time save effect, once
     });
 });

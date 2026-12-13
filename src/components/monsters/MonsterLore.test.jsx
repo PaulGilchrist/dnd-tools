@@ -1,115 +1,80 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { RuleVersionProvider } from '../../context/RuleVersionContext';
 
-// Mutable state for mocking hooks
+// Core behavior contract for MonsterLore: type-group cards, expand/collapse
+// toggles, monster rendering, deep-link (?index=) expansion, and the page
+// heading. Sibling files own the other contracts:
+//   MonsterLore.urlSync.test.jsx   — ?index= URL sync (expand/collapse writes)
+//   MonsterLore.dataError.test.jsx — fetch-failure error state + retry
+//   MonsterLore.noFlash.test.jsx   — no transient group flash on data load
+// The dataError file already locks "loading renders while any fetch is in
+// flight"; this file locks the loading message per source flag.
+
+// Mutable state for mocking hooks (same pattern as the sibling files)
 const useMonstersState = { data: [], loading: false };
 const useMonsterTypesState = { data: [], loading: false };
 const useMonsterSubtypesState = { data: [], loading: false };
-const use2024SubtypesState = { data: [], loading: false };
 
 vi.mock('../../data/dataService', () => ({
-  getBaseUrl: vi.fn(() => ''),
-  useDataCache: vi.fn((key) => {
-    if (key === 'monsters') return useMonstersState;
-    if (key === 'monsterTypes') return useMonsterTypesState;
-    return { data: [], loading: false };
-  }),
-  useMonsters: vi.fn(() => useMonstersState),
-  useMonsterTypes: vi.fn(() => useMonsterTypesState),
-  useMonsterSubtypes: vi.fn(() => useMonsterSubtypesState),
-  use2024MonsterSubtypes: vi.fn(() => use2024SubtypesState),
-}));
-
-vi.mock('../../hooks/useVersionedData', () => ({
-  useVersionedData: vi.fn((entity) => {
-    if (entity === 'monsters') return useMonstersState;
-    if (entity === 'monsterTypes') return useMonsterTypesState;
-    return { data: [], loading: false };
-  }),
+    useMonsters: vi.fn(() => useMonstersState),
+    useMonsterTypes: vi.fn(() => useMonsterTypesState),
+    useMonsterSubtypes: vi.fn(() => useMonsterSubtypesState),
 }));
 
 vi.mock('../../data/utils', () => ({
-  scrollIntoView: vi.fn(),
+    scrollIntoView: vi.fn(),
 }));
-
-// No utils/localStorage mock needed: MonsterLore itself no longer touches
-// localStorage (the dead monsterLoreFilter seed was removed 2026-12-09). The
-// only remaining consumer in the render tree is RuleVersionContext, which
-// works against the real module under jsdom (empty storage -> '5e').
 
 vi.mock('../../utils/htmlUtils', () => ({
-  renderHtmlContent: vi.fn((html) => ({ __html: html })),
+    renderHtmlContent: vi.fn((html) => ({ __html: html })),
 }));
 
-vi.mock('./Monster', () => ({
-  default: vi.fn(({ monster, expand, onExpand }) => (
-          <div data-testid={`monster-${monster?.index}`}>
-              <span>{monster?.name}</span>
-              <button data-testid={`expand-monster-${monster?.index}`}
-                      onClick={() => onExpand(!expand)}
-                      aria-expanded={expand}>
-                  {expand ? 'Collapse' : 'Expand'}
-              </button>
-          </div>
-      )),
-}));
-
+// Monster2024 mock with an expand-button convention shared across this file's
+// tests: aria-expanded reflects the expand prop, the button toggles it.
 vi.mock('../2024/monsters/Monster2024', () => ({
-  default: vi.fn(({ monster, expand, onExpand }) => (
-          <div data-testid={`monster2024-${monster?.index}`}>
-              <span>{monster?.name}</span>
-              <button data-testid={`expand-monster2024-${monster?.index}`}
-                      onClick={() => onExpand(!expand)}
-                      aria-expanded={expand}>
-                  {expand ? 'Collapse' : 'Expand'}
-              </button>
-          </div>
-      )),
+    default: vi.fn(({ monster, expand, onExpand }) => (
+        <div data-testid={`monster2024-${monster?.index}`}>
+            <span>{monster?.name}</span>
+            <button data-testid={`expand-monster2024-${monster?.index}`}
+                    onClick={() => onExpand(!expand)}
+                    aria-expanded={expand}>
+                {expand ? 'Collapse' : 'Expand'}
+            </button>
+        </div>
+    )),
 }));
 
+// SubtypeCard mock surfaces the expansion props in the DOM (data-shown-card /
+// data-shown-monster) so deep-link assertions stay observable-behavior checks
+// instead of SubtypeCard.mock.calls introspection.
 vi.mock('../2024/monsters/SubtypeCard', () => ({
-  default: vi.fn(() => (
-          <div data-testid="subtype-card">
-              <div className="card w-100">
-                  <div className="card-header clickable">
-                      <div className="card-title">Subtype</div>
-                  </div>
-              </div>
-          </div>
-      )),
+    default: vi.fn(({ subtype, shownCard, shownMonster }) => (
+        <div data-testid={`subtype-card-${subtype?.index}`}
+             data-shown-card={shownCard || ''}
+             data-shown-monster={shownMonster || ''}>
+            {subtype?.name}
+        </div>
+    )),
 }));
 
 import MonsterLore from './MonsterLore';
-import Monster2024 from '../2024/monsters/Monster2024';
-import SubtypeCard from '../2024/monsters/SubtypeCard';
 import { scrollIntoView } from '../../data/utils';
 
 describe('MonsterLore', () => {
-    const mockMonsterTypes = [
-         {
-            index: 'aberration-entry',
-            name: 'Aberration',
-            description: '<p>Aberrations are strange creatures.</p>',
-            monsters: [],
-            book: 'Monster Manual',
-            page: 1,
-          },
-          {
-            index: 'beast-entry',
-            name: 'Beast',
-            description: '<p>Beasts are animals.</p>',
-            monsters: [],
-            book: 'Monster Manual',
-            page: 2,
-          },
-       ];
+    const renderWithRouter = (component, initialEntries = ['/']) =>
+        render(
+            <RuleVersionProvider>
+                <MemoryRouter initialEntries={initialEntries}>{component}</MemoryRouter>
+            </RuleVersionProvider>
+        );
 
-    const mockMonsters = [
-         { index: 'goblin', name: 'Goblin' },
-         { index: 'orc', name: 'Orc' },
-       ];
+    // The type-group header owns .card-title; scope clicks/asserts to it so
+    // body text (descriptions) can never collide with the header lookup.
+    const clickGroupHeader = (name) =>
+        fireEvent.click(screen.getByText(name, { selector: '.card-title' }).closest('.clickable'));
 
     beforeEach(() => {
         useMonstersState.data = [];
@@ -118,175 +83,84 @@ describe('MonsterLore', () => {
         useMonsterTypesState.loading = false;
         useMonsterSubtypesState.data = [];
         useMonsterSubtypesState.loading = false;
-        use2024SubtypesState.data = [];
-        use2024SubtypesState.loading = false;
         vi.clearAllMocks();
-      });
+    });
 
-    const renderWithRouter = (component) =>
-        render(
-            <RuleVersionProvider>
-                <MemoryRouter>{component}</MemoryRouter>
-            </RuleVersionProvider>
-        );
+    it.each([
+        ['monsters', () => { useMonstersState.loading = true; }],
+        ['monster types', () => { useMonsterTypesState.loading = true; }],
+        ['subtypes', () => { useMonsterSubtypesState.loading = true; }],
+    ])('shows the loading message while the %s fetch is in flight', (_label, setLoading) => {
+        setLoading();
+        renderWithRouter(<MonsterLore />);
+        expect(screen.getByText('Loading monster lore...')).toBeInTheDocument();
+    });
 
-    describe('loading state', () => {
-        it('shows loading message when monstersLoading is true', () => {
-            useMonstersState.loading = true;
-            useMonstersState.data = null;
-            renderWithRouter(<MonsterLore />);
-            expect(screen.getByText('Loading monster lore...')).toBeInTheDocument();
-          });
+    it('renders one card per monster type, named and id-ed by the type display name', () => {
+        useMonsterTypesState.data = [
+            { index: 'aberration-entry', name: 'Aberration', description: '', monsters: [], book: 'MM', page: 1 },
+            { index: 'beast-entry', name: 'Beast', description: '', monsters: [], book: 'MM', page: 2 },
+        ];
+        renderWithRouter(<MonsterLore />);
+        // The id is the scroll/deep-link anchor (scrollIntoView(type) targets it).
+        expect(screen.getByText('Aberration', { selector: '.card-title' })).toBeInTheDocument();
+        expect(screen.getByText('Beast', { selector: '.card-title' })).toBeInTheDocument();
+        expect(document.getElementById('Aberration')).toBeInTheDocument();
+        expect(document.getElementById('Beast')).toBeInTheDocument();
+    });
 
-        it('shows loading message when subtypeLoading is true', () => {
-            useMonstersState.loading = false;
-            useMonstersState.data = [];
-            useMonsterTypesState.loading = true;
-            renderWithRouter(<MonsterLore />);
-            expect(screen.getByText('Loading monster lore...')).toBeInTheDocument();
-          });
-       });
+    it('toggles the group open and closed on header clicks, tracking the active class', () => {
+        useMonsterTypesState.data = [{ index: 'test-entry', name: 'Test', description: '<p>Test</p>', monsters: [], book: 'MM', page: 1 }];
+        const { container } = renderWithRouter(<MonsterLore />);
 
-    describe('monster types rendering', () => {
-        it('renders a card for each monster type', () => {
-            useMonstersState.data = mockMonsters;
-            useMonsterTypesState.data = mockMonsterTypes;
-            renderWithRouter(<MonsterLore />);
-            expect(screen.getByText('Aberration')).toBeInTheDocument();
-            expect(screen.getByText('Beast')).toBeInTheDocument();
-          });
+        // Collapsed by default: no body, no active class.
+        expect(screen.queryByText('Subtypes')).not.toBeInTheDocument();
+        expect(container.querySelector('.outer.card')).not.toHaveClass('active');
 
-        it('shows subtype name in card header', () => {
-            useMonstersState.data = mockMonsters;
-            useMonsterTypesState.data = [{ index: 'test-entry', name: 'Test Type', description: '', monsters: [], book: 'MM', page: 1 }];
-            renderWithRouter(<MonsterLore />);
-            expect(screen.getByText('Test Type')).toBeInTheDocument();
-          });
+        clickGroupHeader('Test');
+        expect(screen.getByText('Subtypes')).toBeInTheDocument();
+        expect(container.querySelector('.outer.card.active')).toHaveAttribute('id', 'Test');
 
-        it('uses type name as card id', () => {
-            useMonstersState.data = mockMonsters;
-            useMonsterTypesState.data = [{ index: 'test-entry', name: 'Test', description: '', monsters: [], book: 'MM', page: 1 }];
-            renderWithRouter(<MonsterLore />);
-            expect(document.getElementById('Test')).toBeInTheDocument();
-          });
+        clickGroupHeader('Test');
+        expect(screen.queryByText('Subtypes')).not.toBeInTheDocument();
+        expect(container.querySelector('.outer.card')).not.toHaveClass('active');
+    });
 
-        it('does not render body when subtype is collapsed', () => {
-            useMonstersState.data = mockMonsters;
-            useMonsterTypesState.data = [{ index: 'test-entry', name: 'Test', description: '<p>Test</p>', monsters: [], book: 'MM', page: 1 }];
-            renderWithRouter(<MonsterLore />);
-            expect(screen.queryByText('Monsters')).not.toBeInTheDocument();
-          });
-       });
+    it('renders only the monsters the type owns when the group is expanded', () => {
+        useMonstersState.data = [{ index: 'goblin', name: 'Goblin' }, { index: 'orc', name: 'Orc' }];
+        useMonsterTypesState.data = [{ index: 'test-entry', name: 'Test', description: '', monsters: ['goblin'], book: 'MM', page: 1 }];
+        renderWithRouter(<MonsterLore />);
+        clickGroupHeader('Test');
+        expect(screen.getByTestId('monster2024-goblin')).toBeInTheDocument();
+        expect(screen.queryByTestId('monster2024-orc')).not.toBeInTheDocument();
+    });
 
-    describe('subtype expansion', () => {
-        it('expands subtype on header click', () => {
-            useMonstersState.data = [];
-            useMonsterTypesState.data = [{ index: 'test-entry', name: 'Test', description: '<p>Test</p>', monsters: [], book: 'MM', page: 1 }];
-            renderWithRouter(<MonsterLore />);
-            fireEvent.click(screen.getByText('Test').closest('.clickable'));
-            expect(screen.getByText('Subtypes')).toBeInTheDocument();
-          });
+    // Citation policy (run1#44): merged 5e/2024 dataset — the footer cites the
+    // BOOK NAME ONLY, never "(page N)" (a page cannot be accurate for both versions).
+    // The fixture keeps page: 42 to pin that the page is ignored, not merely absent.
+    it('shows the description HTML and the book-only footer in the expanded body', () => {
+        useMonsterTypesState.data = [{ index: 'test-entry', name: 'Test', description: '<p>Desc</p>', monsters: [], book: 'Monster Manual', page: 42 }];
+        renderWithRouter(<MonsterLore />);
+        clickGroupHeader('Test');
+        expect(screen.getByText('Desc')).toBeInTheDocument();
+        expect(screen.getByText('Monster Manual')).toBeInTheDocument();
+        expect(screen.queryByText(/\(page/)).not.toBeInTheDocument();
+    });
 
-        it('closes subtype on second header click', () => {
-            useMonstersState.data = [];
-            useMonsterTypesState.data = [{ index: 'test-entry', name: 'Test Type', description: '<p>Description text.</p>', monsters: [], book: 'MM', page: 1 }];
-            renderWithRouter(<MonsterLore />);
-            fireEvent.click(screen.getByText('Test Type').closest('.clickable'));
-            expect(screen.getByText('Subtypes')).toBeInTheDocument();
-            fireEvent.click(screen.getByText('Test Type').closest('.clickable'));
-            expect(screen.queryByText('Subtypes')).not.toBeInTheDocument();
-           });
+    it('renders no group cards and no loading message when data is empty or null', () => {
+        useMonstersState.data = null; // not-loaded data must not crash the grouped render
+        useMonsterTypesState.data = [];
+        const { container } = renderWithRouter(<MonsterLore />);
+        expect(screen.queryByText('Loading monster lore...')).not.toBeInTheDocument();
+        expect(container.querySelector('.outer.card')).not.toBeInTheDocument();
+    });
 
-        it('adds active class when expanded', () => {
-            useMonstersState.data = [];
-            useMonsterTypesState.data = [{ index: 'test-entry', name: 'Test', description: '', monsters: [], book: 'MM', page: 1 }];
-            const { container } = renderWithRouter(<MonsterLore />);
-            fireEvent.click(screen.getByText('Test').closest('.clickable'));
-            expect(container.querySelector('.outer.card.active')).toBeInTheDocument();
-          });
-
-        it('does not add active class when collapsed', () => {
-            useMonstersState.data = [];
-            useMonsterTypesState.data = [{ index: 'test-entry', name: 'Test', description: '', monsters: [], book: 'MM', page: 1 }];
-            const { container } = renderWithRouter(<MonsterLore />);
-            expect(container.querySelector('.outer.card')).not.toHaveClass('active');
-          });
-       });
-
-    describe('monster display within subtypes', () => {
-        it('renders monsters that match the subtype', () => {
-            useMonstersState.data = [{ index: 'goblin', name: 'Goblin' }];
-            useMonsterTypesState.data = [{ index: 'test-entry', name: 'Test', description: '', monsters: ['goblin'], book: 'MM', page: 1 }];
-            renderWithRouter(<MonsterLore />);
-            fireEvent.click(screen.getByText('Test').closest('.clickable'));
-            expect(screen.getByTestId('monster2024-goblin')).toBeInTheDocument();
-          });
-
-        it('does not render monsters not in the subtype', () => {
-            useMonstersState.data = [{ index: 'goblin', name: 'Goblin' }];
-            useMonsterTypesState.data = [{ index: 'test-entry', name: 'Test', description: '', monsters: ['orc'], book: 'MM', page: 1 }];
-            renderWithRouter(<MonsterLore />);
-            fireEvent.click(screen.getByText('Test').closest('.clickable'));
-            expect(screen.queryByTestId('monster-goblin')).not.toBeInTheDocument();
-          });
-       });
-
-    describe('subtype footer', () => {
-        it('renders book and page reference', () => {
-            useMonstersState.data = [];
-            useMonsterTypesState.data = [{ index: 'test-entry', name: 'Test', description: '', monsters: [], book: 'Monster Manual', page: 42 }];
-            renderWithRouter(<MonsterLore />);
-            fireEvent.click(screen.getByText('Test').closest('.clickable'));
-            expect(screen.getByText('Monster Manual (page 42)')).toBeInTheDocument();
-          });
-
-        it('renders description via dangerouslySetInnerHTML', () => {
-            useMonstersState.data = [];
-            useMonsterTypesState.data = [{ index: 'test-entry', name: 'Test', description: '<p>Desc</p>', monsters: [], book: 'MM', page: 1 }];
-            renderWithRouter(<MonsterLore />);
-            fireEvent.click(screen.getByText('Test').closest('.clickable'));
-            expect(screen.getByText('Desc')).toBeInTheDocument();
-          });
-       });
-
-    describe('edge cases', () => {
-        it('handles empty monster types array', () => {
-            useMonstersState.data = [];
-            useMonsterTypesState.data = [];
-            renderWithRouter(<MonsterLore />);
-            expect(screen.queryByText('Loading monster lore...')).not.toBeInTheDocument();
-           });
-
-        it('handles null monsters data when not loading', () => {
-            useMonstersState.data = null;
-            useMonsterTypesState.data = [];
-            renderWithRouter(<MonsterLore />);
-            expect(screen.queryByText('Test')).not.toBeInTheDocument();
-           });
-       });
-
-    describe('URL index initialization', () => {
-        it('auto-expands subtype matching URL index parameter on mount', () => {
-            useMonstersState.data = mockMonsters;
-            useMonsterTypesState.data = [{ index: 'aberration', name: 'aberration', description: '', monsters: [], book: 'MM', page: 1 }];
-            render(
-                 <RuleVersionProvider>
-                     <MemoryRouter initialEntries={['/?index=aberration']}>
-                         <MonsterLore />
-                     </MemoryRouter>
-                 </RuleVersionProvider>
-             );
-            expect(screen.getByText('Subtypes')).toBeInTheDocument();
-            });
-        });
-
-    // Regression: lore deep links never restored the expanded group (case mismatch —
-    // the app writes ?index=Dragon but matching compared lowercase data indices, and
-    // shownSubtype was stored against the display name). See
-    // .opencode/plans/resolved/bug-monster-lore-deep-link-never-expands.md
-    describe('lore deep link (?index=) expansion', () => {
-        // Mini dataset mirroring the real shape: type 'dragon' owns subtype 'drakes'
-        // (resolved via black-drake) plus one monster without a subtype (wyvern).
+    // Deep-link regression (.opencode/plans/resolved/bug-monster-lore-deep-link-
+    // never-expands.md): the app writes ?index=Dragon but data indices are
+    // lowercase — both spellings must expand the group and scroll to it.
+    describe('deep-link (?index=) expansion', () => {
+        // Mini dataset mirroring the real shape: type 'dragon' owns subtype
+        // 'drakes' (via black-drake) plus one monster without a subtype (wyvern).
         const deepLinkMonsters = [
             { index: 'black-drake', name: 'Black Drake' },
             { index: 'drake-whelp', name: 'Drake Whelp' },
@@ -303,36 +177,20 @@ describe('MonsterLore', () => {
             useMonstersState.data = deepLinkMonsters;
             useMonsterTypesState.data = deepLinkTypes;
             useMonsterSubtypesState.data = deepLinkSubtypes;
-            return render(
-                <RuleVersionProvider>
-                    <MemoryRouter initialEntries={[`/?index=${index}`]}>
-                        <MonsterLore />
-                    </MemoryRouter>
-                </RuleVersionProvider>
-            );
+            return renderWithRouter(<MonsterLore />, [`/?index=${index}`]);
         };
 
-        it('expands the group for the title-case display name the app writes (?index=Dragon)', () => {
-            const { container } = renderWithIndex('Dragon');
-            const active = container.querySelector('.outer.card.active');
-            expect(active).toBeInTheDocument();
-            expect(active.id).toBe('Dragon');
-            expect(screen.getByText('Subtypes')).toBeInTheDocument();
-            expect(scrollIntoView).toHaveBeenCalledWith('Dragon');
-        });
-
-        it('expands the group for the lowercase data index (?index=dragon)', () => {
-            const { container } = renderWithIndex('dragon');
-            expect(container.querySelector('.outer.card.active')?.id).toBe('Dragon');
+        it.each(['Dragon', 'dragon'])('expands the group for the %s spelling of the type', (index) => {
+            const { container } = renderWithIndex(index);
+            expect(container.querySelector('.outer.card.active')).toHaveAttribute('id', 'Dragon');
             expect(screen.getByText('Subtypes')).toBeInTheDocument();
             expect(scrollIntoView).toHaveBeenCalledWith('Dragon');
         });
 
         it('expands the parent group and the subtype card for a subtype index (?index=drakes)', () => {
             const { container } = renderWithIndex('drakes');
-            expect(container.querySelector('.outer.card.active')?.id).toBe('Dragon');
-            const lastCall = SubtypeCard.mock.calls[SubtypeCard.mock.calls.length - 1];
-            expect(lastCall[0].shownCard).toBe('drakes');
+            expect(container.querySelector('.outer.card.active')).toHaveAttribute('id', 'Dragon');
+            expect(screen.getByTestId('subtype-card-drakes')).toHaveAttribute('data-shown-card', 'drakes');
             expect(scrollIntoView).toHaveBeenCalledWith('drakes');
         });
 
@@ -344,9 +202,9 @@ describe('MonsterLore', () => {
 
         it('expands the group, parent subtype and stat block for a monster inside a subtype (?index=black-drake)', () => {
             renderWithIndex('black-drake');
-            const lastCall = SubtypeCard.mock.calls[SubtypeCard.mock.calls.length - 1];
-            expect(lastCall[0].shownCard).toBe('drakes');
-            expect(lastCall[0].shownMonster).toBe('black-drake');
+            const card = screen.getByTestId('subtype-card-drakes');
+            expect(card).toHaveAttribute('data-shown-card', 'drakes');
+            expect(card).toHaveAttribute('data-shown-monster', 'black-drake');
             expect(scrollIntoView).toHaveBeenCalledWith('black-drake');
         });
 
@@ -355,87 +213,28 @@ describe('MonsterLore', () => {
             expect(container.querySelector('.outer.card.active')).not.toBeInTheDocument();
             expect(scrollIntoView).not.toHaveBeenCalled();
         });
-        });
-
-    describe('expandCard', () => {
-        it('expands an individual monster card when expanded', () => {
-            useMonstersState.data = mockMonsters;
-            useMonsterTypesState.data = [{
-                ...mockMonsterTypes[0],
-                monsters: ['goblin', 'orc'],
-            }];
-            renderWithRouter(<MonsterLore />);
-            fireEvent.click(screen.getByText('Aberration').closest('.clickable'));
-            expect(screen.getByTestId('expand-monster2024-goblin').textContent).toBe('Expand');
-            fireEvent.click(screen.getByTestId('expand-monster2024-goblin'));
-            expect(screen.getByTestId('expand-monster2024-goblin').textContent).toBe('Collapse');
-            expect(screen.getByTestId('expand-monster2024-goblin')).toHaveAttribute('aria-expanded', 'true');
-           });
-
-        it('collapses a monster card when expanded', () => {
-            useMonstersState.data = mockMonsters;
-            useMonsterTypesState.data = [{
-                ...mockMonsterTypes[0],
-                monsters: ['goblin', 'orc'],
-            }];
-            renderWithRouter(<MonsterLore />);
-            fireEvent.click(screen.getByText('Aberration').closest('.clickable'));
-            fireEvent.click(screen.getByTestId('expand-monster2024-goblin'));
-            expect(screen.getByTestId('expand-monster2024-goblin').textContent).toBe('Collapse');
-            fireEvent.click(screen.getByTestId('expand-monster2024-goblin'));
-            expect(screen.getByTestId('expand-monster2024-goblin').textContent).toBe('Expand');
-            expect(screen.getByTestId('expand-monster2024-goblin')).toHaveAttribute('aria-expanded', 'false');
-           });
     });
 
-    describe('monster expand prop', () => {
-        it('receives expand prop when parent subtype is expanded', () => {
-            useMonstersState.data = mockMonsters;
-            useMonsterTypesState.data = [{
-                  ...mockMonsterTypes[0],
-                monsters: ['goblin'],
-              }];
-            renderWithRouter(<MonsterLore />);
-            fireEvent.click(screen.getByText('Aberration').closest('.clickable'));
-            expect(Monster2024).toHaveBeenCalled();
-            const lastCall = Monster2024.mock.calls[Monster2024.mock.calls.length - 1];
-            expect(lastCall[0].expand).toBe(false);
-            });
-   });
-});
+    it('toggles an individual monster card open and closed', () => {
+        useMonstersState.data = [{ index: 'goblin', name: 'Goblin' }];
+        useMonsterTypesState.data = [{ index: 'test-entry', name: 'Test', description: '', monsters: ['goblin'], book: 'MM', page: 1 }];
+        renderWithRouter(<MonsterLore />);
+        clickGroupHeader('Test');
+        const expandButton = screen.getByTestId('expand-monster2024-goblin');
 
-// Lane page heading (2026-12-10 QA backlog — seven lanes printed without a
-// page title): the rules-lane .page-header + h1.card-title pattern
-// (Conditions.jsx), exactly one h1 carrying the lane's nav title, above the
-// type-group list.
-describe('MonsterLore — page heading (one h1 per page)', () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-        // Phase 2 of groupSubtypesByType guarantees every monsterTypes entry
-        // renders as a type group, so this data yields one group card.
-        useMonstersState.data = [{ index: 'goblin', name: 'Goblin', type: 'aberration' }];
-        useMonstersState.loading = false;
-        useMonsterTypesState.data = [{
-            index: 'aberration',
-            name: 'Aberration',
-            description: '<p>Strange creatures.</p>',
-            monsters: ['goblin'],
-            book: 'MM',
-            page: 1,
-        }];
-        useMonsterTypesState.loading = false;
-        useMonsterSubtypesState.data = [];
-        useMonsterSubtypesState.loading = false;
+        fireEvent.click(expandButton);
+        expect(screen.getByTestId('expand-monster2024-goblin')).toHaveAttribute('aria-expanded', 'true');
+
+        fireEvent.click(screen.getByTestId('expand-monster2024-goblin'));
+        expect(screen.getByTestId('expand-monster2024-goblin')).toHaveAttribute('aria-expanded', 'false');
     });
 
-    const renderWithRouter = (component) =>
-        render(
-            <RuleVersionProvider>
-                <MemoryRouter>{component}</MemoryRouter>
-            </RuleVersionProvider>
-        );
-
+    // Lane page heading (2026-12-10 QA backlog — seven lanes printed without a
+    // page title): exactly one h1 carrying the lane's nav title, above the
+    // type-group list (print.css hides the navbar; this is the print/PDF title).
     it('renders exactly one h1 with the lane title, above the type groups', () => {
+        useMonstersState.data = [{ index: 'goblin', name: 'Goblin', type: 'aberration' }];
+        useMonsterTypesState.data = [{ index: 'aberration', name: 'Aberration', description: '<p>Strange creatures.</p>', monsters: ['goblin'], book: 'MM', page: 1 }];
         renderWithRouter(<MonsterLore />);
 
         const headings = document.querySelectorAll('h1');
@@ -446,8 +245,8 @@ describe('MonsterLore — page heading (one h1 per page)', () => {
         const pageHeader = heading.closest('.page-header');
         expect(pageHeader).not.toBeNull();
 
-        // Document-order lock (jsdom has no geometry — WeaponMastery2024.test.jsx
-        // pattern): the header precedes the first type-group card.
+        // Document-order lock (jsdom has no geometry): the header precedes the
+        // first type-group card.
         const firstGroup = document.querySelector('.outer.card');
         expect(firstGroup).not.toBeNull();
         expect(pageHeader.compareDocumentPosition(firstGroup)

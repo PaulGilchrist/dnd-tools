@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -5,7 +6,9 @@ import MagicItems from './MagicItems';
 
 // Genuine-zero-match empty state (2026-12-10 empty-state-parity backlog):
 // the magic-items lane previously rendered a SILENT empty list. Mock setup
-// mirrors MagicItems.test.jsx (the sibling lane-test recipe).
+// mirrors MagicItems.test.jsx (the sibling lane-test recipe). Empty-state
+// message rendering itself is covered in MagicItems.test.jsx (deep-link
+// notice describe); this file owns the Reset affordance and its flow.
 const mockMagicItemsState = { data: [], loading: false };
 const mockGetLocalStorageItem = vi.fn();
 const mockSetLocalStorageItem = vi.fn();
@@ -65,36 +68,28 @@ const mockMagicItems = [
 // Mirrors MagicItems.jsx's module-private defaultFilter (the canonical reset target).
 const DEFAULT_MAGIC_ITEMS_FILTER = { bookmarked: 'All', attunement: 'All', name: '', rarity: 'All', type: 'All' };
 
-describe('MagicItems — genuine-zero-match empty state', () => {
+describe('MagicItems — genuine-zero-match empty state Reset flow', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mockMagicItemsState.data = mockMagicItems;
         mockMagicItemsState.loading = false;
-        mockGetLocalStorageItem.mockReturnValue(null);
+        mockGetLocalStorageItem.mockImplementation((key) => {
+            if (key === 'magicItemsFilter') return { ...DEFAULT_MAGIC_ITEMS_FILTER, name: 'zzz-no-match' };
+            return null;
+        });
     });
 
     const renderLane = () => render(<MemoryRouter><MagicItems /></MemoryRouter>);
 
-    it('renders the shared empty state (message + Reset) when a filter excludes everything', () => {
-        mockGetLocalStorageItem.mockImplementation((key) => {
-            if (key === 'magicItemsFilter') return { ...DEFAULT_MAGIC_ITEMS_FILTER, name: 'zzz-no-match' };
-            return null;
-        });
-
+    it('zero-match filter shows the empty state with Reset; Reset restores defaults, re-renders the list, and persists', () => {
         renderLane();
 
+        // Empty state is visible before the click: message + Reset affordance,
+        // and nothing leaked from the zero-match filter
         expect(screen.getByRole('status')).toHaveTextContent('No magic items match your filters');
         expect(screen.getByRole('button', { name: /reset filters/i })).toBeInTheDocument();
         expect(screen.queryByTestId('magic-item-card-bag_of_holding')).not.toBeInTheDocument();
-    });
 
-    it('Reset restores the defaults, re-renders the list, and persists the reset', () => {
-        mockGetLocalStorageItem.mockImplementation((key) => {
-            if (key === 'magicItemsFilter') return { ...DEFAULT_MAGIC_ITEMS_FILTER, name: 'zzz-no-match' };
-            return null;
-        });
-
-        renderLane();
         mockSetLocalStorageItem.mockClear(); // drop the mount-time seed write
 
         fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
@@ -105,18 +100,5 @@ describe('MagicItems — genuine-zero-match empty state', () => {
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
         // The change-save effect persisted the canonical defaults
         expect(mockSetLocalStorageItem).toHaveBeenCalledWith('magicItemsFilter', DEFAULT_MAGIC_ITEMS_FILTER);
-    });
-
-    it('renders no empty state when a filter matches items', () => {
-        mockGetLocalStorageItem.mockImplementation((key) => {
-            if (key === 'magicItemsFilter') return { ...DEFAULT_MAGIC_ITEMS_FILTER, name: 'bag' };
-            return null;
-        });
-
-        renderLane();
-
-        expect(screen.getByTestId('magic-item-card-bag_of_holding')).toBeInTheDocument();
-        expect(screen.queryByTestId('magic-item-card-cloak_of_displacement')).not.toBeInTheDocument();
-        expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
 });

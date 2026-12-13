@@ -3,6 +3,7 @@ function SelectFilter({ label, name, value, options, onChange }) {
         <>
             <label htmlFor={name} className="col-form-label">{label}</label>
             <select 
+                id={name}
                 name={name} 
                 className="form-control"
                 value={value}

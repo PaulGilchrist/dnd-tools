@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { useVersionGatedDeepLinkTarget } from './useVersionGatedDeepLinkTarget';
@@ -25,61 +26,69 @@ describe('useVersionGatedDeepLinkTarget', () => {
         fetchAndCache.mockResolvedValue([]);
     });
 
-    it('returns null and does not fetch when there is no target index', () => {
+    // The hook must never touch the sibling dataset unless a target index is
+    // both present and missing from the ACTIVE version's data — normal loads
+    // (no target) and still-loading lanes (empty items) pay nothing.
+    it.each([
+        ['no target index', '', activeSpells5e],
+        ['target is present in the active data', 'fire-bolt', activeSpells5e],
+        ['active items still loading (empty)', 'arcane-vigor', []],
+    ])('returns null and does not fetch when %s', (_label, targetIndex, items) => {
         const { result } = renderHook(() =>
-            useVersionGatedDeepLinkTarget('', activeSpells5e, '5e', 'spells')
+            useVersionGatedDeepLinkTarget(targetIndex, items, '5e', 'spells')
         );
         expect(result.current).toBeNull();
         expect(fetchAndCache).not.toHaveBeenCalled();
     });
 
-    it('returns null and does not fetch when the target is in the active version data', () => {
-        const { result } = renderHook(() =>
-            useVersionGatedDeepLinkTarget('fire-bolt', activeSpells5e, '5e', 'spells')
-        );
-        expect(result.current).toBeNull();
-        expect(fetchAndCache).not.toHaveBeenCalled();
-    });
-
-    it('returns null and does not fetch while items is empty (data still loading)', () => {
-        const { result } = renderHook(() =>
-            useVersionGatedDeepLinkTarget('arcane-vigor', [], '5e', 'spells')
-        );
-        expect(result.current).toBeNull();
-        expect(fetchAndCache).not.toHaveBeenCalled();
-    });
-
-    it('fetches the sibling dataset and reports a 2024-only target under 5e', async () => {
-        fetchAndCache.mockResolvedValue(siblingSpells2024);
-
-        const { result } = renderHook(() =>
-            useVersionGatedDeepLinkTarget('arcane-vigor', activeSpells5e, '5e', 'spells')
-        );
-
-        await waitFor(() => expect(result.current).toEqual({
-            target: { index: 'arcane-vigor', name: 'Arcane Vigor' },
+    // Both directions of the version-gate check: the active and sibling
+    // datasets swap roles symmetrically.
+    it.each([
+        {
+            label: '2024-only target under 5e',
+            targetIndex: 'arcane-vigor',
+            activeItems: activeSpells5e,
+            ruleVersion: '5e',
+            siblingData: siblingSpells2024,
+            expectedTarget: { index: 'arcane-vigor', name: 'Arcane Vigor' },
             contentVersion: '2024',
-        }));
-        expect(fetchAndCache).toHaveBeenCalledWith(
-            'spells2024',
-            expect.stringContaining('data/2024/spells.json')
-        );
-    });
-
-    it('symmetrically reports a 5e-only target under 2024 (contentVersion 5e)', async () => {
-        fetchAndCache.mockResolvedValue(activeSpells5e);
+            cacheKey: 'spells2024',
+            pathFrag: 'data/2024/spells.json',
+        },
+        {
+            label: '5e-only target under 2024 (symmetric)',
+            targetIndex: 'acid-arrow',
+            activeItems: siblingSpells2024,
+            ruleVersion: '2024',
+            siblingData: activeSpells5e,
+            expectedTarget: { index: 'acid-arrow', name: 'Acid Arrow' },
+            contentVersion: '5e',
+            cacheKey: 'spells',
+            pathFrag: 'data/spells.json',
+        },
+    ])('fetches the sibling dataset and reports a $label', async ({
+        targetIndex,
+        activeItems,
+        ruleVersion,
+        siblingData,
+        expectedTarget,
+        contentVersion,
+        cacheKey,
+        pathFrag,
+    }) => {
+        fetchAndCache.mockResolvedValue(siblingData);
 
         const { result } = renderHook(() =>
-            useVersionGatedDeepLinkTarget('acid-arrow', siblingSpells2024, '2024', 'spells')
+            useVersionGatedDeepLinkTarget(targetIndex, activeItems, ruleVersion, 'spells')
         );
 
         await waitFor(() => expect(result.current).toEqual({
-            target: { index: 'acid-arrow', name: 'Acid Arrow' },
-            contentVersion: '5e',
+            target: expectedTarget,
+            contentVersion,
         }));
         expect(fetchAndCache).toHaveBeenCalledWith(
-            'spells',
-            expect.stringContaining('data/spells.json')
+            cacheKey,
+            expect.stringContaining(pathFrag)
         );
     });
 
@@ -203,10 +212,10 @@ describe('useVersionGatedDeepLinkTarget — races dual keying', () => {
 });
 
 // Regression: subrace deep-link improvement — the races lane's ?index= keys
-// address BOTH tiers (race AND subrace). An in-version SUBRACE key must read as
-// present (no sibling fetch, no notice for e.g. hill-dwarf under 5e), and a
-// cross-version subrace key must resolve to the SUBRACE entity so the notice
-// names the subrace ('Dark Elf'), not its parent race ('Dwarf').
+// address BOTH tiers (race AND subrace). An in-version subrace key must read
+// as present (no sibling fetch, no notice for e.g. hill-dwarf under 5e), and
+// a cross-version subrace key must resolve to the SUBRACE entity so the
+// notice names the subrace ('Cloud Giant'), not its parent race.
 describe('useVersionGatedDeepLinkTarget — races subrace tier', () => {
     const activeRaces5e = [
         {
@@ -221,24 +230,15 @@ describe('useVersionGatedDeepLinkTarget — races subrace tier', () => {
         fetchAndCache.mockResolvedValue([]);
     });
 
-    it('treats an in-version index-keyed subrace as PRESENT — no fetch, no notice (hill-dwarf under 5e)', () => {
-        const { result } = renderHook(() =>
-            useVersionGatedDeepLinkTarget('hill-dwarf', activeRaces5e, '5e', 'races')
-        );
-
-        expect(result.current).toBeNull();
-        expect(fetchAndCache).not.toHaveBeenCalled();
-    });
-
-    it('treats an in-version name-keyed subrace as PRESENT under 2024 too (no index field)', () => {
-        const activeRaces2024 = [
+    it.each([
+        ['index-keyed subrace under 5e', '5e', activeRaces5e],
+        ['name-keyed subrace under 2024 (no index field)', '2024', [
             { name: 'Dwarf', subraces: [{ name: 'Hill Dwarf' }] },
-        ];
-
+        ]],
+    ])('treats an in-version %s as PRESENT — no fetch, no notice (hill-dwarf)', (_label, ruleVersion, items) => {
         const { result } = renderHook(() =>
-            useVersionGatedDeepLinkTarget('hill-dwarf', activeRaces2024, '2024', 'races')
+            useVersionGatedDeepLinkTarget('hill-dwarf', items, ruleVersion, 'races')
         );
-
         expect(result.current).toBeNull();
         expect(fetchAndCache).not.toHaveBeenCalled();
     });

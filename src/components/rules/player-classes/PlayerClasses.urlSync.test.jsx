@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, useSearchParams } from 'react-router-dom';
@@ -172,8 +173,14 @@ describe('PlayerClasses — 5e ?subclass= URL sync', () => {
         expect(screen.queryByText('Arcane Tradition - Evocation')).not.toBeInTheDocument();
     });
 
-    it('cold deep link expands the class AND applies the subclass with no further clicks', async () => {
-        renderAt('/rules/classes?index=wizard&subclass=evocation');
+    it.each([
+        { label: 'lowercase form', index: 'wizard', subclass: 'evocation' },
+        { label: 'case-mixed form', index: 'WIZARD', subclass: 'Evocation' },
+    ])('a cold deep link ($label) expands the class AND applies the subclass with no further clicks', async ({ index, subclass }) => {
+        // Also locks the reload contract: a fresh render at the URL the click path
+        // wrote restores class expansion + inner selection identically, and reads are
+        // case tolerant (normaliseIndexParam = slugify) on BOTH params.
+        renderAt(`/rules/classes?index=${index}&subclass=${subclass}`);
 
         expect(document.querySelector('.card.active')?.id).toBe('wizard');
         expect(subclassButton('Evocation')).toHaveClass('active');
@@ -193,14 +200,6 @@ describe('PlayerClasses — 5e ?subclass= URL sync', () => {
         await waitFor(() => expect(scrollIntoView).toHaveBeenLastCalledWith('evocation'));
     });
 
-    it('a reload of a both-params URL restores class expansion + inner selection identically', () => {
-        // Reload simulation: a fresh render AT the URL the click path wrote.
-        renderAt('/rules/classes?index=wizard&subclass=abjuration');
-        expect(document.querySelector('.card.active')?.id).toBe('wizard');
-        expect(subclassButton('Abjuration')).toHaveClass('active');
-        expect(screen.getByText('Arcane Tradition - Abjuration')).toBeInTheDocument();
-    });
-
     it('collapsing the class card clears the inner param too — no orphans', () => {
         renderAt('/rules/classes?index=wizard&subclass=evocation');
         expect(subclassButton('Evocation')).toHaveClass('active');
@@ -213,14 +212,6 @@ describe('PlayerClasses — 5e ?subclass= URL sync', () => {
         expect(screen.getByTestId('url-search').textContent).toBe('');
         expect(document.querySelector('.card.active')).toBeNull();
         expect(screen.queryByText('Arcane Tradition - Evocation')).not.toBeInTheDocument();
-    });
-
-    it('reads are case/space tolerant on BOTH params (normaliseIndexParam discipline)', () => {
-        renderAt('/rules/classes?index=WIZARD&subclass=Evocation');
-
-        expect(document.querySelector('.card.active')?.id).toBe('wizard');
-        expect(subclassButton('Evocation')).toHaveClass('active');
-        expect(screen.getByText('Arcane Tradition - Evocation')).toBeInTheDocument();
     });
 
     it('a garbage ?subclass= value is a silent no-op', () => {
@@ -338,15 +329,11 @@ describe('PlayerClasses — 2024 ?major= URL sync', () => {
         expect(screen.getByText('The Berserker path.')).toBeInTheDocument();
     });
 
-    it('reads tolerate any case/space form of a spaced name (%20 form)', () => {
-        renderAt('/rules/classes?index=BARBARIAN&major=PATH%20OF%20THE%20BERSERKER');
-
-        expect(document.querySelector('.outer.card.active')?.id).toBe('barbarian');
-        expect(screen.getByText('The Berserker path.')).toBeInTheDocument();
-    });
-
-    it('reads tolerate the + -encoded space form of a spaced name', () => {
-        renderAt('/rules/classes?index=barbarian&major=Path+of+the+Berserker');
+    it.each([
+        { label: '%20 form', encoded: 'PATH%20OF%20THE%20BERSERKER' },
+        { label: '+ form', encoded: 'Path+of+the+Berserker' },
+    ])('reads tolerate the $label space-encoding form of a spaced name', ({ encoded }) => {
+        renderAt(`/rules/classes?index=BARBARIAN&major=${encoded}`);
 
         expect(document.querySelector('.outer.card.active')?.id).toBe('barbarian');
         expect(screen.getByText('The Berserker path.')).toBeInTheDocument();
@@ -384,45 +371,48 @@ describe('PlayerClasses — inner params across a version toggle', () => {
         </MemoryRouter>
     );
 
-    it('a ?subclass= param is inert under 2024 and re-applies on switch back', () => {
-        const path = '/rules/classes?index=wizard&subclass=evocation';
-        useRuleVersionState.ruleVersion = '5e';
-        useVersionedDataState.data = [wizard5e];
+    // Mirror pair consolidated: an inner param of ONE version is inert under the OTHER
+    // roster (roster absence IS the version boundary) and re-applies from the untouched
+    // URL when the version switches back.
+    const toggleCases = [
+        {
+            label: '?subclass=',
+            path: '/rules/classes?index=wizard&subclass=evocation',
+            from: '5e',
+            appliedText: 'Arcane Tradition - Evocation',
+            otherText: 'The Abjurer school.',
+        },
+        {
+            label: '?major=',
+            path: '/rules/classes?index=wizard&major=abjurer',
+            from: '2024',
+            appliedText: 'The Abjurer school.',
+            otherText: 'Arcane Tradition - Evocation',
+        },
+    ];
+
+    it.each(toggleCases)('a $label param is inert under the other version and re-applies on switch back', ({ path, from, appliedText, otherText }) => {
+        const to = from === '5e' ? '2024' : '5e';
+        const rosterFor = (version) => (version === '5e' ? [wizard5e] : [wizard2024]);
+        const at = (version) => {
+            useRuleVersionState.ruleVersion = version;
+            useVersionedDataState.data = rosterFor(version);
+        };
+
+        at(from);
         const { rerender } = render(element(path));
-        expect(screen.getByText('Arcane Tradition - Evocation')).toBeInTheDocument();
+        expect(screen.getByText(appliedText)).toBeInTheDocument();
 
-        // Toggle to 2024 mid-selection: the param has no target in the new roster —
-        // inert, no crash, and the 2024 wizard still expands from ?index=.
-        useRuleVersionState.ruleVersion = '2024';
-        useVersionedDataState.data = [wizard2024];
+        // Toggle to the other version mid-selection: the param has no target in the
+        // new roster — inert, no crash, and the wizard still expands from ?index=.
+        at(to);
         rerender(element(path));
-        expect(document.querySelector('.outer.card.active')?.id).toBe('wizard');
-        expect(screen.queryByText('The Abjurer school.')).not.toBeInTheDocument();
+        expect(document.querySelector(`.${to === '2024' ? 'outer.' : ''}card.active`)?.id).toBe('wizard');
+        expect(screen.queryByText(otherText)).not.toBeInTheDocument();
 
-        // Switch back: the 5e selection re-applies from the untouched URL.
-        useRuleVersionState.ruleVersion = '5e';
-        useVersionedDataState.data = [wizard5e];
+        // Switch back: the selection re-applies from the untouched URL.
+        at(from);
         rerender(element(path));
-        expect(screen.getByText('Arcane Tradition - Evocation')).toBeInTheDocument();
-    });
-
-    it('a ?major= param is inert under 5e and re-applies on switch back', () => {
-        const path = '/rules/classes?index=wizard&major=abjurer';
-        useRuleVersionState.ruleVersion = '2024';
-        useVersionedDataState.data = [wizard2024];
-        const { rerender } = render(element(path));
-        expect(screen.getByText('The Abjurer school.')).toBeInTheDocument();
-
-        useRuleVersionState.ruleVersion = '5e';
-        useVersionedDataState.data = [wizard5e];
-        rerender(element(path));
-        expect(document.querySelector('.card.active')?.id).toBe('wizard');
-        // No 5e subclass selected — ?major= has no 5e roster target.
-        expect(document.querySelector('.playerClass-btn-subclass.active')).toBeNull();
-
-        useRuleVersionState.ruleVersion = '2024';
-        useVersionedDataState.data = [wizard2024];
-        rerender(element(path));
-        expect(screen.getByText('The Abjurer school.')).toBeInTheDocument();
+        expect(screen.getByText(appliedText)).toBeInTheDocument();
     });
 });

@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -82,7 +83,7 @@ describe('MonsterSearch — data fetch failure', () => {
             </RuleVersionProvider>
         );
 
-    it('renders a distinct error state when the data fetch fails', () => {
+    it('replaces the lane with a distinct error state, not the silent empty list', () => {
         useMonstersState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<MonsterSearch />);
@@ -90,12 +91,6 @@ describe('MonsterSearch — data fetch failure', () => {
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('Could not load monsters');
         expect(alert).toHaveTextContent('Check your connection and try again.');
-    });
-
-    it('does NOT render the silent empty list on a fetch failure', () => {
-        useMonstersState.error = new Error('The operation was aborted.');
-
-        renderWithRouter(<MonsterSearch />);
 
         // The pre-fix behavior: filter form + empty MonsterList with no
         // message at all. Neither the list nor the filter form may render —
@@ -104,25 +99,20 @@ describe('MonsterSearch — data fetch failure', () => {
         expect(screen.queryByTestId('filter-form')).not.toBeInTheDocument();
     });
 
-    it('Try again triggers the data retry', () => {
+    it('"Try again" triggers the retry and is marked no-print', () => {
+        // Regression: bug-print-state-notice-buttons-leak — the error-state
+        // button renders inside .state-message OUTSIDE any .card, so
+        // print.css's .card-scoped hide rules never reached it; the no-print
+        // utility class (print.css: body .no-print { display: none }) is the
+        // lock while the message text still prints.
         useMonstersState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<MonsterSearch />);
 
-        fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+        const tryAgain = screen.getByRole('button', { name: /try again/i });
+        expect(tryAgain).toHaveClass('no-print');
+
+        fireEvent.click(tryAgain);
         expect(useMonstersState.retry).toHaveBeenCalledTimes(1);
-    });
-
-    // Regression: bug-print-state-notice-buttons-leak — the error-state button
-    // renders inside .state-message OUTSIDE any .card, so print.css's
-    // .card-scoped hide rules never reached it and the interactive button
-    // printed. The no-print utility class (print.css: body .no-print
-    // { display: none }) is the lock; the message text still prints.
-    it('marks the "Try again" button no-print so it stays out of print output', () => {
-        useMonstersState.error = new Error('The operation was aborted.');
-
-        renderWithRouter(<MonsterSearch />);
-
-        expect(screen.getByRole('button', { name: /try again/i })).toHaveClass('no-print');
     });
 });

@@ -1,14 +1,20 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import FilterShareRow from './FilterShareRow';
 
 // The share row extracted from the spells lane's .spell-share row (Plan 03
-// item 6) for share-affordance parity across the filter lanes (2026-12-12
-// run 51). The spells-specific copy-feedback contract (status clearing on
-// denied retries, 2s auto-clear) is locked by Spells.test.jsx +
-// useCopyLink.test.js through this component; what this file locks is the
-// COMPONENT contract itself: the lane-agnostic toParams serializer drives
-// the copied URL, and the row stays no-print.
+// item 6) for share-affordance parity across the filter lanes. The copy
+// SUCCESS contract — writeText receives origin+pathname+?params and the
+// "Link copied" status renders — is locked through the REAL lane serializers
+// by the monsters / magic-items / equipment share-URL tests; the spells lane
+// locks the status render and the fallback's clear-on-later-success in
+// Spells.test.jsx, with the copied-URL build pinned at the hook level. The
+// status state machine is locked by useCopyLink.test.js — including the
+// denied-retry "never both statuses" regression, which lives SOLELY there.
+// What remains HERE is the component's own two locks: the manual-copy
+// fallback renders the EXACT share URL built from the lane's toParams prop,
+// and the row stays no-print.
 const writeText = vi.fn();
 const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
 
@@ -18,8 +24,7 @@ const setClipboard = (value) => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value });
 };
 
-// A lane-style serializer (mirrors a laneFilterUrl handler's filterToParams):
-// name first, bookmarked last — the shared share-URL shape.
+// A lane-style serializer (mirrors a laneFilterUrl handler's filterToParams).
 const toParams = (filter) => new URLSearchParams({
     name: filter.name,
     category: filter.category,
@@ -27,6 +32,7 @@ const toParams = (filter) => new URLSearchParams({
 }).toString();
 
 const filter = { name: 'longsword', category: 'Weapon', bookmarked: 'All' };
+const shareUrl = `${window.location.origin}${window.location.pathname}?name=longsword&category=Weapon&bookmarked=All`;
 
 describe('FilterShareRow', () => {
     beforeEach(() => {
@@ -44,19 +50,7 @@ describe('FilterShareRow', () => {
         }
     });
 
-    it('copies the shareable URL built by the lane toParams serializer', async () => {
-        writeText.mockResolvedValue(undefined);
-
-        render(<FilterShareRow filter={filter} toParams={toParams} />);
-        fireEvent.click(screen.getByRole('button', { name: /copy link/i }));
-
-        expect(writeText).toHaveBeenCalledWith(
-            `${window.location.origin}${window.location.pathname}?name=longsword&category=Weapon&bookmarked=All`
-        );
-        expect(await screen.findByRole('status')).toHaveTextContent('Link copied');
-    });
-
-    it('shows the manual-copy fallback with the URL when the clipboard write rejects', async () => {
+    it('offers the exact share URL as a readonly manual-copy fallback when the clipboard write rejects', async () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         writeText.mockRejectedValue(new DOMException('Denied', 'NotAllowedError'));
 
@@ -66,7 +60,9 @@ describe('FilterShareRow', () => {
         expect(await screen.findByText(/Couldn't copy the link/)).toHaveAttribute('role', 'status');
         const input = screen.getByLabelText('Link to copy manually');
         expect(input).toHaveAttribute('readonly');
-        expect(input.value).toContain('name=longsword');
+        // The fallback shows the same URL the success path would have copied —
+        // built from the lane's toParams prop, never a hardcoded string.
+        expect(input).toHaveValue(shareUrl);
         warn.mockRestore();
     });
 
@@ -77,6 +73,6 @@ describe('FilterShareRow', () => {
     it('marks the share row no-print so interactive chrome stays out of print output', () => {
         const { container } = render(<FilterShareRow filter={filter} toParams={toParams} />);
 
-        expect(container.querySelector('.filter-share')).toHaveClass('no-print');
+        expect(container.firstElementChild).toHaveClass('filter-share', 'no-print');
     });
 });

@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import { shouldRender, resolveValue, resolveColumns, rowKeyFor } from './fieldRenderers';
 import { asDie } from './fieldFormatters';
@@ -5,9 +6,10 @@ import { asDie } from './fieldFormatters';
 describe('shouldRender', () => {
     const config = { field: 'value', label: 'Value' };
 
-    it('is false without a config or field', () => {
+    it('is false without a config, field or source', () => {
         expect(shouldRender({ value: 1 }, null)).toBe(false);
         expect(shouldRender({ value: 1 }, {})).toBe(false);
+        expect(shouldRender(null, config)).toBe(false);
     });
 
     it('is false for undefined, null and blank strings', () => {
@@ -22,12 +24,9 @@ describe('shouldRender', () => {
         expect(shouldRender({ value: 0 }, { ...config, showZero: true })).toBe(true);
     });
 
-    it('hides empty arrays and empty objects', () => {
+    it('hides empty collections but shows false and populated ones', () => {
         expect(shouldRender({ value: [] }, config)).toBe(false);
         expect(shouldRender({ value: {} }, config)).toBe(false);
-    });
-
-    it('shows false and populated collections', () => {
         expect(shouldRender({ value: false }, config)).toBe(true);
         expect(shouldRender({ value: [1] }, config)).toBe(true);
     });
@@ -36,10 +35,6 @@ describe('shouldRender', () => {
         const conditional = { ...config, condition: (source) => source.allow === true };
         expect(shouldRender({ value: 1, allow: false }, conditional)).toBe(false);
         expect(shouldRender({ value: 1, allow: true }, conditional)).toBe(true);
-    });
-
-    it('tolerates a null source', () => {
-        expect(shouldRender(null, config)).toBe(false);
     });
 });
 
@@ -82,15 +77,13 @@ describe('rowKeyFor', () => {
         expect(rowKeyFor({ roll_range: '01-10', effect: 'x' }, 'roll_range', columns)).toBe('01-10');
     });
 
-    it('falls back to a join of every column', () => {
+    it('falls back to a pipe-joined combination of column values, skipping blanks', () => {
         expect(rowKeyFor({ effect: 'x' }, 'roll_range', columns)).toBe('x');
+        expect(rowKeyFor({ roll_range: '01-10', effect: 'x' }, 'name', columns)).toBe('01-10|x');
     });
 
-    it('falls back to the serialised row', () => {
+    it('falls back to the serialised row, and an empty-row marker when the row is missing', () => {
         expect(rowKeyFor({ z: 1 }, 'roll_range', columns)).toBe(JSON.stringify({ z: 1 }));
-    });
-
-    it('handles a missing row', () => {
         expect(rowKeyFor(null, 'roll_range', columns)).toBe('empty-row');
     });
 });

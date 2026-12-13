@@ -1,11 +1,7 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import AbilityScore from './AbilityScore';
-import { renderHtmlContent } from '../../utils/htmlUtils';
-
-vi.mock('../../utils/htmlUtils', () => ({
-  renderHtmlContent: vi.fn((html) => ({ __html: html })),
-}));
 
 describe('AbilityScore', () => {
   const mockAbilityScore = {
@@ -15,62 +11,72 @@ describe('AbilityScore', () => {
     skills: ['Athletics'],
   };
 
-  it('returns null when abilityScore is not provided', () => {
+  it('renders nothing when abilityScore is not provided', () => {
     const { container } = render(<AbilityScore abilityScore={null} />);
     expect(container.firstChild).toBeNull();
   });
 
-  it('renders ability score name', () => {
+  it('renders the ability name and its skills', () => {
     render(<AbilityScore abilityScore={mockAbilityScore} />);
     expect(screen.getByText('Strength')).toBeInTheDocument();
-  });
-
-  it('displays skills when available', () => {
-    render(<AbilityScore abilityScore={mockAbilityScore} />);
     expect(screen.getByText(/Athletics/)).toBeInTheDocument();
   });
 
-  it('does not display skills section when no skills', () => {
-    const abilityScoreNoSkills = { ...mockAbilityScore, skills: [] };
-    render(<AbilityScore abilityScore={abilityScoreNoSkills} />);
+  it('omits the skills line when there are no skills', () => {
+    render(<AbilityScore abilityScore={{ ...mockAbilityScore, skills: [] }} />);
     expect(screen.queryByText(/Athletics/)).not.toBeInTheDocument();
   });
 
-  it('is not expanded by default', () => {
-    render(<AbilityScore abilityScore={mockAbilityScore} />);
+  it('keeps the description hidden by default and shows it as HTML when expanded', () => {
+    const { rerender } = render(<AbilityScore abilityScore={mockAbilityScore} />);
     expect(screen.queryByText('Strength measures bodily power.')).not.toBeInTheDocument();
+
+    rerender(<AbilityScore abilityScore={mockAbilityScore} expand={true} />);
+    // Real renderHtmlContent (DOMPurify) pipeline — <p> tags are kept as HTML, not escaped text.
+    expect(screen.getByText('Strength measures bodily power.').closest('.card-body')).toBeInTheDocument();
   });
 
-  it('expands when expand prop is true', () => {
-    render(<AbilityScore abilityScore={mockAbilityScore} expand={true} />);
-    expect(screen.getByText('Strength measures bodily power.')).toBeInTheDocument();
-  });
-
-  it('calls onExpand when header is clicked', () => {
+  it('calls onExpand(true) when the header is clicked while collapsed', () => {
     const onExpand = vi.fn();
     render(<AbilityScore abilityScore={mockAbilityScore} onExpand={onExpand} />);
     fireEvent.click(screen.getByText('Strength'));
     expect(onExpand).toHaveBeenCalledWith(true);
   });
 
-  it('renders description with html content', () => {
-    render(<AbilityScore abilityScore={mockAbilityScore} expand={true} />);
-    expect(renderHtmlContent).toHaveBeenCalledWith('<p>Strength measures bodily power.</p>');
+  // Regression (run1#69): onExpand is optional — the parent notification
+  // must never throw when the prop is omitted. AbilityScore is fully
+  // controlled (isExpanded = expand prop — the rules-lane family shape shared
+  // with Feat/ConditionItem/RaceItem), so with the prop omitted both header
+  // toggle paths (mouse click and the shared cardToggleProps keyboard
+  // contract) are silent no-ops: the card stays collapsed and expansion
+  // remains parent-driven (covered above by the rerender test). Pre-fix this
+  // threw TypeError: onExpand is not a function from toggleDetails.
+  it('does not throw on click or keyboard with no onExpand prop; card stays collapsed (controlled)', () => {
+    render(<AbilityScore abilityScore={mockAbilityScore} expand={false} />);
+    const toggle = screen.getByText('Strength').closest('[role="button"]');
+
+    expect(() => fireEvent.click(toggle)).not.toThrow();
+    expect(screen.queryByText('Strength measures bodily power.')).not.toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    expect(() => fireEvent.keyDown(toggle, { key: 'Enter' })).not.toThrow();
+    expect(screen.queryByText('Strength measures bodily power.')).not.toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('carries the ability score index as its DOM id — the card IS the id element', () => {
-    // The list wrapper's id was dropped (AbilityScores.jsx, d83b305 pattern);
-    // the id moved onto this card so getElementById(index) returns the element
-    // that toggles .active — lane-uniform with the other expandable lanes.
-    const { container } = render(<AbilityScore abilityScore={mockAbilityScore} />);
-    expect(container.querySelector('.card').id).toBe('str');
-    expect(document.getElementById('str')).toBe(container.querySelector('.card'));
-  });
+  it('exposes the card in the DOM under its index id, marked active only when expanded', () => {
+    // Deep-link/scroll contract: getElementById(index) finds the expandable card
+    // (d83b305 pattern — the id lives on the card, not a list wrapper).
+    const collapsed = render(<AbilityScore abilityScore={mockAbilityScore} />);
+    const collapsedCard = document.getElementById('str');
+    expect(collapsedCard).not.toBeNull();
+    expect(collapsedCard).toBe(collapsed.container.firstChild);
+    expect(collapsedCard).not.toHaveClass('active');
+    collapsed.unmount();
 
-  it('the id-bearing card is the element that carries .active when expanded', () => {
-    const { container } = render(<AbilityScore abilityScore={mockAbilityScore} expand={true} />);
-    const card = document.getElementById('str');
-    expect(card).toBe(container.querySelector('.card'));
-    expect(card).toHaveClass('active');
+    const expanded = render(<AbilityScore abilityScore={mockAbilityScore} expand={true} />);
+    const expandedCard = document.getElementById('str');
+    expect(expandedCard).toBe(expanded.container.firstChild);
+    expect(expandedCard).toHaveClass('active');
   });
 });

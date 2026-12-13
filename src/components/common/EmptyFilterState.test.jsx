@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import EmptyFilterState from './EmptyFilterState';
@@ -5,6 +6,8 @@ import EmptyFilterState from './EmptyFilterState';
 // Shared filter-empty state (2026-12-10 empty-state-parity backlog): every
 // filter lane renders THIS component on a genuine zero-match, so the
 // wording family + Reset affordance are locked here once instead of per lane.
+// The spells-verbatim parity criterion is locked lane-side in
+// spells/Spells.test.jsx (wording rendered verbatim through the lane).
 describe('EmptyFilterState', () => {
     it('renders the subject-named title and supporting message (role=status)', () => {
         render(<EmptyFilterState subject="monsters" onReset={vi.fn()} />);
@@ -33,16 +36,6 @@ describe('EmptyFilterState', () => {
         expect(screen.getByRole('button', { name: /reset filters/i })).toHaveClass('no-print');
     });
 
-    it('the spells wording is verbatim the pre-shared-component empty state', () => {
-        render(<EmptyFilterState subject="spells" onReset={vi.fn()} />);
-
-        // Locked verbatim: Spells.jsx adopted this component with no wording
-        // change (empty-state-parity acceptance criterion — the three new
-        // lanes must match spells' UX, and spells itself must not regress).
-        expect(screen.getByRole('status')).toHaveTextContent('No spells match your filters');
-        expect(screen.getByText('Try broadening your search or resetting the filters.')).toBeInTheDocument();
-    });
-
     // Optional hint line (2026-12-11 inverted-level-range backlog): a lane
     // with a self-explanatory empty cause passes `hint` — rendered inside the
     // same role=status region, between the message and the Reset button.
@@ -61,14 +54,12 @@ describe('EmptyFilterState', () => {
         expect(status).toHaveTextContent('Try broadening your search or resetting the filters.');
     });
 
-    it('renders exactly one text line when the hint prop is omitted (sibling lanes unchanged)', () => {
+    it('renders no extra text line when the hint prop is omitted', () => {
         render(<EmptyFilterState subject="equipment items" onReset={vi.fn()} />);
 
         // Additive-prop safety lock: every lane that does NOT pass a hint
-        // renders the pre-hint DOM exactly — one .state-text (the message),
-        // no extra explanation line.
-        const status = screen.getByRole('status');
-        expect(status.querySelectorAll('.state-text')).toHaveLength(1);
-        expect(screen.getByRole('button', { name: /reset filters/i })).toBeInTheDocument();
+        // renders the pre-hint DOM exactly — the message is the ONLY
+        // .state-text line, no phantom explanation.
+        expect(screen.getByRole('status').querySelectorAll('.state-text')).toHaveLength(1);
     });
 });

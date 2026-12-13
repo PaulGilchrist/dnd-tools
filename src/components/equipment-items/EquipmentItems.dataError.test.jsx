@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -5,12 +6,9 @@ import EquipmentItems from './EquipmentItems';
 import { RuleVersionProvider } from '../../context/RuleVersionContext';
 
 // Regression (empty-state-parity follow-up to
-// bug-data-fetch-failure-silent-empty-state): equipment was the deferred
-// lane — a failed data fetch rendered a silent empty list. The hook has
-// carried error/retry since the fix; this lane now renders the distinct
-// error state, and the new genuine-zero-match empty state must NEVER appear
-// for a failed fetch. Mock setup mirrors the sibling *.dataError.test.jsx
-// files.
+// bug-data-fetch-failure-silent-empty-state): a failed data fetch must render
+// a distinct error state + retry, and NEVER the genuine-zero-match empty state
+// or the lane chrome. Mock setup mirrors the sibling *.dataError.test.jsx files.
 const useEquipmentState = { data: null, loading: false, error: null, retry: vi.fn() };
 const useWeaponPropertiesState = { data: [], loading: false };
 
@@ -68,7 +66,7 @@ describe('EquipmentItems — data fetch failure', () => {
         useWeaponPropertiesState.loading = false;
     });
 
-    it('renders a distinct error state when the data fetch fails', () => {
+    it('renders a distinct error state on fetch failure — no empty state or lane chrome', () => {
         useEquipmentState.error = new Error('The operation was aborted.');
 
         render(wrap(<EquipmentItems />));
@@ -76,40 +74,29 @@ describe('EquipmentItems — data fetch failure', () => {
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('Could not load equipment items');
         expect(alert).toHaveTextContent('Check your connection and try again.');
-    });
 
-    it('does NOT render the filter-empty state or the lane chrome on a fetch failure', () => {
-        useEquipmentState.error = new Error('The operation was aborted.');
-
-        render(wrap(<EquipmentItems />));
-
-        // The error state replaces the lane (same as loading) — the new
-        // genuine-zero-match empty state must NOT appear for a failed fetch.
+        // The error state replaces the lane (same as loading) — the genuine
+        // zero-match empty state must NOT appear for a failed fetch.
         expect(screen.queryByText(/No equipment items match your filters/i)).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /reset filters/i })).not.toBeInTheDocument();
         expect(screen.queryByTestId('equipment-filter-form')).not.toBeInTheDocument();
         expect(screen.queryByTestId('equipment-item-list')).not.toBeInTheDocument();
     });
 
-    it('Try again triggers the data retry', () => {
+    it('"Try again" triggers the retry and is marked no-print', () => {
+        // Regression: bug-print-state-notice-buttons-leak — the error-state
+        // button renders inside .state-message OUTSIDE any .card, so
+        // print.css's .card-scoped hide rules never reached it; the no-print
+        // utility class (print.css: body .no-print { display: none }) is the
+        // lock while the message text still prints.
         useEquipmentState.error = new Error('The operation was aborted.');
 
         render(wrap(<EquipmentItems />));
 
-        fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+        const tryAgain = screen.getByRole('button', { name: /try again/i });
+        expect(tryAgain).toHaveClass('no-print');
+
+        fireEvent.click(tryAgain);
         expect(useEquipmentState.retry).toHaveBeenCalledTimes(1);
-    });
-
-    // Regression: bug-print-state-notice-buttons-leak — the error-state button
-    // renders inside .state-message OUTSIDE any .card, so print.css's
-    // .card-scoped hide rules never reached it and the interactive button
-    // printed. The no-print utility class (print.css: body .no-print
-    // { display: none }) is the lock; the message text still prints.
-    it('marks the "Try again" button no-print so it stays out of print output', () => {
-        useEquipmentState.error = new Error('The operation was aborted.');
-
-        render(wrap(<EquipmentItems />));
-
-        expect(screen.getByRole('button', { name: /try again/i })).toHaveClass('no-print');
     });
 });

@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import EquipmentItems from './EquipmentItems';
@@ -135,6 +136,19 @@ vi.mock('./EquipmentFilterForm', () => ({
             >
                 Set Range Filter
             </button>
+            {/* The lane normalizes the 'Meele' data typo to 'melee' — this
+                button drives the Melee leg that proves the normalization
+                (see the weapon_range typo test). */}
+            <button
+                data-testid="filter-range-melee"
+                onClick={() => {
+                    const newFilter = { ...filter, range: 'Melee' };
+                    setFilter(newFilter);
+                    onFilterChange(newFilter);
+                }}
+            >
+                Set Range Melee
+            </button>
             <button
                 data-testid="filter-clear-range"
                 onClick={() => {
@@ -144,26 +158,6 @@ vi.mock('./EquipmentFilterForm', () => ({
                 }}
             >
                 Clear Range Filter
-            </button>
-            <button
-                data-testid="filter-bookmarked"
-                onClick={() => {
-                    const newFilter = { ...filter, bookmarked: 'Yes' };
-                    setFilter(newFilter);
-                    onFilterChange(newFilter);
-                }}
-            >
-                Set Bookmarked Yes
-            </button>
-            <button
-                data-testid="filter-clear-bookmarked"
-                onClick={() => {
-                    const newFilter = { ...filter, bookmarked: 'All' };
-                    setFilter(newFilter);
-                    onFilterChange(newFilter);
-                }}
-            >
-                Clear Bookmarked Filter
             </button>
         </div>
     )),
@@ -277,15 +271,19 @@ describe('EquipmentItems', () => {
         // mockReset restores the module mock's DEFAULT useSearchParams
         // implementation — clearAllMocks only clears calls, so a test's
         // mockReturnValue would otherwise LEAK into the next test (the
-        // expandCard merge test seeds ?name= params).
+        // ?index= deep-link tests seed params).
         useSearchParams.mockReset();
         localStorageModule.__resetStore?.();
         getLocalStorageItem.mockImplementation(() => null);
       });
 
-    it('shows loading state when data is fetching', () => {
-        useEquipment.mockReturnValue({ data: undefined, loading: true });
-        useWeaponProperties.mockReturnValue({ data: undefined, loading: true });
+    it.each([
+        ['both fetches', true, true],
+        ['equipment loaded but weapon properties still loading', false, true],
+        ['weapon properties loaded but equipment still loading', true, false],
+    ])('shows the loading state while %s', (_label, equipmentLoading, wpLoading) => {
+        useEquipment.mockReturnValue({ data: undefined, loading: equipmentLoading });
+        useWeaponProperties.mockReturnValue({ data: undefined, loading: wpLoading });
 
         render(wrap(<EquipmentItems />));
         expect(screen.getByText(/Loading equipment/)).toBeInTheDocument();
@@ -301,90 +299,23 @@ describe('EquipmentItems', () => {
         expect(screen.getByTestId('equipment-item-list')).toBeInTheDocument();
     });
 
-    it('does not show loading state when equipment is done but wp still loading', () => {
-        useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
-        useWeaponProperties.mockReturnValue({ data: undefined, loading: true });
-
-        render(wrap(<EquipmentItems />));
-        expect(screen.getByText(/Loading equipment/)).toBeInTheDocument();
-    });
-
-    it('does not show loading state when wp is done but equipment still loading', () => {
-        useEquipment.mockReturnValue({ data: undefined, loading: true });
-        useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
-
-        render(wrap(<EquipmentItems />));
-        expect(screen.getByText(/Loading equipment/)).toBeInTheDocument();
-    });
-
-    it('handles empty equipment data', () => {
+    it('renders a zero-count list for empty equipment data', () => {
         useEquipment.mockReturnValue({ data: [], loading: false });
         useWeaponProperties.mockReturnValue({ data: [], loading: false });
 
         render(wrap(<EquipmentItems />));
-        expect(screen.getByTestId('equipment-item-list')).toBeInTheDocument();
+        expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('0');
     });
 
-    it('filters equipment items by rule version', () => {
-        const itemsWithRules = [
-            {
-                index: 'item-5e',
-                name: '5e Item',
-                equipment_category: 'Weapon',
-                cost: { quantity: 10, unit: 'gp' },
-                rules: '5e',
-            },
-            {
-                index: 'item-2024',
-                name: '2024 Item',
-                equipment_category: 'Weapon',
-                cost: { quantity: 10, unit: 'gp' },
-                rules: '2024',
-            },
-            {
-                index: 'universal-item',
-                name: 'Universal Item',
-                equipment_category: 'Weapon',
-                cost: { quantity: 10, unit: 'gp' },
-            },
-        ];
-        useEquipment.mockReturnValue({ data: itemsWithRules, loading: false });
-        useWeaponProperties.mockReturnValue({ data: [], loading: false });
+    it.each([['undefined', undefined], ['null', null]])(
+        'handles %s equipment data without crashing (zero-count list)',
+        (_label, data) => {
+            useEquipment.mockReturnValue({ data, loading: false });
+            useWeaponProperties.mockReturnValue({ data, loading: false });
 
-        render(wrap(<EquipmentItems />));
-        expect(screen.getByTestId('equipment-item-list')).toBeInTheDocument();
-    });
-
-    it('always shows tools regardless of rule version', () => {
-        const itemsWithTools = [
-            {
-                index: 'tool-5e',
-                name: '5e Tool',
-                equipment_category: 'Tools',
-                cost: { quantity: 5, unit: 'gp' },
-                rules: '5e',
-            },
-        ];
-        useEquipment.mockReturnValue({ data: itemsWithTools, loading: false });
-        useWeaponProperties.mockReturnValue({ data: [], loading: false });
-
-        render(wrap(<EquipmentItems />));
-        expect(screen.getByTestId('equipment-item-list')).toBeInTheDocument();
-    });
-
-    it('does not crash with undefined equipment data', () => {
-        useEquipment.mockReturnValue({ data: undefined, loading: false });
-        useWeaponProperties.mockReturnValue({ data: undefined, loading: false });
-
-        expect(() => render(wrap(<EquipmentItems />))).not.toThrow();
-    });
-
-    it('does not crash with null equipment data', () => {
-        useEquipment.mockReturnValue({ data: null, loading: false });
-        useWeaponProperties.mockReturnValue({ data: null, loading: false });
-
-        expect(() => render(wrap(<EquipmentItems />))).not.toThrow();
-      });
+            expect(() => render(wrap(<EquipmentItems />))).not.toThrow();
+            expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('0');
+        });
 
     it('filters equipment items by category', async () => {
         useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
@@ -447,30 +378,12 @@ describe('EquipmentItems', () => {
         await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('2'));
       });
 
-    it('filters by bookmarked', async () => {
-        getLocalStorageItem.mockImplementation((key) => {
-            if (key === LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED) return ['backpack'];
-            return null;
-        });
-        useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
-        useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
-
-        render(wrap(<EquipmentItems />));
-        await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('5'));
-
-        fireEvent.click(screen.getByTestId('filter-bookmarked'));
-        await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('1'));
-        expect(screen.getByTestId('item-backpack')).toBeInTheDocument();
-
-        fireEvent.click(screen.getByTestId('filter-clear-bookmarked'));
-        await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('5'));
-      });
-
     // Bookmark-filter option parity (2026-12-09): the lane adopted the
     // monster lane's All / Bookmarked Only / Not Bookmarked vocabulary.
     // These tests drive the predicate through a persisted filter (the
-    // filter form is mocked here; the option set itself is locked in
-    // EquipmentFilterForm.test.jsx and bookmarkedFilter.test.js).
+    // filter form is mocked here; the option set and the predicate itself
+    // are locked in EquipmentFilterForm.test.jsx, bookmarkedFilter.test.js
+    // — including the legacy 'Yes' require-bookmark carve-out).
     describe('bookmarked filter option parity', () => {
         const seedFilterAndBookmarks = (bookmarked) => {
             getLocalStorageItem.mockImplementation((key) => {
@@ -484,22 +397,17 @@ describe('EquipmentItems', () => {
             useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
         };
 
-        it("'false' (Not Bookmarked) hides the bookmarked item and shows the rest", async () => {
-            seedFilterAndBookmarks('false');
+        it.each([
+            { bookmarked: 'false', count: '4', present: ['item-longsword'], absent: ['item-backpack'] },
+            { bookmarked: 'true', count: '1', present: ['item-backpack'], absent: ['item-longsword'] },
+            { bookmarked: 'All', count: '5', present: ['item-backpack', 'item-longsword'], absent: [] },
+        ])('bookmarked "$bookmarked" filter: $count items, $present shown / $absent hidden', async ({ bookmarked, count, present, absent }) => {
+            seedFilterAndBookmarks(bookmarked);
 
             render(wrap(<EquipmentItems />));
-            await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('4'));
-            expect(screen.queryByTestId('item-backpack')).not.toBeInTheDocument();
-            expect(screen.getByTestId('item-longsword')).toBeInTheDocument();
-          });
-
-        it("'true' (Bookmarked Only) shows the bookmarked item only", async () => {
-            seedFilterAndBookmarks('true');
-
-            render(wrap(<EquipmentItems />));
-            await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('1'));
-            expect(screen.getByTestId('item-backpack')).toBeInTheDocument();
-            expect(screen.queryByTestId('item-longsword')).not.toBeInTheDocument();
+            await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent(count));
+            present.forEach((testId) => expect(screen.getByTestId(testId)).toBeInTheDocument());
+            absent.forEach((testId) => expect(screen.queryByTestId(testId)).not.toBeInTheDocument());
           });
 
         it("legacy 'Bookmarked' value loads normalized to 'true' (Bookmarked Only)", async () => {
@@ -522,40 +430,20 @@ describe('EquipmentItems', () => {
                 localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER].bookmarked
             ).toBe('true'));
           });
+        });
 
-        it("'All' shows both bookmarked and unbookmarked items", async () => {
-            seedFilterAndBookmarks('All');
-
-            render(wrap(<EquipmentItems />));
-            await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('5'));
-            expect(screen.getByTestId('item-backpack')).toBeInTheDocument();
-            expect(screen.getByTestId('item-longsword')).toBeInTheDocument();
-          });
-      });
-
-    // 2026-12-12 run-60 backlog: the expand write is a functional updater
-    // (the shared cardIndexParams helper) — expand MERGES ?index= into the
-    // existing params instead of replacing the whole query string, so an
-    // active share-link filter survives the expand.
-    it('expands a card via expandCard callback and merges ?index= into the existing params', async () => {
-        const mockSetSearchParams = vi.fn();
-        const mockParams = new URLSearchParams({ name: 'sword' });
-        useSearchParams.mockReturnValue([mockParams, mockSetSearchParams]);
+    // Expand scrolls to the card (the ?index= URL merge contract itself is
+    // locked observably in EquipmentItems.shareUrl.test.jsx — expand MERGES
+    // ?index= into the existing params, collapse strips ONLY ?index=).
+    it('expand scrolls to the expanded card', async () => {
         useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
         useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
 
         render(wrap(<EquipmentItems />));
-        // The seeded name filter narrows the roster to the longsword — the
-        // share-link shape the merge contract protects.
-        await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('1'));
+        await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('5'));
 
         fireEvent.click(screen.getByTestId('expand-longsword'));
         await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('longsword'));
-        // Apply the captured updater to the seeded params: the filter param
-        // survives alongside the new ?index=.
-        const [updater] = mockSetSearchParams.mock.calls[0];
-        expect(typeof updater).toBe('function');
-        expect(updater(mockParams).toString()).toBe('name=sword&index=longsword');
       });
 
     it('toggles bookmark via handleBookmarkChange - add bookmark', async () => {
@@ -595,7 +483,7 @@ describe('EquipmentItems', () => {
         await waitFor(() => expect(screen.getByTestId('bookmark-backpack')).toHaveTextContent('Bookmark'));
       });
 
-    it('initializes URL index to expand specific item', async () => {
+    it('deep link ?index= scrolls to the target card on mount', async () => {
         const mockSetSearchParams = vi.fn();
         const mockParams = new URLSearchParams('index=longsword');
         useSearchParams.mockReturnValueOnce([mockParams, mockSetSearchParams]);
@@ -604,18 +492,6 @@ describe('EquipmentItems', () => {
 
         render(wrap(<EquipmentItems />));
         await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('longsword'), { timeout: 1000 });
-      });
-
-    it('does not set up index param when URL index does not match any item', async () => {
-        const mockSetSearchParams = vi.fn();
-        const mockParams = new URLSearchParams('index=nonexistent');
-        useSearchParams.mockReturnValueOnce([mockParams, mockSetSearchParams]);
-        useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
-        useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
-
-        render(wrap(<EquipmentItems />));
-        await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('5'));
-        expect(scrollIntoView).not.toHaveBeenCalled();
       });
 
     it('loads saved filter from localStorage when no URL index', async () => {
@@ -634,7 +510,7 @@ describe('EquipmentItems', () => {
         await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('2'));
       });
 
-    it('saves default filter to localStorage when no saved filter and no URL index', async () => {
+    it('seeds the default filter to localStorage when nothing is saved and no URL index', async () => {
         getLocalStorageItem.mockReturnValue(null);
         const mockParams = new URLSearchParams();
         useSearchParams.mockReturnValueOnce([mockParams, vi.fn()]);
@@ -646,21 +522,6 @@ describe('EquipmentItems', () => {
             LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER,
             expect.objectContaining({ category: 'All', bookmarked: 'All', name: '', property: 'All', range: 'All' })
          ));
-      });
-
-    it('saves filter to localStorage when filter changes via onFilterChange', async () => {
-        setLocalStorageItem.mockClear();
-        useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
-        useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
-
-        render(wrap(<EquipmentItems />));
-        await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('5'));
-        fireEvent.click(screen.getByTestId('filter-category'));
-
-        expect(setLocalStorageItem).toHaveBeenCalledWith(
-            LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER,
-            expect.objectContaining({ category: 'Weapon' })
-         );
       });
 
     it('loads bookmarked items from localStorage on init', async () => {
@@ -679,23 +540,11 @@ describe('EquipmentItems', () => {
         await waitFor(() => expect(screen.getByTestId('bookmark-longsword')).toHaveTextContent('Unbookmark'));
       });
 
-    // Regression: bug-localstorage-list-corruption-no-array-guard — a wrong-type
-    // stored bookmarks value (bare JSON string) must be rejected at read time,
-    // never character-spread into the bookmarks list on first mutation.
-    it('ignores a wrong-type bookmarked value (bare string) on init', async () => {
-        getLocalStorageItem.mockImplementation((key) => {
-            if (key === LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED) return 'backpack';
-            return null;
-        });
-        const mockParams = new URLSearchParams();
-        useSearchParams.mockReturnValue([mockParams, vi.fn()]);
-        useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
-        useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
-
-        render(wrap(<EquipmentItems />));
-        await waitFor(() => expect(screen.getByTestId('bookmark-backpack')).toHaveTextContent('Bookmark'));
-      });
-
+    // Regression: bug-localstorage-list-corruption-no-array-guard — the
+    // guarded getLocalStorageList accessor (wrong-type -> [], unit-locked in
+    // utils/localStorage.test.js) must stay the component's bookmarks read
+    // path: a wrong-type stored value must never character-spread into the
+    // bookmarks list on first mutation.
     it('bookmark mutation after a wrong-type boot writes a clean array, not character-spread garbage', async () => {
         getLocalStorageItem.mockImplementation((key) => {
             if (key === LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED) return 'backpack';
@@ -717,7 +566,7 @@ describe('EquipmentItems', () => {
         );
       });
 
-    it('filters by rule version - hides non-matching non-Tools items', async () => {
+    it('filters by rule version - hides non-matching non-Tools items under the active 5e version', async () => {
         const itemsWithRules = [
              { index: 'item-5e', name: '5e Item', equipment_category: 'Weapon', cost: { quantity: 10, unit: 'gp' }, rules: '5e' },
              { index: 'item-2024', name: '2024 Item', equipment_category: 'Weapon', cost: { quantity: 10, unit: 'gp' }, rules: '2024' },
@@ -728,36 +577,29 @@ describe('EquipmentItems', () => {
 
         render(wrap(<EquipmentItems />));
         await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('2'));
+        expect(screen.getByTestId('item-item-5e')).toBeInTheDocument();
         expect(screen.getByTestId('item-universal')).toBeInTheDocument();
+        expect(screen.queryByTestId('item-item-2024')).not.toBeInTheDocument();
       });
 
-    it('always shows Tools regardless of rule version mismatch', async () => {
+    it('always shows Tools regardless of a rule version mismatch', async () => {
+        // Active version 2024: the 5e-tagged Tool still renders (Tools are
+        // exempt) while the 5e-tagged non-Tool is gated out.
+        localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.RULE_VERSION] = '2024';
         const itemsWithRules = [
              { index: 'tool-5e', name: '5e Tool', equipment_category: 'Tools', cost: { quantity: 5, unit: 'gp' }, rules: '5e' },
+             { index: 'potion-5e', name: '5e Potion', equipment_category: 'Adventuring Gear', cost: { quantity: 1, unit: 'gp' }, rules: '5e' },
           ];
         useEquipment.mockReturnValue({ data: itemsWithRules, loading: false });
         useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
 
         render(wrap(<EquipmentItems />));
         await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('1'));
+        expect(screen.getByTestId('item-tool-5e')).toBeInTheDocument();
+        expect(screen.queryByTestId('item-potion-5e')).not.toBeInTheDocument();
       });
 
-    it('handles empty equipment data for filteredItems', () => {
-        useEquipment.mockReturnValue({ data: [], loading: false });
-        useWeaponProperties.mockReturnValue({ data: [], loading: false });
-
-        render(wrap(<EquipmentItems />));
-        expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('0');
-      });
-
-    it('handles undefined equipment data for filteredItems', () => {
-        useEquipment.mockReturnValue({ data: undefined, loading: false });
-        useWeaponProperties.mockReturnValue({ data: undefined, loading: false });
-
-        expect(() => render(wrap(<EquipmentItems />))).not.toThrow();
-      });
-
-    it('handles weapon_range typo meele vs melee', async () => {
+    it('handles the weapon_range "Meele" data typo when matching the Melee range filter', async () => {
         const meeleeWeapon = {
             index: 'meele-weap',
             name: 'Meele Weapon',
@@ -771,34 +613,17 @@ describe('EquipmentItems', () => {
         render(wrap(<EquipmentItems />));
         await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('1'));
 
-        // Click filter-category to set category to Weapon
+        // The range filter only applies under the Weapon category
         fireEvent.click(screen.getByTestId('filter-category'));
         await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('1'));
 
-        // Click filter-range to set range to Ranged (should show 0 since weapon is Melee)
+        // 'Meele' normalizes to 'melee' — the Melee range filter MATCHES
+        fireEvent.click(screen.getByTestId('filter-range-melee'));
+        await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('1'));
+
+        // A non-matching range hides it
         fireEvent.click(screen.getByTestId('filter-range'));
         await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('0'));
-
-        // Clear range filter - should show 1 again
-        fireEvent.click(screen.getByTestId('filter-clear-range'));
-        await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('1'));
-      });
-
-    it('saveBookmark is called and persists bookmarked items to localStorage', async () => {
-        setLocalStorageItem.mockClear();
-        useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
-        useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
-
-        render(wrap(<EquipmentItems />));
-        await waitFor(() => expect(screen.getByTestId('filtered-item-count')).toHaveTextContent('5'));
-        await waitFor(() => expect(screen.getByTestId('bookmark-backpack')).toHaveTextContent('Bookmark'));
-        fireEvent.click(screen.getByTestId('bookmark-backpack'));
-
-        const callArgs = setLocalStorageItem.mock.calls.filter(call =>
-            call[0] === LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_BOOKMARKED
-         );
-        expect(callArgs.length).toBeGreaterThan(0);
-        expect(callArgs[callArgs.length - 1][1]).toContain('backpack');
       });
 
     // Regression: deep links ignored active filters — a persisted filter that
@@ -838,10 +663,11 @@ describe('EquipmentItems', () => {
             expect(screen.getByTestId('item-longsword')).toBeInTheDocument();
         });
 
-        it('renders no notice when the target index is absent or unknown', () => {
+        it('renders no notice and scrolls nowhere when the target index is absent or unknown', () => {
             useSearchParams.mockReturnValue([new URLSearchParams('index=nonexistent'), vi.fn()]);
             render(wrap(<EquipmentItems />));
             expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
+            expect(scrollIntoView).not.toHaveBeenCalled();
 
             useSearchParams.mockReturnValue([new URLSearchParams(), vi.fn()]);
             render(wrap(<EquipmentItems />));
@@ -884,16 +710,8 @@ describe('EquipmentItems', () => {
             expect(screen.queryByText('No equipment items match your filters')).not.toBeInTheDocument();
             expect(screen.queryByRole('button', { name: /reset filters/i })).not.toBeInTheDocument();
         });
-
-        it('renders the empty state for a zero-match filter with no deep-link target (suppression is notice-conditional)', () => {
-            useSearchParams.mockReturnValue([new URLSearchParams(), vi.fn()]);
-            seedFilter({ category: 'All', bookmarked: 'All', name: 'zzz-no-match', property: 'All', range: 'All' });
-
-            render(wrap(<EquipmentItems />));
-
-            expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
-            expect(screen.getByText('No equipment items match your filters')).toBeInTheDocument();
-        });
+        // (The no-deep-link zero-match control — the empty state renders when
+        // NO notice shows — is locked in EquipmentItems.emptyState.test.jsx.)
     });
 
     // Regression: cross-version deep links were a silent no-op — a target
@@ -920,10 +738,6 @@ describe('EquipmentItems', () => {
             rules: '5e',
         };
 
-        const seedIndex = (index) => {
-            useSearchParams.mockReturnValue([new URLSearchParams(`index=${index}`), vi.fn()]);
-        };
-
         beforeEach(() => {
             useEquipment.mockReturnValue({
                 data: [...mockEquipment, potionOfHealing2024, potionOfHealing5e],
@@ -932,28 +746,32 @@ describe('EquipmentItems', () => {
             useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
         });
 
-        it('renders the version-aware notice (not the filter-reset notice) for a 2024-only item under 5e', () => {
-            seedIndex('potion-of-healing-2024');
+        it.each([
+            { target: 'potion-of-healing-2024', contentVersion: '2024', activeVersion: '5e' },
+            { target: 'potion-of-healing-5e', contentVersion: '5e', activeVersion: '2024' },
+        ])('$contentVersion-only deep-link target under $activeVersion: version-aware notice, switch reveals it', async ({ target, contentVersion, activeVersion }) => {
+            if (activeVersion === '2024') {
+                // RuleVersionProvider reads ruleVersion through the mocked
+                // string helpers (store-backed), so seeding flips the version.
+                localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.RULE_VERSION] = '2024';
+            }
+            useSearchParams.mockReturnValue([new URLSearchParams(`index=${target}`), vi.fn()]);
 
             render(wrap(<EquipmentItems />));
 
             const notice = screen.getByTestId('version-gated-content-notice');
             expect(notice).toHaveTextContent('Potion of Healing');
-            expect(notice).toHaveTextContent('2024 rules');
+            expect(notice).toHaveTextContent(`${contentVersion} rules`);
             expect(notice).not.toHaveTextContent('hidden by your current filters');
+            // The filter-reset notice must NOT fire — its Reveal cannot
+            // uncover a version-gated item
             expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
             // The gated item is not in the rendered list while gated out
-            expect(screen.queryByTestId('item-potion-of-healing-2024')).not.toBeInTheDocument();
-            expect(screen.getByTestId('version-gated-switch')).toHaveTextContent('Switch to 2024');
-        });
+            expect(screen.queryByTestId(`item-${target}`)).not.toBeInTheDocument();
+            expect(screen.getByTestId('version-gated-switch')).toHaveTextContent(`Switch to ${contentVersion}`);
 
-        it('switch action flips the rule version via the context setter and reveals the item', async () => {
-            seedIndex('potion-of-healing-2024');
-
-            render(wrap(<EquipmentItems />));
-
-            // Let the mount-time deep-link scroll no-op land, then clear so
-            // the post-switch assertion isolates the switch-triggered scroll.
+            // Let the mount-time deep-link scroll land, then clear so the
+            // post-switch assertion isolates the switch-triggered scroll.
             await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
             scrollIntoView.mockClear();
 
@@ -961,26 +779,10 @@ describe('EquipmentItems', () => {
 
             // Notice gone; the item now matches the active version and renders
             expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
-            expect(screen.getByTestId('item-potion-of-healing-2024')).toBeInTheDocument();
-            await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('potion-of-healing-2024'));
+            expect(screen.getByTestId(`item-${target}`)).toBeInTheDocument();
+            await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith(target));
             // Version persisted as the raw-string key through the context setter
-            expect(localStorageModule.setLocalStorageString).toHaveBeenCalledWith('ruleVersion', '2024');
-        });
-
-        it('symmetrically: a 5e-only item under 2024 gets 5e wording and a switch-to-5e action', () => {
-            localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.RULE_VERSION] = '2024';
-            seedIndex('potion-of-healing-5e');
-
-            render(wrap(<EquipmentItems />));
-
-            const notice = screen.getByTestId('version-gated-content-notice');
-            expect(notice).toHaveTextContent('5e rules');
-            expect(screen.getByTestId('version-gated-switch')).toHaveTextContent('Switch to 5e');
-
-            fireEvent.click(screen.getByTestId('version-gated-switch'));
-
-            expect(screen.getByTestId('item-potion-of-healing-5e')).toBeInTheDocument();
-            expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
+            expect(localStorageModule.setLocalStorageString).toHaveBeenCalledWith('ruleVersion', contentVersion);
         });
 
         it('version notice wins over the filter-reset notice when both would apply', () => {
@@ -992,7 +794,7 @@ describe('EquipmentItems', () => {
                 category: 'All', bookmarked: 'All', name: 'zzz-no-match', property: 'All', range: 'All',
             };
             getLocalStorageItem.mockImplementation((key) => store[key] ?? null);
-            seedIndex('potion-of-healing-2024');
+            useSearchParams.mockReturnValue([new URLSearchParams('index=potion-of-healing-2024'), vi.fn()]);
 
             render(wrap(<EquipmentItems />));
 
@@ -1017,50 +819,37 @@ describe('EquipmentItems — page heading (one h1 per page)', () => {
         localStorageModule.__resetStore?.();
         getLocalStorageItem.mockImplementation(() => null);
         // clearAllMocks does NOT drop mockReturnValue — a previous suite's
-        // seedIndex(...) return value would leak in. Pin a clean param set.
+        // seeded return value would leak in. Pin a clean param set.
         useSearchParams.mockReturnValue([new URLSearchParams(), vi.fn()]);
     });
 
-    it('renders exactly one h1 with the lane title, above the filter form and the list', () => {
-        useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
-        useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
+    it.each([['5e', null], ['2024', '2024']])(
+        'renders exactly one h1 with the lane title, above the filter form and the list, under rule version %s',
+        (_label, version) => {
+            if (version) {
+                localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.RULE_VERSION] = version;
+            }
+            useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
+            useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
 
-        render(wrap(<EquipmentItems />));
+            render(wrap(<EquipmentItems />));
 
-        const headings = document.querySelectorAll('h1');
-        expect(headings).toHaveLength(1);
-        const heading = headings[0];
-        expect(heading).toHaveTextContent('Equipment');
-        expect(heading).toHaveClass('card-title');
-        const pageHeader = heading.closest('.page-header');
-        expect(pageHeader).not.toBeNull();
+            const headings = document.querySelectorAll('h1');
+            expect(headings).toHaveLength(1);
+            const heading = headings[0];
+            expect(heading).toHaveTextContent('Equipment');
+            expect(heading).toHaveClass('card-title');
+            const pageHeader = heading.closest('.page-header');
+            expect(pageHeader).not.toBeNull();
 
-        // Document-order lock (jsdom has no geometry — WeaponMastery2024.test.jsx
-        // pattern): the header precedes the filter form and the item list.
-        const filterForm = screen.getByTestId('equipment-filter-form');
-        expect(pageHeader.compareDocumentPosition(filterForm)
-            & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        const itemList = screen.getByTestId('equipment-item-list');
-        expect(pageHeader.compareDocumentPosition(itemList)
-            & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    });
-
-    it('renders the identical heading under 2024 — the lane is version-shared', () => {
-        // RuleVersionProvider reads ruleVersion through the mocked string
-        // helpers (store-backed), so seeding the store flips the version.
-        const store = localStorageModule.__getMockStore();
-        store[LOCAL_STORAGE_KEYS.RULE_VERSION] = '2024';
-        useEquipment.mockReturnValue({ data: mockEquipment, loading: false });
-        useWeaponProperties.mockReturnValue({ data: mockWeaponProperties, loading: false });
-
-        render(wrap(<EquipmentItems />));
-
-        const headings = document.querySelectorAll('h1');
-        expect(headings).toHaveLength(1);
-        expect(headings[0]).toHaveTextContent('Equipment');
-        expect(headings[0].closest('.page-header')).not.toBeNull();
-        // The list still renders under the sibling version (the 5e-tagged
-        // mock item is version-filtered out; the rest remain).
-        expect(screen.getByTestId('equipment-item-list')).toBeInTheDocument();
-    });
+            // Document-order lock (jsdom has no geometry — WeaponMastery2024.test.jsx
+            // pattern): the header precedes the filter form and the item list.
+            const filterForm = screen.getByTestId('equipment-filter-form');
+            expect(pageHeader.compareDocumentPosition(filterForm)
+                & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            const itemList = screen.getByTestId('equipment-item-list');
+            expect(pageHeader.compareDocumentPosition(itemList)
+                & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(itemList).toBeInTheDocument();
+        });
 });

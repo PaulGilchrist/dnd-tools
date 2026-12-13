@@ -125,4 +125,3 @@ function Subraces({ subraces }) {
 }
 
 export default Subraces;
-export { SubraceTrait };

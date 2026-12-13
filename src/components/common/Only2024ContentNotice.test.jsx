@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import Only2024ContentNotice from './Only2024ContentNotice';
@@ -21,6 +22,9 @@ describe('Only2024ContentNotice', () => {
         render(<Only2024ContentNotice />);
         const notice = screen.getByTestId('only-2024-content-notice');
         expect(notice).toBeInTheDocument();
+        // role=status so assistive tech announces the mismatch (parity with
+        // Only5eContentNotice's lock).
+        expect(notice).toHaveAttribute('role', 'status');
         expect(notice).toHaveClass('alert', 'alert-warning');
         expect(notice).toHaveTextContent('2024 rules');
         expect(notice).toHaveTextContent('no 5e equivalent');
@@ -33,11 +37,11 @@ describe('Only2024ContentNotice', () => {
         render(<Only2024ContentNotice />);
         const button = screen.getByTestId('only-2024-switch');
         expect(button).toHaveTextContent('Switch to 2024');
-        expect(button).toHaveClass('btn', 'btn-sm', 'btn-outline-primary', 'only-2024-switch-button');
-        // Print exclusion mirrors the sibling's regression lock
-        // (bug-print-state-notice-buttons-leak): the alert sits outside any
-        // .card, so print.css's card-scoped hide rules never reach it.
-        expect(button).toHaveClass('no-print');
+        // Bootstrap button contract + the print-exclusion regression lock.
+        // (Only the styling-relevant classes are asserted: print.css:54 hides
+        // body .no-print, and this alert sits outside any .card, so the
+        // card-scoped hide rules never reach it — bug-print-state-notice-buttons-leak.)
+        expect(button).toHaveClass('btn', 'btn-sm', 'btn-outline-primary', 'no-print');
 
         fireEvent.click(button);
         expect(mockRuleVersionState.setRuleVersion).toHaveBeenCalledTimes(1);

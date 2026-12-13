@@ -10,7 +10,11 @@ function EquipmentItem({ equipmentItem, expand, onExpand, onBookmarkChange, rule
     const isExpanded = expand;
 
     const toggleDetails = () => {
-        onExpand(!isExpanded);
+        // Optional-call guard (F8 class, 2026-12-13 wave 2; wave 1 Feat precedent):
+        // onExpand is a parent notification and may be omitted — an unguarded call
+        // threw TypeError on header click. Fully controlled card (isExpanded = expand
+        // prop), so a prop-less click is a silent no-op — expansion stays parent-driven.
+        onExpand?.(!isExpanded);
     };
 
     const handleCheckboxChange = (e) => {
@@ -37,7 +41,12 @@ function EquipmentItem({ equipmentItem, expand, onExpand, onBookmarkChange, rule
                 <div {...cardToggleProps(isExpanded, toggleDetails)}>
                     <div className="card-title">{equipmentItem.name}</div>
                     <div>
-                        <i>{equipmentItem.equipment_category}, cost {equipmentItem.cost.quantity} {equipmentItem.cost.unit}</i>
+                        <i>
+                            {equipmentItem.equipment_category}
+                            {equipmentItem.cost && (
+                                <>, cost {equipmentItem.cost.quantity} {equipmentItem.cost.unit}</>
+                            )}
+                        </i>
                         {equipmentItem.weight != null && equipmentItem.weight !== '' && Number(equipmentItem.weight) > 0 && (
                             <i>, weight {equipmentItem.weight} lb.</i>
                         )}

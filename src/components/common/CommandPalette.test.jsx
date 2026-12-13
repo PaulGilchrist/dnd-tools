@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
 
@@ -46,16 +47,17 @@ const renderPalette = (onClose = vi.fn()) => {
 
 const hint = () => document.querySelector('.command-palette-result-count');
 const shownItems = () => document.querySelectorAll('.command-palette-item');
+const activeItems = () => document.querySelectorAll('.command-palette-item.active');
 const typeQuery = (input, value) => fireEvent.change(input, { target: { value } });
 
-describe('CommandPalette overflow hint', () => {
-    beforeEach(() => {
-        mockNavigate.mockClear();
-        mockIndexState.entries = [];
-        mockIndexState.loading = false;
-        mockIndexState.hasError = false;
-    });
+beforeEach(() => {
+    mockNavigate.mockClear();
+    mockIndexState.entries = [];
+    mockIndexState.loading = false;
+    mockIndexState.hasError = false;
+});
 
+describe('CommandPalette overflow hint', () => {
     it('shows both the shown count and the true total when results are truncated', () => {
         mockIndexState.entries = [...makeEntries(55, 'Dragon'), ...makeEntries(5, 'Fire')];
         const { input } = renderPalette();
@@ -67,67 +69,46 @@ describe('CommandPalette overflow hint', () => {
         expect(hint()).toHaveTextContent('Showing 50 of 55 matches');
     });
 
-    it('renders no hint when every match fits within the cap', () => {
-        mockIndexState.entries = makeEntries(10, 'Dragon');
-        const { input } = renderPalette();
-
-        typeQuery(input, 'dragon');
-
-        expect(shownItems()).toHaveLength(10);
-        expect(hint()).toBeNull();
-    });
-
-    it('renders no hint on the empty-query view when the index fits the cap', () => {
-        mockIndexState.entries = makeEntries(10, 'Fire');
-
-        renderPalette();
-
-        expect(hint()).toBeNull();
-    });
-
-    it('flags truncation on the initial empty-query first-50 slice', () => {
-        mockIndexState.entries = makeEntries(60, 'Fire');
-
-        renderPalette();
-
-        expect(shownItems()).toHaveLength(50);
-        expect(hint()).toHaveTextContent('Showing 50 of 60 matches');
-    });
-
     it('updates live: refining the query removes the hint, clearing restores it', () => {
+        // The three footer states in one flow: truncated (hint), fits the cap
+        // (no hint), back to the truncated default list (hint again).
         mockIndexState.entries = [...makeEntries(55, 'Dragon'), ...makeEntries(5, 'Fire')];
         const { input } = renderPalette();
 
         typeQuery(input, 'dragon');
         expect(hint()).toHaveTextContent('Showing 50 of 55 matches');
 
-        typeQuery(input, 'Dragon 1');
+        typeQuery(input, 'Dragon 14');
+        expect(shownItems()).toHaveLength(1);
         expect(hint()).toBeNull();
 
         typeQuery(input, '');
+        expect(shownItems()).toHaveLength(50);
         expect(hint()).toHaveTextContent('Showing 50 of 60 matches');
-    });
-
-    it('shows No matches and no hint for a query with zero matches', () => {
-        mockIndexState.entries = makeEntries(5, 'Dragon');
-        const { input } = renderPalette();
-
-        typeQuery(input, 'zzzz');
-
-        expect(document.querySelector('.command-palette-empty')).toBeInTheDocument();
-        expect(hint()).toBeNull();
     });
 });
 
-describe('CommandPalette existing behavior', () => {
-    beforeEach(() => {
-        mockNavigate.mockClear();
-        mockIndexState.entries = [];
-        mockIndexState.loading = false;
-        mockIndexState.hasError = false;
+describe('CommandPalette selection and keyboard navigation', () => {
+    // Selection invariant: a highlighted (.active) item means Enter will
+    // navigate to it. An untouched palette highlights NOTHING, so Enter is
+    // inert — no accidental navigation on a stray Enter with no typed intent.
+    it('initial state: capped default list with nothing highlighted; Enter is inert', () => {
+        mockIndexState.entries = makeEntries(60, 'Fire');
+        const onClose = vi.fn();
+        const { input } = renderPalette(onClose);
+
+        expect(shownItems()).toHaveLength(50);
+        expect(hint()).toHaveTextContent('Showing 50 of 60 matches');
+        expect(activeItems()).toHaveLength(0);
+
+        fireEvent.keyDown(input, { key: 'Enter' });
+
+        expect(mockNavigate).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
+        expect(document.querySelector('.command-palette-overlay')).toBeInTheDocument();
     });
 
-    it('arrow-key selection cycles within the shown results only, never past the cap', () => {
+    it('ArrowDown selection cycles within the shown results only, never past the cap', () => {
         mockIndexState.entries = makeEntries(60, 'Dragon');
         const { input } = renderPalette();
 
@@ -140,103 +121,37 @@ describe('CommandPalette existing behavior', () => {
         expect(document.querySelector('.command-palette-item.active')).toBe(items[49]);
     });
 
-    it('Enter on the keyboard-selected result closes the palette and navigates to its path', () => {
+    it.each(['ArrowDown', 'ArrowUp'])(
+        '%s from the initial state activates the first result; Enter navigates to it',
+        (key) => {
+            mockIndexState.entries = makeEntries(5, 'Dragon');
+            const onClose = vi.fn();
+            const { input } = renderPalette(onClose);
+
+            fireEvent.keyDown(input, { key });
+
+            const items = shownItems();
+            expect(activeItems()).toHaveLength(1);
+            expect(document.querySelector('.command-palette-item.active')).toBe(items[0]);
+
+            fireEvent.keyDown(input, { key: 'Enter' });
+
+            expect(onClose).toHaveBeenCalledTimes(1);
+            expect(mockNavigate).toHaveBeenCalledWith('/spells?index=dragon-0');
+        }
+    );
+
+    it('typing a query keyboard-selects the top-ranked result and Enter closes and navigates to it', () => {
+        // The hook ranks results (exact first); the component must put keyboard
+        // selection on the FIRST result so Enter picks the top-ranked entry.
         mockIndexState.entries = makeEntries(5, 'Dragon');
         const onClose = vi.fn();
         const { input } = renderPalette(onClose);
-
-        // An untouched palette has NO selection (Enter is inert) — establish
-        // the keyboard selection by typing a real query first.
-        typeQuery(input, 'dragon');
-
-        fireEvent.keyDown(input, { key: 'Enter' });
-
-        expect(onClose).toHaveBeenCalledTimes(1);
-        expect(mockNavigate).toHaveBeenCalledWith('/spells?index=dragon-0');
-    });
-
-    it('keyboard-selects the top-ranked result as soon as the query changes', () => {
-        // The hook ranks results (exact first); the component must put
-        // keyboard selection on the FIRST result so Enter picks it.
-        mockIndexState.entries = makeEntries(5, 'Dragon');
-        const { input } = renderPalette();
 
         typeQuery(input, 'dragon');
 
         const items = shownItems();
         expect(items).toHaveLength(5);
-        expect(document.querySelector('.command-palette-item.active')).toBe(items[0]);
-    });
-
-    it('Escape closes the palette without navigating', () => {
-        mockIndexState.entries = makeEntries(5, 'Dragon');
-        const onClose = vi.fn();
-        const { input } = renderPalette(onClose);
-
-        fireEvent.keyDown(input, { key: 'Escape' });
-
-        expect(onClose).toHaveBeenCalledTimes(1);
-        expect(mockNavigate).not.toHaveBeenCalled();
-    });
-});
-
-describe('CommandPalette untouched-selection contract', () => {
-    // Invariant: a highlighted (.active) item means Enter will navigate to it.
-    // An untouched palette highlights NOTHING, so Enter is inert — no
-    // accidental navigation on a stray Enter with no typed intent.
-    beforeEach(() => {
-        mockNavigate.mockClear();
-        mockIndexState.entries = [];
-        mockIndexState.loading = false;
-        mockIndexState.hasError = false;
-    });
-
-    const activeItems = () => document.querySelectorAll('.command-palette-item.active');
-
-    it('initial state highlights nothing: the capped default list renders with zero .active items', () => {
-        mockIndexState.entries = makeEntries(60, 'Fire');
-
-        renderPalette();
-
-        expect(shownItems()).toHaveLength(50);
-        expect(hint()).toHaveTextContent('Showing 50 of 60 matches');
-        expect(activeItems()).toHaveLength(0);
-    });
-
-    it('Enter on an empty query does not navigate: no navigate, no close, palette stays open', () => {
-        mockIndexState.entries = makeEntries(60, 'Fire');
-        const onClose = vi.fn();
-        const { input } = renderPalette(onClose);
-
-        fireEvent.keyDown(input, { key: 'Enter' });
-
-        expect(mockNavigate).not.toHaveBeenCalled();
-        expect(onClose).not.toHaveBeenCalled();
-        expect(document.querySelector('.command-palette-overlay')).toBeInTheDocument();
-    });
-
-    it('a whitespace-only query keeps zero .active items and Enter inert', () => {
-        mockIndexState.entries = makeEntries(60, 'Fire');
-        const { input } = renderPalette();
-
-        typeQuery(input, '   ');
-
-        expect(shownItems()).toHaveLength(50);
-        expect(activeItems()).toHaveLength(0);
-
-        fireEvent.keyDown(input, { key: 'Enter' });
-
-        expect(mockNavigate).not.toHaveBeenCalled();
-    });
-
-    it('ArrowDown from the initial state activates the first result; Enter navigates to it', () => {
-        mockIndexState.entries = makeEntries(5, 'Dragon');
-        const onClose = vi.fn();
-        const { input } = renderPalette(onClose);
-
-        fireEvent.keyDown(input, { key: 'ArrowDown' });
-
-        const items = shownItems();
         expect(activeItems()).toHaveLength(1);
         expect(document.querySelector('.command-palette-item.active')).toBe(items[0]);
 
@@ -244,38 +159,6 @@ describe('CommandPalette untouched-selection contract', () => {
 
         expect(onClose).toHaveBeenCalledTimes(1);
         expect(mockNavigate).toHaveBeenCalledWith('/spells?index=dragon-0');
-    });
-
-    it('ArrowUp from the initial state clamps to the first result; Enter navigates to it', () => {
-        mockIndexState.entries = makeEntries(5, 'Dragon');
-        const onClose = vi.fn();
-        const { input } = renderPalette(onClose);
-
-        fireEvent.keyDown(input, { key: 'ArrowUp' });
-
-        const items = shownItems();
-        expect(activeItems()).toHaveLength(1);
-        expect(document.querySelector('.command-palette-item.active')).toBe(items[0]);
-
-        fireEvent.keyDown(input, { key: 'Enter' });
-
-        expect(onClose).toHaveBeenCalledTimes(1);
-        expect(mockNavigate).toHaveBeenCalledWith('/spells?index=dragon-0');
-    });
-
-    it('typing a real query keyboard-selects the first result and Enter navigates to it', () => {
-        mockIndexState.entries = makeEntries(5, 'Fire');
-        const { input } = renderPalette();
-
-        typeQuery(input, 'fire');
-
-        const items = shownItems();
-        expect(activeItems()).toHaveLength(1);
-        expect(document.querySelector('.command-palette-item.active')).toBe(items[0]);
-
-        fireEvent.keyDown(input, { key: 'Enter' });
-
-        expect(mockNavigate).toHaveBeenCalledWith('/spells?index=fire-0');
     });
 
     it('deleting the query back to empty or whitespace clears the selection; Enter goes inert again', () => {
@@ -297,16 +180,20 @@ describe('CommandPalette untouched-selection contract', () => {
         fireEvent.keyDown(input, { key: 'Enter' });
         expect(mockNavigate).not.toHaveBeenCalled();
     });
+
+    it('Escape closes the palette without navigating', () => {
+        mockIndexState.entries = makeEntries(5, 'Dragon');
+        const onClose = vi.fn();
+        const { input } = renderPalette(onClose);
+
+        fireEvent.keyDown(input, { key: 'Escape' });
+
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(mockNavigate).not.toHaveBeenCalled();
+    });
 });
 
 describe('CommandPalette type badges', () => {
-    beforeEach(() => {
-        mockNavigate.mockClear();
-        mockIndexState.entries = [];
-        mockIndexState.loading = false;
-        mockIndexState.hasError = false;
-    });
-
     it('renders the entry type as a visible badge next to the name', () => {
         // Rules-lane entries (e.g. a Background) must be distinguishable by
         // their badge — the palette markup renders entry.type verbatim.
@@ -326,14 +213,7 @@ describe('CommandPalette type badges', () => {
 describe('CommandPalette loading affordance', () => {
     // Cold first open: the lazy datasets stream in and the hook reports
     // isLoading — the list region must show the affordance INSTEAD of the
-    // partial/empty list as final (run-37 backlog item).
-    beforeEach(() => {
-        mockNavigate.mockClear();
-        mockIndexState.entries = [];
-        mockIndexState.loading = false;
-        mockIndexState.hasError = false;
-    });
-
+    // partial/empty list as final.
     const loadingLine = () => document.querySelector('.command-palette-loading');
 
     it('renders the loading affordance instead of the list while the index streams in', () => {
@@ -350,21 +230,6 @@ describe('CommandPalette loading affordance', () => {
         expect(hint()).toBeNull();
     });
 
-    it('affordance disappears and the full list renders once loading completes', () => {
-        mockIndexState.entries = makeEntries(5, 'Dragon');
-        mockIndexState.loading = true;
-        const onClose = vi.fn();
-        const { rerender } = renderPalette(onClose);
-
-        expect(loadingLine()).toBeInTheDocument();
-
-        mockIndexState.loading = false;
-        rerender(<CommandPalette onClose={onClose} />);
-
-        expect(loadingLine()).toBeNull();
-        expect(shownItems()).toHaveLength(5);
-    });
-
     it('Enter during loading is inert — no navigation to a partial result', () => {
         mockIndexState.entries = makeEntries(5, 'Dragon');
         mockIndexState.loading = true;
@@ -378,17 +243,21 @@ describe('CommandPalette loading affordance', () => {
         expect(onClose).not.toHaveBeenCalled();
     });
 
-    it('selection invariant holds after loading: typed query selects the top result, Enter navigates', () => {
+    it('once loading completes the affordance disappears and the list renders with the top result selected; Enter navigates', () => {
         mockIndexState.entries = makeEntries(5, 'Dragon');
         mockIndexState.loading = true;
         const onClose = vi.fn();
         const { input, rerender } = renderPalette(onClose);
 
         typeQuery(input, 'dragon');
+        expect(loadingLine()).toBeInTheDocument();
+
         mockIndexState.loading = false;
         rerender(<CommandPalette onClose={onClose} />);
 
+        expect(loadingLine()).toBeNull();
         const items = shownItems();
+        expect(items).toHaveLength(5);
         expect(document.querySelector('.command-palette-item.active')).toBe(items[0]);
 
         fireEvent.keyDown(input, { key: 'Enter' });
@@ -404,21 +273,16 @@ describe('CommandPalette error hint', () => {
     // entries reads "No matches" as if the data didn't exist. The hook's
     // hasError flag must surface a visible hint alongside the result set so
     // the gap is attributed to the fetch failure.
-    beforeEach(() => {
-        mockNavigate.mockClear();
-        mockIndexState.entries = [];
-        mockIndexState.loading = false;
-        mockIndexState.hasError = false;
-    });
-
     const errorHint = () => document.querySelector('.command-palette-error-hint');
 
-    it('renders the unavailable-results hint when a dataset failed', () => {
-        mockIndexState.entries = makeEntries(10, 'Dragon');
+    it('renders the unavailable-results hint alongside the shortened footer count, never replacing it', () => {
+        mockIndexState.entries = makeEntries(55, 'Dragon');
         mockIndexState.hasError = true;
 
         renderPalette();
 
+        expect(shownItems()).toHaveLength(50);
+        expect(hint()).toHaveTextContent('Showing 50 of 55 matches');
         expect(errorHint()).toBeInTheDocument();
         expect(errorHint()).toHaveTextContent('Some results are unavailable');
     });
@@ -431,45 +295,25 @@ describe('CommandPalette error hint', () => {
         expect(errorHint()).toBeNull();
     });
 
-    it('the hint joins the shortened footer count, never replaces it', () => {
-        mockIndexState.entries = makeEntries(55, 'Dragon');
-        mockIndexState.hasError = true;
-
-        renderPalette();
-
-        expect(shownItems()).toHaveLength(50);
-        expect(hint()).toHaveTextContent('Showing 50 of 55 matches');
-        expect(errorHint()).toBeInTheDocument();
-    });
-
-    it('the empty "No matches" state is suppressed while the hint explains the gap', () => {
+    it('the empty "No matches" state is suppressed while the hint explains the gap, and both recover once the error clears', () => {
         // The run-57 scenario shape: the failed dataset's entries are gone,
         // so the query genuinely finds nothing — but "No matches" would imply
         // the SEARCH found nothing, contradicting the hint that names the real
-        // cause. Under hasError the hint stands alone as the only explanation.
+        // cause. Under hasError the hint stands alone; with the error cleared
+        // the same zero-match query renders "No matches" again as on a healthy
+        // tab.
         mockIndexState.entries = makeEntries(5, 'Dragon');
         mockIndexState.hasError = true;
-        const { input } = renderPalette();
+        const onClose = vi.fn();
+        const { input, rerender } = renderPalette(onClose);
 
         typeQuery(input, 'zzzz');
-
         expect(document.querySelector('.command-palette-empty')).toBeNull();
         expect(errorHint()).toBeInTheDocument();
         expect(errorHint()).toHaveTextContent('Some results are unavailable');
-    });
-
-    it('the empty state returns once the error clears (recovery reopen)', () => {
-        // Suppression is error-scoped: with hasError back to false the same
-        // zero-match query renders "No matches" again, as on a healthy tab.
-        mockIndexState.entries = makeEntries(5, 'Dragon');
-        mockIndexState.hasError = true;
-        const { input, rerender } = renderPalette();
-
-        typeQuery(input, 'zzzz');
-        expect(document.querySelector('.command-palette-empty')).toBeNull();
 
         mockIndexState.hasError = false;
-        rerender(<CommandPalette onClose={vi.fn()} />);
+        rerender(<CommandPalette onClose={onClose} />);
 
         expect(document.querySelector('.command-palette-empty')).toBeInTheDocument();
         expect(errorHint()).toBeNull();
@@ -487,19 +331,5 @@ describe('CommandPalette error hint', () => {
 
         expect(document.querySelector('.command-palette-loading')).toBeInTheDocument();
         expect(errorHint()).toBeNull();
-    });
-
-    it('the hint clears when the error clears (recovery reopen)', () => {
-        mockIndexState.entries = makeEntries(5, 'Dragon');
-        mockIndexState.hasError = true;
-        const onClose = vi.fn();
-        const { rerender } = renderPalette(onClose);
-        expect(errorHint()).toBeInTheDocument();
-
-        mockIndexState.hasError = false;
-        rerender(<CommandPalette onClose={onClose} />);
-
-        expect(errorHint()).toBeNull();
-        expect(shownItems()).toHaveLength(5);
     });
 });

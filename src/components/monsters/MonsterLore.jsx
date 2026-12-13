@@ -53,8 +53,10 @@ function TypeGroupCard2024({ typeGroup, shownSubtype, showSubtype, shownCard, sh
                             ))}
                         </>
                     )}
-                    {typeGroup.book && typeGroup.page && (
-                        <div className="card-footer">{typeGroup.book} (page {typeGroup.page})</div>
+                    {/* Citation policy (run1#44): merged 5e/2024 dataset — a page number cannot
+                        be accurate for both versions, so the footer cites the BOOK NAME ONLY. */}
+                    {typeGroup.book && (
+                        <div className="card-footer">{typeGroup.book}</div>
                     )}
                 </div>
             )}

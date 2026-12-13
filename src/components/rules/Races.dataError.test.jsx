@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -59,7 +60,11 @@ describe('Races — data fetch failure', () => {
     const renderWithRouter = (component) =>
         render(<MemoryRouter>{component}</MemoryRouter>);
 
-    it('renders a distinct error state when the data fetch fails', () => {
+    // Regression (bug-data-fetch-error-state-remaining-lanes): a failed fetch
+    // used to render the lane SILENTLY EMPTY (header + description, zero
+    // cards). The error state must show the alert AND replace that lane —
+    // no page header left dangling above it.
+    it('renders a distinct error state that replaces the silent empty lane', () => {
         useVersionedDataState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<Races />);
@@ -67,17 +72,7 @@ describe('Races — data fetch failure', () => {
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('Could not load races');
         expect(alert).toHaveTextContent('Check your connection and try again.');
-    });
-
-    it('does NOT render the silent empty lane on a fetch failure', () => {
-        useVersionedDataState.error = new Error('The operation was aborted.');
-
-        renderWithRouter(<Races />);
-
-        // Pre-fix: page header + description rendered with zero cards and no
-        // feedback. The error state replaces the lane (same as loading).
         expect(screen.queryByRole('heading', { name: 'Races' })).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
     });
 
     it('Try again triggers the data retry', () => {
@@ -90,9 +85,11 @@ describe('Races — data fetch failure', () => {
     });
 
     // The error early return sits AFTER the loading branch — a loading render
-    // (including the post-retry refetch) must never show the error state.
-    it('does NOT render the error state during loading', () => {
+    // (including the post-retry refetch, which fires while error is still
+    // set) must never show the error state.
+    it('does NOT render the error state while loading, even with an error set', () => {
         useVersionedDataState.loading = true;
+        useVersionedDataState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<Races />);
 

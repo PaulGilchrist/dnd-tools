@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -44,14 +45,17 @@ describe('FightingStyles', () => {
 
     it('renders every style with its name and description', () => {
         renderWithRouter(<FightingStyles />);
-        expect(screen.getByText('Archery')).toBeInTheDocument();
-        expect(screen.getByText('+2 to attack rolls with ranged weapons.')).toBeInTheDocument();
-        expect(screen.getByText('Defense')).toBeInTheDocument();
+        STYLES.forEach(({ name, description }) => {
+            expect(screen.getByText(name)).toBeInTheDocument();
+            expect(screen.getByText(description)).toBeInTheDocument();
+        });
     });
 
     // The DOM id must be slugify(name) — the repo-wide convention for name-keyed
     // lanes (Maneuvers2024/Feat2024) — NOT the raw display name, which carries
-    // whitespace and is invalid in an HTML id (backlog 2026-12-10 run 12).
+    // whitespace and is invalid in an HTML id (backlog 2026-12-10 run 12). Exact
+    // equality on the slug list also locks whitespace-free ids (plain-CSS-selector
+    // reachability) and the .fighting-style-item class the collector selects on.
     it('keys each entry on its slugified name — a valid whitespace-free HTML id', () => {
         const { container } = renderWithRouter(<FightingStyles />);
         const ids = [...container.querySelectorAll('.fighting-style-item')].map((el) => el.id);
@@ -59,26 +63,13 @@ describe('FightingStyles', () => {
         ids.forEach((id) => expect(id).not.toMatch(/\s/));
     });
 
-    // A slugified multi-word id must resolve via getElementById (exact,
-    // case-sensitive) AND via a PLAIN CSS selector — no CSS.escape needed.
-    it('resolves a multi-word slug via getElementById and a plain CSS selector, display name preserved', () => {
-        const { container } = renderWithRouter(<FightingStyles />);
-        const byId = document.getElementById('great-weapon-fighting');
-        expect(byId).not.toBeNull();
-        expect(byId).toBe(container.querySelector('#great-weapon-fighting'));
-        expect(byId).toHaveClass('fighting-style-item');
-        // The display name still renders verbatim — only the id is slugified.
-        expect(byId.querySelector('.fighting-style-name')).toHaveTextContent('Great Weapon Fighting');
-    });
-
-    it('shows an empty message when there is no data', () => {
-        useFightingStyles.mockReturnValue({ data: [], loading: false });
-        renderWithRouter(<FightingStyles />);
-        expect(screen.getByText(/No fighting styles found/)).toBeInTheDocument();
-    });
-
-    it('shows an empty message when the data is not an array', () => {
-        useFightingStyles.mockReturnValue({ data: null, loading: false });
+    // Both operands of the source's `!Array.isArray(styles) || styles.length === 0`
+    // guard land on the same empty message — parameterized, not duplicated.
+    it.each([
+        ['an empty roster', []],
+        ['non-array data (null)', null],
+    ])('shows an empty message for %s', (_label, data) => {
+        useFightingStyles.mockReturnValue({ data, loading: false });
         renderWithRouter(<FightingStyles />);
         expect(screen.getByText(/No fighting styles found/)).toBeInTheDocument();
     });
@@ -88,18 +79,15 @@ describe('FightingStyles', () => {
         expect(container.textContent).not.toContain('undefined');
     });
 
-    it('renders the 5e-content notice when the rule version is 2024', () => {
+    // Lane-level integration of the banner (the notice component's own branches —
+    // switch action, 5e negative case — live in Only5eContentNotice.test.jsx;
+    // same split as AbilityScores.test.jsx).
+    it('renders the 5e-content notice when the rule version is 2024 and still shows the styles', () => {
         mockRuleVersionState.ruleVersion = '2024';
         renderWithRouter(<FightingStyles />);
         const notice = screen.getByTestId('only-5e-content-notice');
         expect(notice).toBeInTheDocument();
         expect(notice).toHaveTextContent('no 2024 counterpart');
-        expect(screen.getByText('Archery')).toBeInTheDocument();
-    });
-
-    it('renders no notice when the rule version is 5e', () => {
-        renderWithRouter(<FightingStyles />);
-        expect(screen.queryByTestId('only-5e-content-notice')).toBeNull();
         expect(screen.getByText('Archery')).toBeInTheDocument();
     });
 });

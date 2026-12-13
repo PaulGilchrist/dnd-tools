@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 /**
  * Dice-overlay stacking lock — the rolled die must paint ABOVE the rules
  * lane's sticky content chrome and BELOW the navbar/modal/cover/palette
@@ -12,8 +13,9 @@
  * under 999). The tray (`.dice-roller`) only won the tie against the
  * wrapper's 1000 by DOM order (DiceRoller mounts after <Routes> in App.jsx)
  * — fragile. Both now sit at 1010: strictly above every content-area chrome
- * value in the repo, strictly below the Bootstrap navbar (1030) and modals
- * (1050+), cover overlays (1100) and the command palette (2000).
+ * value in the repo (rules wrapper 1000 / container 1001 / BackToTop 1000),
+ * strictly below the Bootstrap navbar (1030) and modals (1050+), cover
+ * overlays (1100) and the command palette (2000).
  *
  * jsdom never applies stylesheets, so this locks the contract at the source
  * level — the read-the-shipped-artifact pattern of theme.tokens.test.js /
@@ -33,6 +35,7 @@ const read = (...parts) => readFileSync(resolve(ROOT, ...parts), 'utf8');
 
 const diceCss = read('src', 'components', 'dice-roller', 'DiceRoller.css');
 const rulesSearchCss = read('src', 'components', 'rules', 'RulesSearch.css');
+const backToTopCss = read('src', 'components', 'common', 'BackToTop.css');
 const coverCss = read('src', 'components', 'common', 'Cover.css');
 const paletteCss = read('src', 'components', 'common', 'CommandPalette.css');
 
@@ -61,14 +64,22 @@ const zIndexBlocks = (css, selector) =>
 
 const shippedZIndex = (blocks) => Number(blocks[0]?.match(/z-index\s*:\s*(\d+)/)?.[1]);
 
+const z = (css, selector) => shippedZIndex(zIndexBlocks(css, selector));
+
+const rulesWrapperZ = z(rulesSearchCss, '.rules-search-wrapper');
+const rulesContainerZ = z(rulesSearchCss, '.rules-search-container');
+const backToTopZ = z(backToTopCss, '.back-to-top');
+const coverZ = z(coverCss, '.cover-overlay');
+const paletteZ = z(paletteCss, '.command-palette-overlay');
+
+// The two dice layers under lock and the bands they stack between: content
+// chrome below (max), navbar/cover/palette above (min).
 const DICE = [
-    ['.dice-stage', shippedZIndex(zIndexBlocks(diceCss, '.dice-stage'))],
-    ['.dice-roller', shippedZIndex(zIndexBlocks(diceCss, '.dice-roller'))]
+    ['.dice-stage', z(diceCss, '.dice-stage')],
+    ['.dice-roller', z(diceCss, '.dice-roller')]
 ];
-const rulesWrapperZ = shippedZIndex(zIndexBlocks(rulesSearchCss, '.rules-search-wrapper'));
-const rulesContainerZ = shippedZIndex(zIndexBlocks(rulesSearchCss, '.rules-search-container'));
-const coverZ = shippedZIndex(zIndexBlocks(coverCss, '.cover-overlay'));
-const paletteZ = shippedZIndex(zIndexBlocks(paletteCss, '.command-palette-overlay'));
+const contentChromeMax = Math.max(rulesWrapperZ, rulesContainerZ, backToTopZ);
+const upperBandMin = Math.min(NAVBAR_Z_INDEX, coverZ, paletteZ);
 
 describe('the stacked layers each ship exactly one z-index declaration', () => {
     // Non-vacuity: the parse above reads a real, unambiguous value. A
@@ -79,46 +90,37 @@ describe('the stacked layers each ship exactly one z-index declaration', () => {
         ['DiceRoller.css', '.dice-roller', diceCss],
         ['RulesSearch.css', '.rules-search-wrapper', rulesSearchCss],
         ['RulesSearch.css', '.rules-search-container', rulesSearchCss],
+        ['BackToTop.css', '.back-to-top', backToTopCss],
         ['Cover.css', '.cover-overlay', coverCss],
         ['CommandPalette.css', '.command-palette-overlay', paletteCss]
     ])('%s declares z-index exactly once for %s', (file, selector, css) => {
         expect(zIndexBlocks(css, selector).length).toBe(1);
-        expect(Number.isInteger(shippedZIndex(zIndexBlocks(css, selector)))).toBe(true);
+        expect(Number.isInteger(z(css, selector))).toBe(true);
     });
 });
 
 describe('dice overlay stacks above every content-area chrome layer', () => {
-    // The exact broken behavior: the die (999) painted below the rules lane's
-    // sticky wrapper (1000) + search container (1001), invisible and
-    // undismissable on /rules/general.
-    it.each(DICE)('%s (z-index %i) paints above the rules lane sticky wrapper (%i)', (sel, z) => {
-        expect(z).toBeGreaterThan(rulesWrapperZ);
-    });
-
-    it.each(DICE)('%s (z-index %i) paints above the rules lane search container (%i)', (sel, z) => {
-        expect(z).toBeGreaterThan(rulesContainerZ);
-    });
-
-    it('the tray no longer ties the wrapper and wins only by DOM order', () => {
-        // DiceRoller mounts after <Routes> in App.jsx, so an equal z-index
-        // resolved the wrapper tie by paint order — fragile. The tray must
-        // beat the wrapper's 1000 outright.
-        const trayZ = DICE.find(([sel]) => sel === '.dice-roller')[1];
-        expect(trayZ).not.toBe(rulesWrapperZ);
+    // The exact broken behavior: the die (999) painted below the rules
+    // lane's sticky wrapper (1000) + search container (1001) and BackToTop
+    // (1000), invisible and undismissable on /rules/general. Strict
+    // greater-than also locks that neither dice layer ties the wrapper and
+    // wins only by DOM order.
+    it.each(DICE)('%s (z-index %i) paints above every content chrome layer', (sel, zIndex) => {
+        expect(zIndex, `must exceed content chrome max ${contentChromeMax}`).toBeGreaterThan(
+            contentChromeMax
+        );
     });
 });
 
-describe('dice overlay stays below the navbar/modal/cover/palette bands', () => {
-    it.each(DICE)('%s (z-index %i) stays below the fixed navbar (%i) and modals (1050+)', (sel, z) => {
-        expect(z).toBeLessThan(NAVBAR_Z_INDEX);
-    });
-
-    it.each(DICE)('%s (z-index %i) stays below the cover overlay (%i)', (sel, z) => {
-        expect(z).toBeLessThan(coverZ);
-    });
-
-    it.each(DICE)('%s (z-index %i) stays below the command palette (%i)', (sel, z) => {
-        expect(z).toBeLessThan(paletteZ);
+describe('dice overlay stays below the navbar/cover/palette bands', () => {
+    // The navbar (1030) is the tightest ceiling; cover (1100) and palette
+    // (2000) are read from the shipped CSS so the lock also fails if
+    // either drops below a dice value.
+    it.each(DICE)('%s (z-index %i) stays below the navbar/cover/palette bands', (sel, zIndex) => {
+        expect(
+            zIndex,
+            `must stay below navbar ${NAVBAR_Z_INDEX}, cover ${coverZ} and palette ${paletteZ}`
+        ).toBeLessThan(upperBandMin);
     });
 });
 

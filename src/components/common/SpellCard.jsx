@@ -1,4 +1,3 @@
-import { useState, useEffect } from 'react';
 import SpellDetails from './SpellDetails';
 import CategoryBadge from './CategoryBadge';
 import { cardToggleProps } from '../../utils/cardToggleProps';
@@ -8,24 +7,26 @@ import { getLevelText, getSpellLevelTier } from '../../utils/spellUtils';
  * SpellCard component - Displays spell details
  * Works with normalized spell data from both 5e and 2024 versions
  * @param {object} spell - The normalized spell data object
- * @param {boolean} expand - Whether the card should be initially expanded
+ * @param {boolean} expand - Whether the card is expanded — the single source of
+ *   truth (fully controlled); a header click only notifies via onExpand
  * @param {function} onExpand - Callback when expand/collapse is toggled
  * @param {function} onKnownChange - Callback when known status changes
  * @param {function} onPreparedChange - Callback when prepared status changes
  */
 function SpellCard({ spell, expand, onExpand, onKnownChange, onPreparedChange, onBookmarkChange }) {
-    const [isExpanded, setIsExpanded] = useState(expand);
-
-    useEffect(() => {
-        if (expand !== isExpanded) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect
-            setIsExpanded(expand);
-        }
-    }, [expand, isExpanded]);
+    // Fully controlled expansion — the blessed lane-card pattern (PlayerClass2024
+    // / rules-lane family, per the resolved dual-expansion bug-class doc):
+    // `expand` is the single source of truth. The former hybrid (local useState +
+    // prop-sync effect) let a header click set local state that the sync effect
+    // immediately reset to the stale `expand` prop — the local toggle was a no-op
+    // unless the parent fed the prop back (run1#153).
+    const isExpanded = !!expand;
 
     const toggleDetails = () => {
-        setIsExpanded(!isExpanded);
-        onExpand(!isExpanded);
+        // Optional-call guard (AbilityScore run1#69 precedent): onExpand is a
+        // parent notification and may be omitted — a prop-less click is a silent
+        // no-op, expansion stays parent-driven.
+        onExpand?.(!isExpanded);
     };
 
     const toggleKnown = () => {

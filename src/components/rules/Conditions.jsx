@@ -72,7 +72,6 @@ function Conditions() {
                           condition={condition}
                           expand={shownCard === condition.index}
                           onExpand={(expanded) => expandCard(condition.index, expanded)}
-                          ruleVersion={ruleVersion}
                         />
                     </div>
                 );

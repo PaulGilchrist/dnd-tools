@@ -14,7 +14,7 @@ import {
 // category is inert, exactly like the form state before the category switch.
 // Key order mirrors the filter form (name first, bookmarked last — the
 // spells filterUrl.js share-URL shape).
-export const EQUIPMENT_FILTER_PARAM_KEYS = [
+const EQUIPMENT_FILTER_PARAM_KEYS = [
     'name',
     'category',
     'range',

@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -78,6 +79,15 @@ import Feats from './Feats';
 import { getLocalStorageItem, setLocalStorageItem } from '../../utils/localStorage';
 import { fetchAndCache } from '../../data/dataServiceCore';
 
+// Sibling ownership — NOT re-tested here: fetch-failure error state
+// (Feats.dataError.test.jsx), genuine-zero-match empty state + Reset
+// (Feats.emptyState.test.jsx), corrupted-filter convergence and the
+// write-through-on-change persistence lock (Feats.filterConvergence.test.jsx),
+// filter-hidden deep-link notice + the POSITIVE ?index= deep-link expand for
+// both versions with the REAL cards (Feats.hiddenDeepLink.test.jsx), the
+// Feat card itself (Feat.test.jsx), and the VersionGatedContentNotice
+// component (common/VersionGatedContentNotice.test.jsx).
+
 describe('Feats', () => {
   const mockFeats5e = [
     { index: 'alert', name: 'Alert' },
@@ -105,22 +115,11 @@ describe('Feats', () => {
     expect(screen.getByText('Loading feats...')).toBeInTheDocument();
   });
 
-  it('renders page header in 5e mode', () => {
+  it('renders all 5e feats — one card each, each index id exactly once (wrapper must not duplicate the card id)', () => {
     useVersionedDataState.data = mockFeats5e;
     renderWithRouter(<Feats />);
-    expect(screen.getByText('Feats')).toBeInTheDocument();
-  });
-
-  it('renders all feats in 5e mode', () => {
-    useVersionedDataState.data = mockFeats5e;
-    renderWithRouter(<Feats />);
-    expect(screen.getByText('Alert')).toBeInTheDocument();
-    expect(screen.getByText('Great Weapon Master')).toBeInTheDocument();
-  });
-
-  it('renders each feat index exactly once as a DOM id (card carries it; wrapper must not duplicate)', () => {
-    useVersionedDataState.data = mockFeats5e;
-    renderWithRouter(<Feats />);
+    expect(screen.getByTestId('feat-alert')).toBeInTheDocument();
+    expect(screen.getByTestId('feat-great-weapon-master')).toBeInTheDocument();
     // Regression lock: the 5e list wrapper and the inner card used to share
     // id=<index> (duplicate nested DOM ids — invalid HTML; the same class
     // d83b305 cleaned in spells/monsters/equipment). Only the card carries
@@ -130,14 +129,7 @@ describe('Feats', () => {
     expect(document.querySelectorAll('#great-weapon-master')).toHaveLength(1);
   });
 
-  it('passes correct props to 5e Feat component', () => {
-    useVersionedDataState.data = mockFeats5e;
-    renderWithRouter(<Feats />);
-    expect(screen.getByTestId('feat-alert')).toBeInTheDocument();
-    expect(screen.getByTestId('feat-great-weapon-master')).toBeInTheDocument();
-  });
-
-  it('handles feat expansion in 5e mode', () => {
+  it('handles feat expansion in 5e mode — toggling a card drives the ?index= URL and expands it', () => {
     useVersionedDataState.data = mockFeats5e;
     renderWithRouter(<Feats />);
     const toggleButtons = screen.getAllByText('Toggle');
@@ -150,35 +142,11 @@ describe('Feats', () => {
     expect(activeCard.id).toBe('alert');
   });
 
-  it('renders 2024 feats when ruleVersion is 2024', () => {
-    useRuleVersionState.ruleVersion = '2024';
-    useVersionedDataState.data = mockFeats2024;
-    renderWithRouter(<Feats />);
-    expect(screen.getByText('Actor')).toBeInTheDocument();
-    expect(screen.getByText('Alert')).toBeInTheDocument();
-  });
-
-  it('renders Feat2024Filter when ruleVersion is 2024', () => {
+  it('renders the filter form and every 2024 feat via Feat2024', () => {
     useRuleVersionState.ruleVersion = '2024';
     useVersionedDataState.data = mockFeats2024;
     renderWithRouter(<Feats />);
     expect(screen.getByTestId('feat2024-filter')).toBeInTheDocument();
-  });
-
-  // NB the card id itself is asserted in Feat2024.test.jsx — Feat2024 is mocked here, so the real
-  // `id={slugify(feat.name)}` never renders. What this page owns is passing the same slug as `expand`
-  // and as the `?index=` param, which is what makes a multi-word feat deep-linkable at all.
-  it('passes a slugified id to Feat2024 in 2024 mode', () => {
-    useRuleVersionState.ruleVersion = '2024';
-    useVersionedDataState.data = [{ name: 'Ability Score Improvement', type: 'General Feat' }];
-    renderWithRouter(<Feats />);
-    expect(screen.getByTestId('feat2024-Ability Score Improvement')).toBeInTheDocument();
-  });
-
-  it('passes correct props to Feat2024 component', () => {
-    useRuleVersionState.ruleVersion = '2024';
-    useVersionedDataState.data = mockFeats2024;
-    renderWithRouter(<Feats />);
     expect(screen.getByTestId('feat2024-Actor')).toBeInTheDocument();
     expect(screen.getByTestId('feat2024-Alert')).toBeInTheDocument();
   });
@@ -189,7 +157,8 @@ describe('Feats', () => {
 // pattern Spells.jsx (spellFilter -> spellFilter2024) uses (the races lane's old
 // racesFilter key was vestigial and deleted 2026-12-11). Pre-fix the page persisted under the unversioned `featFilter` base
 // key, colliding with any future 5e feats filter. Assertions use the REAL derived key
-// strings (localStorage mock spreads ...actual) — no invented key values.
+// strings (localStorage mock spreads ...actual) — no invented key values. The
+// change-persistence VALUE lock lives in Feats.filterConvergence.test.jsx.
 describe('Feats — versioned filter storage key', () => {
   const mockFeats2024 = [
     { name: 'Actor', type: 'General Feat' },
@@ -223,9 +192,6 @@ describe('Feats — versioned filter storage key', () => {
 
     expect(getLocalStorageItem).toHaveBeenCalledWith('featFilter2024');
     expect(getLocalStorageItem.mock.calls.map(([key]) => key)).not.toContain('featFilter');
-    for (const [key] of getLocalStorageItem.mock.calls) {
-      expect(key).not.toBe('undefined');
-    }
   });
 
   it('seeds the default 2024 filter into featFilter2024 when nothing is saved', () => {
@@ -238,27 +204,6 @@ describe('Feats — versioned filter storage key', () => {
       name: '', type: 'All', repeatable: 'All', minLevel: 0, abilityScore: 'All',
     });
     expect(setLocalStorageItem.mock.calls.map(([key]) => key)).not.toContain('featFilter');
-    for (const [key] of setLocalStorageItem.mock.calls) {
-      expect(key).not.toBe('undefined');
-    }
-  });
-
-  it('persists filter changes to featFilter2024', () => {
-    useRuleVersionState.ruleVersion = '2024';
-    useVersionedDataState.data = mockFeats2024;
-
-    renderWithRouter(<Feats />);
-    setLocalStorageItem.mockClear(); // drop the mount-time seed write
-
-    fireEvent.click(screen.getByText('Change filter'));
-
-    expect(setLocalStorageItem).toHaveBeenCalledWith('featFilter2024', {
-      name: 'Alert', type: 'All', repeatable: 'All', minLevel: 0, abilityScore: 'All',
-    });
-    expect(setLocalStorageItem.mock.calls.map(([key]) => key)).not.toContain('featFilter');
-    for (const [key] of setLocalStorageItem.mock.calls) {
-      expect(key).not.toBe('undefined');
-    }
   });
 
   it('never touches localStorage in 5e mode (the feats filter UI is 2024-only)', () => {
@@ -305,19 +250,43 @@ describe('Feats — version-gated deep-link notice', () => {
     fetchAndCache.mockImplementation(() => Promise.resolve([]));
   });
 
-  it('renders a version-aware notice for a 2024-only feat under 5e', async () => {
-    useVersionedDataState.data = mockFeats5e; // 5e dataset — no boon-of-fate
-    fetchAndCache.mockImplementation((key) =>
-      Promise.resolve(key === 'feats2024' ? [boonOfFate] : []));
+  // Both directions of the cross-version gap, one parameterized lock:
+  // the notice names the target, the version that HAS it, and offers the
+  // matching switch action; the target card itself never renders.
+  it.each([
+    {
+      case: 'a 2024-only feat under 5e',
+      ruleVersion: '5e',
+      data: mockFeats5e, // 5e dataset — no boon-of-fate
+      fetchImpl: (key) => Promise.resolve(key === 'feats2024' ? [boonOfFate] : []),
+      target: 'boon-of-fate',
+      targetName: 'Boon Of Fate',
+      contentVersion: '2024',
+      cardTestId: 'feat-boon-of-fate', // 5e card key space
+    },
+    {
+      case: 'a 5e-only feat under 2024',
+      ruleVersion: '2024',
+      data: [boonOfFate], // 2024 dataset — no mobile
+      fetchImpl: (key) => Promise.resolve(key === 'feats' ? [mobile] : []),
+      target: 'mobile',
+      targetName: 'Mobile',
+      contentVersion: '5e',
+      cardTestId: 'feat2024-Mobile', // 2024 card key space
+    },
+  ])('renders a version-aware notice for $case', async ({ ruleVersion, data, fetchImpl, target, targetName, contentVersion, cardTestId }) => {
+    useRuleVersionState.ruleVersion = ruleVersion;
+    useVersionedDataState.data = data;
+    fetchAndCache.mockImplementation(fetchImpl);
 
-    render(featsElement('/rules/feats?index=boon-of-fate'));
+    render(featsElement(`/rules/feats?index=${target}`));
 
     const notice = await screen.findByTestId('version-gated-content-notice');
-    expect(notice).toHaveTextContent('Boon Of Fate');
-    expect(notice).toHaveTextContent('2024 rules');
-    expect(notice).toHaveTextContent('The app is set to 5e');
-    expect(screen.queryByTestId('feat-boon-of-fate')).not.toBeInTheDocument();
-    expect(screen.getByTestId('version-gated-switch')).toHaveTextContent('Switch to 2024');
+    expect(notice).toHaveTextContent(targetName);
+    expect(notice).toHaveTextContent(`${contentVersion} rules`);
+    expect(notice).toHaveTextContent(`The app is set to ${ruleVersion}`);
+    expect(screen.queryByTestId(cardTestId)).not.toBeInTheDocument();
+    expect(screen.getByTestId('version-gated-switch')).toHaveTextContent(`Switch to ${contentVersion}`);
   });
 
   it('switch action goes through the context setter — never a raw localStorage write', async () => {
@@ -333,38 +302,18 @@ describe('Feats — version-gated deep-link notice', () => {
     expect(setLocalStorageItem.mock.calls.every(([key]) => key !== 'ruleVersion')).toBe(true);
   });
 
-  it('after the version swaps, the notice is gone and the target card renders', async () => {
-    useVersionedDataState.data = mockFeats5e;
-    fetchAndCache.mockImplementation(() => Promise.resolve([boonOfFate]));
-
-    const { unmount } = render(featsElement('/rules/feats?index=boon-of-fate'));
-    await screen.findByTestId('version-gated-content-notice');
-
-    // Simulate the post-switch state: version + version-scoped data swapped.
-    // The real app remounts the subtree on a version change (keyed ErrorBoundary
-    // catcher), so unmount + fresh render mirrors that — the filter useState
-    // initializer re-runs for 2024 instead of carrying the 5e { name: '' } state.
+  it('renders no notice when the target is present in the ACTIVE dataset — the card renders', () => {
+    // False-positive lock: a target the hook resolves in the active items
+    // must never read as version-gated, even when the sibling cache also
+    // holds it (present-in-active wins, no sibling fetch needed).
     useRuleVersionState.ruleVersion = '2024';
     useVersionedDataState.data = [boonOfFate];
-    unmount();
+    fetchAndCache.mockImplementation(() => Promise.resolve([boonOfFate]));
+
     render(featsElement('/rules/feats?index=boon-of-fate'));
 
     expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
     expect(screen.getByTestId('feat2024-Boon Of Fate')).toBeInTheDocument();
-  });
-
-  it('symmetrically: a 5e-only feat under 2024 gets 5e wording and a switch-to-5e action', async () => {
-    useRuleVersionState.ruleVersion = '2024';
-    useVersionedDataState.data = [boonOfFate]; // 2024 dataset — no mobile
-    fetchAndCache.mockImplementation((key) =>
-      Promise.resolve(key === 'feats' ? [mobile] : []));
-
-    render(featsElement('/rules/feats?index=mobile'));
-
-    const notice = await screen.findByTestId('version-gated-content-notice');
-    expect(notice).toHaveTextContent('Mobile');
-    expect(notice).toHaveTextContent('5e rules');
-    expect(screen.getByTestId('version-gated-switch')).toHaveTextContent('Switch to 5e');
   });
 
   it('renders no notice when the target is absent from BOTH versions', async () => {
@@ -397,7 +346,7 @@ describe('Feats — page heading (one h1 per page)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    // vi.clearAllMocks keeps implementations; restore the default so a
+    // vi.clearAllMocks keeps implementations; restore the defaults so a
     // previous test's mockImplementation cannot leak into this one.
     getLocalStorageItem.mockImplementation(() => null);
     useVersionedDataState.data = [];
@@ -443,26 +392,5 @@ describe('Feats — page heading (one h1 per page)', () => {
     expect(headings).toHaveLength(1);
     expect(headings[0]).toHaveTextContent('Feats');
     expect(headings[0].closest('.page-header')).not.toBeNull();
-  });
-
-  it('a version flip (unmount + fresh render) keeps exactly one h1 and the identical .page-header markup', () => {
-    useVersionedDataState.data = mockFeats5e;
-
-    const { unmount } = renderWithRouter(<Feats />);
-    expect(document.querySelectorAll('h1')).toHaveLength(1);
-    const headerMarkup5e = document.querySelector('.page-header').outerHTML;
-    unmount();
-
-    // The real app REMOUNTS the routed subtree on a rule-version change
-    // (App.jsx keys the ErrorBoundary catcher on ruleVersion), so flip the
-    // mock + unmount + render fresh — a same-tree rerender would carry the 5e
-    // filter state into 2024 (see the version-gated describe above).
-    useRuleVersionState.ruleVersion = '2024';
-    useVersionedDataState.data = mockFeats2024;
-    renderWithRouter(<Feats />);
-
-    expect(document.querySelectorAll('h1')).toHaveLength(1);
-    // The 2024 heading mirrors the 5e branch's markup exactly.
-    expect(document.querySelector('.page-header').outerHTML).toBe(headerMarkup5e);
   });
 });

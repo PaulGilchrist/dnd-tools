@@ -30,14 +30,9 @@ export function useMonsterBookmarks() {
         setMonstersBookmarked(newBookmarks);
     };
 
-    const saveBookmark = () => {
-        setLocalStorageItem(bookmarkedKey, monstersBookmarked);
-    };
-
     return {
         monstersBookmarked,
         updateMonstersWithBookmarks,
-        handleBookmarkChange,
-        saveBookmark
+        handleBookmarkChange
     };
 }

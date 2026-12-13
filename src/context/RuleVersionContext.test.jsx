@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { RuleVersionProvider, useRuleVersion } from './RuleVersionContext';
@@ -45,6 +46,23 @@ describe('RuleVersionContext', () => {
             expect(result.current.ruleVersion).toBe('2024');
         });
 
+        it('falls back to the default when localStorage holds an unsupported version', () => {
+            // run1#103: the lazy initializer must gate the stored value through
+            // the same SUPPORTED_RULE_VERSIONS check as the storage listener —
+            // garbage in localStorage (manual edit, an older app build) would
+            // otherwise become the initial ruleVersion and make useVersionedData
+            // throw it into the ErrorBoundary.
+            localStorage.setItem(LOCAL_STORAGE_KEYS.RULE_VERSION, 'banana');
+
+            const { result } = renderHook(() => useRuleVersion(), {
+                wrapper: RuleVersionProvider,
+            });
+
+            // Strongest observable form: the invalid value never surfaces —
+            // the provider adopts the same safe default a missing key gets.
+            expect(result.current.ruleVersion).toBe('5e');
+        });
+
         it('updates rule version and saves to localStorage', () => {
             const { result } = renderHook(() => useRuleVersion(), {
                 wrapper: RuleVersionProvider,
@@ -75,15 +93,6 @@ describe('RuleVersionContext', () => {
 
             consoleSpy.mockRestore();
         });
-
-        it('returns context when used within provider', () => {
-            const { result } = renderHook(() => useRuleVersion(), {
-                wrapper: RuleVersionProvider,
-            });
-
-            expect(result.current).toHaveProperty('ruleVersion');
-            expect(result.current).toHaveProperty('setRuleVersion');
-        });
     });
 
     describe('cross-tab storage sync (ruleVersion only)', () => {
@@ -107,7 +116,7 @@ describe('RuleVersionContext', () => {
             expect(localStorage.getItem(LOCAL_STORAGE_KEYS.RULE_VERSION)).toBeNull();
         });
 
-        it('ignores storage events for any other key', () => {
+        it('ignores out-of-scope storage events (other keys, invalid values, removal)', () => {
             const { result } = renderHook(() => useRuleVersion(), {
                 wrapper: RuleVersionProvider,
             });
@@ -116,20 +125,11 @@ describe('RuleVersionContext', () => {
             // listener must be a no-op for them (owner-approved scope).
             dispatchStorageEvent(LOCAL_STORAGE_KEYS.SPELL_FILTER, JSON.stringify({ name: 'fire' }));
             dispatchStorageEvent(LOCAL_STORAGE_KEYS.SPELLS_BOOKMARKED, JSON.stringify(['fire-bolt']));
-
-            expect(result.current.ruleVersion).toBe('5e');
-        });
-
-        it('ignores an invalid newValue (it would throw useVersionedData)', () => {
-            const { result } = renderHook(() => useRuleVersion(), {
-                wrapper: RuleVersionProvider,
-            });
-
+            // A garbage value would throw useVersionedData; removeItem()/clear()
+            // deliver newValue === null. Both stay no-ops.
             dispatchStorageEvent(LOCAL_STORAGE_KEYS.RULE_VERSION, 'banana');
-            expect(result.current.ruleVersion).toBe('5e');
-
-            // removeItem()/clear() deliver newValue === null
             dispatchStorageEvent(LOCAL_STORAGE_KEYS.RULE_VERSION, null);
+
             expect(result.current.ruleVersion).toBe('5e');
         });
 
@@ -214,7 +214,7 @@ describe('RuleVersionContext', () => {
 
             expect(result.current.ruleVersion).toBe('2024');
             expect(window.scrollTo).toHaveBeenLastCalledWith({ top: 3200, behavior: 'instant' });
-            expect(localStorage.getItem(LOCAL_STORAGE_KEYS.RULE_VERSION)).toBeNull();
+            // (Non-persistence on adoption is pinned by the cross-tab suite above.)
         });
 
         it('does not restore when the toggle happened at the top of the page', () => {

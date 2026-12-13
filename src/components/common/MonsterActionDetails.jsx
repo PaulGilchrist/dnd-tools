@@ -12,12 +12,11 @@ import MonsterRays from './MonsterRays';
  *
  * @param {object} props
  * @param {object} props.action - a normalised action (automation already stripped by the adapter)
- * @param {boolean} [props.skipDescribed] - suppress clauses the description already states
  */
-function MonsterActionDetails({ action, skipDescribed = true }) {
+function MonsterActionDetails({ action }) {
     if (!action || typeof action !== 'object') return null;
 
-    const clauses = buildActionClauses(action, { skipDescribed });
+    const clauses = buildActionClauses(action);
     const unknowns = unknownActionFields(action);
     const hasRays = Array.isArray(action.rays) && action.rays.length > 0;
     const hasStructured = ['zone', 'variants', 'roar_stages']

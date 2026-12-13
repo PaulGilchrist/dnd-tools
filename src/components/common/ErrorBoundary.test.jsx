@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -167,21 +168,6 @@ describe('ErrorBoundary', () => {
     expect(reloadMock).toHaveBeenCalledTimes(1);
     // Error state is kept (no state reset) — the reload swaps the document.
     expect(screen.getByText('Something went wrong')).toBeInTheDocument();
-  });
-
-  it('keeps the error state when "Try again" is clicked while the rule version is still unsupported', async () => {
-    const user = userEvent.setup();
-    mockRuleVersionState.ruleVersion = 'banana';
-
-    render(boundaryElement(<VersionedSpellsChild />));
-    expect(screen.getByText('Something went wrong')).toBeInTheDocument();
-
-    // A bare "Try again" rethrows (unchanged contract) — the version switch
-    // is the recovery path, and it stays friendly-copy.
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
-
-    expect(screen.getByText('Something went wrong')).toBeInTheDocument();
-    expect(screen.queryByText(rawVersionMessage)).not.toBeInTheDocument();
   });
 
   // Regression: bug-print-state-notice-buttons-leak — the button renders

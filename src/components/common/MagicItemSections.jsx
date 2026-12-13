@@ -23,6 +23,9 @@ function ChargeSystem({ magicItem }) {
     if (charges.regain_formula) {
         parts.push(`(${charges.regain_formula})`);
       }
+    // The two exhaust warnings are styled HTML and must render through renderHtmlContent
+    // (DOMPurify keeps <span class="...">), like every other multi-part renderer here. As plain
+    // JSX children they were escaped: users literally saw the markup and the styling never applied.
     if (charges.destroy_on_exhaust) {
         parts.push('<span class="text-danger">Destroyed when last charge expended</span>');
       }
@@ -30,7 +33,7 @@ function ChargeSystem({ magicItem }) {
         parts.push('<span class="text-success">Chance to recover charges when last charge expended</span>');
       }
     
-    return <div><b>Charge System:</b> {parts.join(' ')}</div>;
+    return <div dangerouslySetInnerHTML={renderHtmlContent(`<b>Charge System:</b> ${parts.join(' ')}`)} />;
 }
 
 /**

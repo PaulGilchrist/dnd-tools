@@ -15,7 +15,7 @@ import {
 // values keeps URL/UI/storage in agreement). Key order mirrors the filter
 // form (name first, bookmarked last — the spells filterUrl.js share-URL
 // shape).
-export const MAGIC_ITEM_FILTER_PARAM_KEYS = [
+const MAGIC_ITEM_FILTER_PARAM_KEYS = [
     'name',
     'rarity',
     'type',

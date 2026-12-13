@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import {
   getMonstersForSubtype,
@@ -41,6 +42,8 @@ const fixtureSubtypes = [
     monsters: ['bugbear'],
   },
   {
+    // Its own type is Humanoid, but its monsters live under Aberration in
+    // fixtureTypesData — exercises the authoritative parent-type mapping.
     index: 'mind-flayer-kind',
     name: 'Mind Flayer Kind',
     type: 'Humanoid',
@@ -110,20 +113,13 @@ const fixtureTypesData = [
 /* ------------------------------------------------------------------ */
 
 describe('normalizeType', () => {
-  it('converts "Humanoid" to "humanoid"', () => {
-    expect(normalizeType('Humanoid')).toBe('humanoid');
-  });
-
-  it('converts "Monstrous Humanoid" to "monstrous-humanoid"', () => {
-    expect(normalizeType('Monstrous Humanoid')).toBe('monstrous-humanoid');
-  });
-
-  it('handles empty input', () => {
-    expect(normalizeType('')).toBe('');
-  });
-
-  it('handles undefined input', () => {
-    expect(normalizeType(undefined)).toBe('');
+  it.each([
+    ['Humanoid', 'humanoid'],
+    ['Monstrous Humanoid', 'monstrous-humanoid'],
+    ['', ''],
+    [undefined, ''],
+  ])('normalizes %s to "%s"', (input, expected) => {
+    expect(normalizeType(input)).toBe(expected);
   });
 });
 
@@ -132,24 +128,30 @@ describe('normalizeType', () => {
 /* ------------------------------------------------------------------ */
 
 describe('getMonstersForSubtype', () => {
-  it('resolves indices to full monster objects', () => {
-    const subtype = fixtureSubtypes[0]; // goblinoid
+  it.each([
+    {
+      name: 'resolves monster indices to full monster objects',
+      subtype: { monsters: ['goblin', 'kobold'] },
+      expected: ['Goblin', 'Kobold'],
+    },
+    {
+      name: 'drops indices that match no known monster',
+      subtype: { monsters: ['goblin', 'nonexistent-monster'] },
+      expected: ['Goblin'],
+    },
+    {
+      name: 'returns [] for an empty monsters list',
+      subtype: { monsters: [] },
+      expected: [],
+    },
+    {
+      name: 'returns [] when the monsters property is missing',
+      subtype: {},
+      expected: [],
+    },
+  ])('$name', ({ subtype, expected }) => {
     const result = getMonstersForSubtype(subtype, fixtureMonsters);
-    expect(result).toHaveLength(2);
-    expect(result[0].name).toBe('Goblin');
-    expect(result[1].name).toBe('Kobold');
-  });
-
-  it('returns empty array for missing monsters', () => {
-    const subtype = fixtureSubtypes[5]; // orphan-subtype
-    const result = getMonstersForSubtype(subtype, fixtureMonsters);
-    expect(result).toEqual([]);
-  });
-
-  it('returns empty array for subtype with no monsters array', () => {
-    const subtype = fixtureSubtypes[6]; // empty-subtype
-    const result = getMonstersForSubtype(subtype, fixtureMonsters);
-    expect(result).toEqual([]);
+    expect(result.map(m => m.name)).toEqual(expected);
   });
 });
 
@@ -158,14 +160,27 @@ describe('getMonstersForSubtype', () => {
 /* ------------------------------------------------------------------ */
 
 describe('findTypeData', () => {
-  it('finds by normalized index', () => {
-    const result = findTypeData(fixtureTypesData, 'humanoid');
-    expect(result.name).toBe('Humanoid');
-  });
-
-  it('finds by normalized name', () => {
-    const result = findTypeData(fixtureTypesData, 'aberration');
-    expect(result.name).toBe('Aberration');
+  it.each([
+    {
+      name: 'finds a type by its index',
+      data: fixtureTypesData,
+      query: 'humanoid',
+      expectedName: 'Humanoid',
+    },
+    {
+      name: 'finds a type by its normalized name when the index differs',
+      data: [{ index: 'MH', name: 'Monstrous Humanoid' }],
+      query: 'monstrous-humanoid',
+      expectedName: 'Monstrous Humanoid',
+    },
+    {
+      name: 'returns undefined when no type matches',
+      data: fixtureTypesData,
+      query: 'dragon',
+      expectedName: undefined,
+    },
+  ])('$name', ({ data, query, expectedName }) => {
+    expect(findTypeData(data, query)?.name).toBe(expectedName);
   });
 });
 
@@ -174,119 +189,62 @@ describe('findTypeData', () => {
 /* ------------------------------------------------------------------ */
 
 describe('groupSubtypesByType', () => {
-  it('groups subtypes under the correct parent type via authoritative mapping', () => {
-    const result = groupSubtypesByType(
-      fixtureSubtypes,
-      fixtureMonsters,
-      fixtureTypesData
-    );
+  const grouped = groupSubtypesByType(
+    fixtureSubtypes,
+    fixtureMonsters,
+    fixtureTypesData
+  );
+  const groupByName = name => grouped.find(g => g.name === name);
 
-    // The mind-flayer-kind subtype has type: "Humanoid" but its monsters
-    // are listed under the Aberration type. The authoritative mapping
-    // (resolveParentType) places it under Aberration.
-    const aberrationGroup = result.find(g => g.name === 'Aberration');
-    expect(aberrationGroup).toBeDefined();
-    expect(aberrationGroup.subtypes).toHaveLength(1);
-    expect(aberrationGroup.subtypes[0].index).toBe('mind-flayer-kind');
+  it('places subtypes under the authoritative parent type and copies type metadata', () => {
+    // mind-flayer-kind's own type field is Humanoid, but its monsters are
+    // listed under Aberration in typeData — the authoritative mapping wins.
+    const aberration = groupByName('Aberration');
+    expect(aberration.subtypes.map(s => s.index)).toEqual([
+      'mind-flayer-kind',
+    ]);
+    expect(aberration.type).toBe('Aberration');
+    expect(aberration.name).toBe('Aberration');
+    expect(aberration.description).toBe('Alien creatures');
   });
 
-  it('returns sorted array of type groups by name', () => {
-    const result = groupSubtypesByType(
-      fixtureSubtypes,
-      fixtureMonsters,
-      fixtureTypesData
-    );
-    const names = result.map(g => g.name);
-    expect(names).toEqual([
+  it('returns groups sorted by name, including empty groups for types with no subtypes', () => {
+    expect(grouped.map(g => g.name)).toEqual([
       'Aberration',
       'Construct',
       'Elemental',
       'Fey',
       'Humanoid',
     ]);
+
+    // Construct has no subtypes and no monsters — it still appears.
+    const construct = groupByName('Construct');
+    expect(construct.subtypes).toEqual([]);
+    expect(construct.monstersWithoutSubtype).toEqual([]);
   });
 
-  it('populates monstersWithoutSubtype for types that have subtypes', () => {
-    const result = groupSubtypesByType(
-      fixtureSubtypes,
-      fixtureMonsters,
-      fixtureTypesData
-    );
-
+  it('lists type monsters not covered by any subtype and sets firstMonster', () => {
     // Humanoid has goblin, bugbear, hobgoblin, kobold.
-    // goblinoid covers goblin + kobold.
-    // bugbear-like covers bugbear.
+    // goblinoid covers goblin + kobold; bugbear-like covers bugbear;
     // hobgoblin is left without a subtype.
-    const humanoidGroup = result.find(g => g.name === 'Humanoid');
-    expect(humanoidGroup.monstersWithoutSubtype).toHaveLength(1);
-    expect(humanoidGroup.monstersWithoutSubtype[0].name).toBe('Hobgoblin');
-  });
+    const humanoid = groupByName('Humanoid');
+    expect(humanoid.monstersWithoutSubtype.map(m => m.name)).toEqual([
+      'Hobgoblin',
+    ]);
 
-  it('creates groups for types with no subtypes', () => {
-    const result = groupSubtypesByType(
-      fixtureSubtypes,
-      fixtureMonsters,
-      fixtureTypesData
-    );
-
-    // Construct has no subtypes and no monsters.
-    const constructGroup = result.find(g => g.name === 'Construct');
-    expect(constructGroup).toBeDefined();
-    expect(constructGroup.subtypes).toEqual([]);
-    expect(constructGroup.monstersWithoutSubtype).toEqual([]);
+    const goblinoid = humanoid.subtypes.find(s => s.index === 'goblinoid');
+    expect(goblinoid.firstMonster.name).toBe('Goblin');
   });
 
   it('skips subtypes with no matching monsters', () => {
-    const result = groupSubtypesByType(
-      fixtureSubtypes,
-      fixtureMonsters,
-      fixtureTypesData
-    );
-
-    // orphan-subtype references 'nonexistent-monster' — no match.
-    // empty-subtype has an empty monsters array.
-    // Neither should appear in any group.
-    const allSubtypes = result.flatMap(g => g.subtypes);
-    const indices = allSubtypes.map(s => s.index);
+    // orphan-subtype references 'nonexistent-monster'; empty-subtype has
+    // no monsters. Neither should appear in any group.
+    const indices = grouped.flatMap(g => g.subtypes.map(s => s.index));
     expect(indices).not.toContain('orphan-subtype');
     expect(indices).not.toContain('empty-subtype');
   });
 
-  it('returns empty array when all inputs are empty', () => {
-    const result = groupSubtypesByType([], [], []);
-    expect(result).toEqual([]);
-  });
-
-  it('sets firstMonster on each subtype to the first matched monster', () => {
-    const result = groupSubtypesByType(
-      fixtureSubtypes,
-      fixtureMonsters,
-      fixtureTypesData
-    );
-
-    const humanoidGroup = result.find(g => g.name === 'Humanoid');
-    const goblinoid = humanoidGroup.subtypes.find(
-      s => s.index === 'goblinoid'
-    );
-    expect(goblinoid.firstMonster.name).toBe('Goblin');
-
-    const bugbearLike = humanoidGroup.subtypes.find(
-      s => s.index === 'bugbear-like'
-    );
-    expect(bugbearLike.firstMonster.name).toBe('Bugbear');
-  });
-
-  it('uses typeData.name as the display name', () => {
-    const result = groupSubtypesByType(
-      fixtureSubtypes,
-      fixtureMonsters,
-      fixtureTypesData
-    );
-
-    // Every group's name and type should come from the authoritative
-    // typeData.name, not from the subtype's own type field.
-    const aberrationGroup = result.find(g => g.name === 'Aberration');
-    expect(aberrationGroup.type).toBe('Aberration');
-    expect(aberrationGroup.name).toBe('Aberration');
+  it('returns [] when all inputs are empty', () => {
+    expect(groupSubtypesByType([], [], [])).toEqual([]);
   });
 });

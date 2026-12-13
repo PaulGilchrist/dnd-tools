@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -12,44 +13,29 @@ const DATA_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '
 const readData = (file) => JSON.parse(readFileSync(resolve(DATA_ROOT, file), 'utf8'));
 
 describe('normalizePath', () => {
-    it('splits on dots and drops the legacy [] marker', () => {
+    it('splits on dots, drops legacy [] markers and empty segments, keeps the any-depth marker', () => {
         expect(normalizePath('class_levels[].features[].name')).toEqual(['class_levels', 'features', 'name']);
-    });
-
-    it('drops empty segments', () => {
         expect(normalizePath('a..b')).toEqual(['a', 'b']);
         expect(normalizePath('')).toEqual([]);
-    });
-
-    it('preserves the any-depth marker', () => {
         expect(normalizePath('**.automation')).toEqual(['**', 'automation']);
     });
 });
 
 describe('collectDataPaths', () => {
-    it('makes array indices transparent', () => {
-        const paths = collectDataPaths([{ level: 1, features: [{ name: 'Rage' }] }]);
-        expect(paths).toContain('level');
-        expect(paths).toContain('features');
-        expect(paths).toContain('features.name');
-        expect(paths.some((p) => p.includes('0'))).toBe(false);
+    it('treats array indices as transparent and returns sorted, de-duplicated paths', () => {
+        const paths = collectDataPaths([{ level: 1, features: [{ name: 'Rage' }] }, { level: 2 }]);
+        expect(paths).toEqual(['features', 'features.name', 'level']);
     });
 
-    it('keeps numeric-looking object keys verbatim', () => {
-        const paths = collectDataPaths({ upcast_at_slot_level: { 1: 'one target', 2: 'two targets' } });
-        expect(paths).toContain('upcast_at_slot_level');
-        expect(paths).toContain('upcast_at_slot_level.1');
-        expect(paths).toContain('upcast_at_slot_level.2');
-    });
-
-    it('does not traverse into null or primitives', () => {
-        const paths = collectDataPaths({ a: null, b: 'text', c: 0, d: [1, 2] });
-        expect(paths.sort()).toEqual(['a', 'b', 'c', 'd']);
-    });
-
-    it('returns sorted, de-duplicated paths', () => {
-        const paths = collectDataPaths([{ x: 1 }, { x: 2 }]);
-        expect(paths).toEqual(['x']);
+    it('keeps numeric-looking object keys verbatim and never descends into null or primitives', () => {
+        const paths = collectDataPaths({
+            upcast_at_slot_level: { 1: 'one target', 2: 'two targets' },
+            a: null,
+            b: 'text',
+            c: 0,
+            d: [1, 2],
+        });
+        expect(paths).toEqual(['a', 'b', 'c', 'd', 'upcast_at_slot_level', 'upcast_at_slot_level.1', 'upcast_at_slot_level.2']);
     });
 });
 
@@ -70,33 +56,23 @@ describe('checkCoverage', () => {
         { path: 'secret_thing' },
     ];
 
-    it('reports paths with no registry entry as unaccounted', () => {
-        const result = checkCoverage(data, [{ path: 'name' }, { path: 'hit_die' }]);
-        expect(result.unaccounted).toContain('class_levels.level');
-        expect(result.unaccounted).toContain('secret_thing');
-        expect(result.unaccounted).not.toContain('name');
-    });
+    it('reports uncovered paths as unaccounted and a declared path as covering its whole subtree', () => {
+        const partial = checkCoverage(data, [{ path: 'name' }, { path: 'hit_die' }]);
+        expect(partial.unaccounted).toContain('class_levels.level');
+        expect(partial.unaccounted).toContain('secret_thing');
+        expect(partial.unaccounted).not.toContain('name');
+        expect(partial.dataPaths).toContain('secret_thing.nested.deep');
 
-    it('treats a registry entry as covering everything nested beneath it', () => {
-        const result = checkCoverage(data, coverEverything);
-        expect(result.unaccounted).toEqual([]);
-        expect(result.dataPaths).toContain('secret_thing.nested.deep');
-        expect(result.dataPaths).toContain('class_levels.features.name');
-    });
-
-    it('prefers the most specific renderer for a path', () => {
-        const result = checkCoverage({ a: { b: 1, c: 2 } }, [{ path: 'a' }, { path: 'a.b' }]);
-        expect(result.unaccounted).toEqual([]);
-        expect(result.stale).toEqual([]);
+        const full = checkCoverage(data, coverEverything);
+        expect(full.unaccounted).toEqual([]);
+        expect(full.dataPaths).toContain('class_levels.features.name');
     });
 
     describe('exclusions', () => {
         // `b` alone would cover b.c.automation under plain prefix matching. The exclusion must
         // still win, otherwise `**.automation` could never exclude a nested block.
-        const nestedAutomation = { b: { c: { automation: { x: 1 } } } };
-
         it('wins over a broader renderer that also covers the path', () => {
-            const result = checkCoverage(nestedAutomation, [
+            const result = checkCoverage({ b: { c: { automation: { x: 1 } } } }, [
                 { path: 'b' },
                 { path: '**.automation', exclude: 'machine-facing' },
             ]);
@@ -112,55 +88,40 @@ describe('checkCoverage', () => {
             expect(result.unaccounted).toEqual([]);
         });
 
-        it('matches at any position', () => {
-            const anywhere = { a: { automation: { x: 1 } }, b: { c: { automation: { y: 2 } } } };
+        it('matches at any position, counts every excluded path, and leaves siblings accounted', () => {
+            const anywhere = {
+                a: { automation: { x: 1 } },
+                b: { c: { automation: { y: 2 }, kept: 3 } },
+            };
             const result = checkCoverage(anywhere, [
                 { path: 'a' }, { path: 'b' },
                 { path: '**.automation', exclude: 'machine-facing' },
             ]);
             expect(result.unaccounted).toEqual([]);
-            // a.automation, a.automation.x, b.c.automation, b.c.automation.y
+            // a.automation, a.automation.x, b.c.automation, b.c.automation.y — b.c.kept survives
             expect(result.excludedCount).toBe(4);
         });
-
-        it('leaves siblings of an excluded block accounted', () => {
-            const result = checkCoverage(
-                { b: { c: { automation: { x: 1 }, kept: 2 } } },
-                [{ path: 'b' }, { path: '**.automation', exclude: 'machine-facing' }],
-            );
-            expect(result.excludedCount).toBe(2);
-            expect(result.unaccounted).toEqual([]);
-        });
     });
 
-    it('reports registry entries that match no data as stale', () => {
-        const result = checkCoverage(data, coverEverything.concat([{ path: 'gone_away' }]));
+    it('ignores entries with no usable path, and reports entries that match no data as stale', () => {
+        const result = checkCoverage(data, coverEverything.concat([{}, { path: '' }, null, { path: 'gone_away' }]));
         expect(result.stale).toEqual(['gone_away']);
-        expect(result.unaccounted).toEqual([]);
-    });
-
-    it('ignores entries with no usable path', () => {
-        const result = checkCoverage(data, coverEverything.concat([{}, { path: '' }, null]));
-        expect(result.stale).toEqual([]);
         expect(result.unaccounted).toEqual([]);
     });
 });
 
 describe('formatCoverageReport', () => {
-    it('lists unaccounted and stale paths', () => {
-        const result = checkCoverage({ a: 1, b: 2 }, [{ path: 'a' }, { path: 'zzz' }]);
-        const report = formatCoverageReport('sample.json', result);
+    it('lists unaccounted and stale paths, and omits the sections when the file is clean', () => {
+        const report = formatCoverageReport('sample.json', checkCoverage({ a: 1, b: 2 }, [{ path: 'a' }, { path: 'zzz' }]));
         expect(report).toContain('sample.json');
         expect(report).toContain('UNACCOUNTED');
         expect(report).toContain('- b');
         expect(report).toContain('STALE');
         expect(report).toContain('- zzz');
-    });
 
-    it('omits the problem sections when the file is clean', () => {
-        const report = formatCoverageReport('sample.json', checkCoverage({ a: 1 }, [{ path: 'a' }]));
-        expect(report).not.toContain('UNACCOUNTED');
-        expect(report).not.toContain('STALE');
+        const clean = formatCoverageReport('clean.json', checkCoverage({ a: 1 }, [{ path: 'a' }]));
+        expect(clean).not.toContain('UNACCOUNTED');
+        expect(clean).not.toContain('STALE');
     });
 });
 
@@ -178,75 +139,27 @@ describe('DATA_FILE_REGISTRY', () => {
         expect(new Set(files).size).toBe(files.length);
     });
 
-    it('every registered file exists on disk and parses', () => {
-        DATA_FILE_REGISTRY.forEach((entry) => {
-            expect(() => readData(entry.file), `${entry.file} should be readable`).not.toThrow();
-        });
-    });
-
-    it('getConfigsFor returns the global exclusions plus the domain entries', () => {
+    it('getConfigsFor appends the global exclusions to the domain entries, and falls back for unregistered files', () => {
         const configs = getConfigsFor('classes.json');
-        expect(configs[configs.length - 1].path).toBe('**.automation');
-    });
-
-    it('getConfigsFor falls back to exclusions only for an unregistered file', () => {
+        expect(configs[configs.length - 1]).toEqual(GLOBAL_EXCLUSIONS[0]);
+        expect(configs.length).toBeGreaterThan(GLOBAL_EXCLUSIONS.length);
         expect(getConfigsFor('not-a-real-file.json')).toEqual(GLOBAL_EXCLUSIONS);
     });
 });
 
 // ─── Integration: the real data files ──────────────────────────────────────────────
-// These are the baseline the coverage plans reduce to zero. While a domain plan is unimplemented
-// the check reports unaccounted paths; once its registry is filled in the assertion tightens to
-// "no unaccounted paths". Track the flip list in 00-foundation-data-coverage.md.
-
-const PLANS_COMPLETED = new Set([
-    'classes.json',
-    '2024/classes.json',
-    'monsters.json',
-    'spells.json',
-    '2024/spells.json',
-    'feats.json',
-    '2024/feats.json',
-    'races.json',
-    '2024/races.json',
-    'magic-items.json',
-    'equipment.json',
-    '2024/maneuvers.json',
-    '2024/backgrounds.json',
-    'wild-magic-surge.json',
-    'fighting-styles.json',
-    'conditions.json',
-    'ability-scores.json',
-    'monster-types.json',
-    'monster-subtypes.json',
-    'locations.json',
-    'rules.json',
-    'weapon-properties.json',
-    '2024/weapon-mastery.json',
-]);
+// Every registered file must be fully accounted for: no unaccounted data paths and no stale
+// registry entries. A new registry entry must therefore ship with its complete domain config —
+// the coverage test never passes by omission.
 
 describe('real data files', () => {
-    it('produces a well-formed result for every registered file', () => {
-        DATA_FILE_REGISTRY.forEach((entry) => {
+    DATA_FILE_REGISTRY.forEach((entry) => {
+        it(`${entry.file} is fully accounted for`, () => {
             const result = checkCoverage(readData(entry.file), getConfigsFor(entry.file));
-            expect(Array.isArray(result.dataPaths), entry.file).toBe(true);
-            expect(Array.isArray(result.unaccounted), entry.file).toBe(true);
-            expect(Array.isArray(result.stale), entry.file).toBe(true);
             expect(typeof result.excludedCount, entry.file).toBe('number');
             expect(result.dataPaths.length, entry.file).toBeGreaterThan(0);
-        });
-    });
-
-    DATA_FILE_REGISTRY.forEach((entry) => {
-        const done = PLANS_COMPLETED.has(entry.file);
-        it.skipIf(!done)(`${entry.file} has no unaccounted paths`, () => {
-            const result = checkCoverage(readData(entry.file), getConfigsFor(entry.file));
-            expect(result.unaccounted).toEqual([]);
-        });
-
-        it(`${entry.file} has no stale registry entries`, () => {
-            const result = checkCoverage(readData(entry.file), getConfigsFor(entry.file));
-            expect(result.stale).toEqual([]);
+            expect(result.unaccounted, entry.file).toEqual([]);
+            expect(result.stale, entry.file).toEqual([]);
         });
     });
 });

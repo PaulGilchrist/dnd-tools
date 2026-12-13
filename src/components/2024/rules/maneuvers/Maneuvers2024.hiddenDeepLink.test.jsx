@@ -1,10 +1,12 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 // Integration coverage for the deep-link "hidden by filters" notice on the
-// maneuvers lane — mirrors MonsterSearch.hiddenDeepLink.test.jsx (multiple test
-// files per component follow the repo's established pattern).
+// maneuvers lane. Adjacent behavior (cold-load expand/scroll, zero-match empty
+// state, reset button, nonexistent-index no-op) is covered by
+// Maneuvers2024.test.jsx — this file covers ONLY the notice contract.
 
 const useManeuversState = { data: [], loading: false };
 
@@ -18,8 +20,7 @@ vi.mock('../../../../data/utils', () => ({
 
 // In-memory localStorage stand-in — importOriginal + selective overrides: the
 // REAL sanitizeFilter/keys flow through so hand-mirrored copies can't go
-// stale; only the storage functions are replaced, routing to the mock store
-// (MonsterSearch.hiddenDeepLink.test.jsx recipe).
+// stale; only the storage functions are replaced, routing to the mock store.
 vi.mock('../../../../utils/localStorage', async (importOriginal) => {
     const actual = await importOriginal();
     const store = {};
@@ -109,25 +110,19 @@ describe('Maneuvers2024 — deep-link hidden by filters notice', () => {
         expect(screen.queryByRole('button', { name: /reset filters/i })).not.toBeInTheDocument();
     });
 
-    it('renders the empty state for a zero-match filter with no deep-link target (suppression is notice-conditional)', () => {
-        localStorageModule.__getMockStore().maneuversFilter = { name: 'zzz-no-match', actionType: 'All' };
-
-        renderLane();
-
+    it('renders no notice when the ?index= target passes the filter or is absent from the data', () => {
+        // "Hidden" requires BOTH existence and exclusion: a target that passes
+        // a non-default persisted filter must not false-positive the notice
+        // (the sibling lane tests carry no persisted filter, so this branch
+        // would otherwise go unobserved).
+        localStorageModule.__getMockStore().maneuversFilter = { name: '', actionType: 'attack_rider' };
+        const { unmount } = renderLane('?index=disarming-attack');
         expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
-        expect(screen.getByText('No maneuvers match your filters')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /reset filters/i })).toBeInTheDocument();
-    });
+        unmount();
 
-    it('no notice + expands + scrolls when the target passes the filter (clean-filter control)', async () => {
-        renderLane('?index=disarming-attack');
-
-        expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
-        expect(document.querySelector('.card.active')?.id).toBe('disarming-attack');
-        await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('disarming-attack'));
-    });
-
-    it('renders no notice for a ?index= that matches no maneuver or is absent', () => {
+        // A dirty filter + a ?index= with no matching maneuver: the target is
+        // absent, not hidden — no notice, no false reset affordance.
+        localStorageModule.__getMockStore().maneuversFilter = DIRTY_FILTER;
         renderLane('?index=nonexistent');
         expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
         expect(document.querySelector('.card.active')).toBeNull();

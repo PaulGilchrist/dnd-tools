@@ -1,15 +1,14 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import SpellDcInfo from './SpellDcInfo';
 
 describe('SpellDcInfo', () => {
-    it('returns null when there is no dc', () => {
-        const { container } = render(<SpellDcInfo spell={{ name: 'Fire Bolt' }} />);
-        expect(container.firstChild).toBeNull();
-    });
-
-    it('returns null for an empty dc', () => {
-        const { container } = render(<SpellDcInfo spell={{ dc: {} }} />);
+    it.each([
+        ['no dc at all', { spell: { name: 'Fire Bolt' } }],
+        ['an empty dc object', { spell: { dc: {} } }],
+    ])('renders null for %s', (_label, props) => {
+        const { container } = render(<SpellDcInfo {...props} />);
         expect(container.firstChild).toBeNull();
     });
 
@@ -20,29 +19,25 @@ describe('SpellDcInfo', () => {
         expect(container.textContent).toContain('Dexterity');
     });
 
-    it('maps dc_success "half" to prose', () => {
-        const { container } = render(<SpellDcInfo spell={{ dc: { dc_type: 'CON', dc_success: 'half' } }} />);
+    it.each([
+        ['half', 'half as much'],
+        ['none', 'no effect'],
+    ])('maps dc_success "%s" to prose', (code, prose) => {
+        const { container } = render(<SpellDcInfo spell={{ dc: { dc_type: 'CON', dc_success: code } }} />);
         expect(container.textContent).toContain('On a successful save:');
-        expect(container.textContent).toContain('half as much');
-    });
-
-    it('maps dc_success "none" to prose', () => {
-        const { container } = render(<SpellDcInfo spell={{ dc: { dc_type: 'WIS', dc_success: 'none' } }} />);
-        expect(container.textContent).toContain('no effect');
+        expect(container.textContent).toContain(prose);
     });
 
     // Q1 decision: `other` and `1d10` are opaque engine codes — print them rather than guess.
-    it('prints an unknown dc_success code verbatim', () => {
-        const { container } = render(<SpellDcInfo spell={{ dc: { dc_type: 'CHA', dc_success: 'other' } }} />);
-        expect(container.textContent).toContain('other');
+    it.each([
+        ['an unknown code', 'other'],
+        ['a dice code', '1d10'],
+    ])('prints %s verbatim', (_label, code) => {
+        const { container } = render(<SpellDcInfo spell={{ dc: { dc_type: 'INT', dc_success: code } }} />);
+        expect(container.textContent).toContain(code);
     });
 
-    it('prints a dice dc_success code verbatim', () => {
-        const { container } = render(<SpellDcInfo spell={{ dc: { dc_type: 'INT', dc_success: '1d10' } }} />);
-        expect(container.textContent).toContain('1d10');
-    });
-
-    it('renders the dc description prose (5e only)', () => {
+    it('renders the dc description prose', () => {
         const { container } = render(
             <SpellDcInfo spell={{ dc: { dc_type: 'WIS', description: 'On fail, become cursed.' } }} />
         );

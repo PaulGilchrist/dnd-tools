@@ -1,54 +1,65 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, fireEvent } from '@testing-library/react';
 import FilterControls from './Monster2024FilterControls';
 
-vi.mock('../../../components/monsters/SelectFilter', () => ({
-    default: vi.fn(({ label }) => <div>{label}</div>),
-}));
-
-vi.mock('../../../components/monsters/NameInput', () => ({
-    default: vi.fn(() => <div>NameInput</div>),
-}));
-
-vi.mock('../../../data/dataService', () => ({
-    use2024MonsterTypes: vi.fn(() => ({ data: ['Aberration', 'Beast'], loading: false })),
-    use2024MonsterSubtypes: vi.fn(() => ({ data: ['Any'], loading: false })),
-}));
-
+// No mocks: SelectFilter and NameInput are thin, tested in their own files,
+// and rendering them for real keeps the wiring checks honest. The component
+// never imported dataService (the old mock here was dead). Coverage split:
+// CR/XP numeric pass-through lives in Monster2024FilterControls.crDecimals
+// .test.jsx; the Type option vocabulary in ...typeVocabulary.test.jsx. What
+// is unique here is that each control binds to the right filter field.
 describe('Monster2024FilterControls', () => {
-    const mockUpdateFilter = vi.fn();
-    
+    const updateFilter = vi.fn();
+
     beforeEach(() => {
-        vi.clearAllMocks();
+        updateFilter.mockClear();
     });
 
-    it('renders name input', () => {
-        render(<FilterControls filter={{}} updateFilter={mockUpdateFilter} />);
-        expect(screen.getByText('NameInput')).toBeInTheDocument();
+    const renderControls = (filter = {}) =>
+        render(<FilterControls filter={filter} updateFilter={updateFilter} />);
+
+    const control = (container, name) => container.querySelector(`[name="${name}"]`);
+
+    it('renders every filter control, defaulting selects to All and inputs to empty', () => {
+        const { container } = renderControls();
+        expect(control(container, 'name')).toBeInTheDocument();
+        for (const name of ['size', 'type', 'bookmarked']) {
+            expect(control(container, name)).toHaveValue('All');
+        }
+        // number inputs: toHaveValue compares valueAsNumber, so check the raw string
+        for (const name of ['challengeRatingMin', 'challengeRatingMax', 'xpMin', 'xpMax']) {
+            expect(control(container, name).value).toBe('');
+        }
     });
 
-    it('renders bookmarked filter', () => {
-        render(<FilterControls filter={{}} updateFilter={mockUpdateFilter} />);
-        expect(screen.getByText(/Bookmarked/)).toBeInTheDocument();
+    it('reflects the current filter state in the controls', () => {
+        const { container } = renderControls({
+            name: 'Owlbear',
+            size: 'Huge',
+            type: 'Beast',
+            bookmarked: 'true',
+            challengeRatingMin: 2.5,
+            xpMax: 100000,
+        });
+        expect(control(container, 'name')).toHaveValue('Owlbear');
+        expect(control(container, 'size')).toHaveValue('Huge');
+        expect(control(container, 'type')).toHaveValue('Beast');
+        expect(control(container, 'bookmarked')).toHaveValue('true');
+        expect(control(container, 'challengeRatingMin').value).toBe('2.5');
+        expect(control(container, 'xpMax').value).toBe('100000');
     });
 
-    it('renders challenge rating section', () => {
-        render(<FilterControls filter={{ challengeRatingMin: 0, challengeRatingMax: 30 }} updateFilter={mockUpdateFilter} />);
-        expect(screen.getByText(/Challenge Rating/)).toBeInTheDocument();
-    });
-
-    it('renders size filter', () => {
-        render(<FilterControls filter={{ size: 'All' }} updateFilter={mockUpdateFilter} />);
-        expect(screen.getByText(/Size/)).toBeInTheDocument();
-    });
-
-    it('renders type filter', () => {
-        render(<FilterControls filter={{ type: 'All' }} updateFilter={mockUpdateFilter} />);
-        expect(screen.getByText(/Type/)).toBeInTheDocument();
-    });
-
-    it('renders XP filter', () => {
-        render(<FilterControls filter={{ xpMin: 0, xpMax: 10000 }} updateFilter={mockUpdateFilter} />);
-        expect(screen.getByText(/XP/)).toBeInTheDocument();
+    it('wires each select to its own filter field', () => {
+        const { container } = renderControls();
+        const selectChanges = [
+            ['size', 'Medium'],
+            ['type', 'Swarm'],
+            ['bookmarked', 'true'],
+        ];
+        for (const [name, value] of selectChanges) {
+            fireEvent.change(control(container, name), { target: { value } });
+            expect(updateFilter).toHaveBeenCalledWith(name, value);
+        }
     });
 });

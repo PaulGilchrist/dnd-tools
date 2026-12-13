@@ -1,6 +1,7 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter, useSearchParams } from 'react-router-dom';
+import { MemoryRouter, useSearchParams, useLocation } from 'react-router-dom';
 import EquipmentItems from './EquipmentItems';
 import { RuleVersionProvider } from '../../context/RuleVersionContext';
 
@@ -11,6 +12,12 @@ import { RuleVersionProvider } from '../../context/RuleVersionContext';
 // through write-through + the mount convergence effect). Mock setup mirrors
 // EquipmentItems.filterConvergence.test.jsx (closest sibling: same store-
 // backed storage mock, same explicit write-through persistence).
+//
+// Trimmed 2026-12-13 — legs locked elsewhere were removed, not weakened:
+// the saved-filter fallback lives in EquipmentItems.test.jsx ("loads saved
+// filter from localStorage when no URL index") + equipmentFilterUrl.test.js
+// (paramsToFilter null return); the index-only collapse lands clean in
+// EquipmentItems.backNavExpansion.test.jsx (user-collapse leg).
 vi.mock('../../data/dataService', () => ({
     useEquipment: vi.fn(),
     useWeaponProperties: vi.fn(),
@@ -88,10 +95,14 @@ const { LOCAL_STORAGE_KEYS } = localStorageModule;
 
 // URL probe: renders the live search params under MemoryRouter (the Spells
 // .test.jsx UrlParamsProbe convention) — entries join as key=value pairs.
+// data-history-key exposes the current history entry's key: a key change
+// after a Reset proves a history push occurred (the no-churn guard's only
+// observable contract — the URL text alone cannot show a duplicate entry).
 function UrlParamsProbe() {
     const [searchParams] = useSearchParams();
+    const location = useLocation();
     return (
-        <div data-testid="url-params">
+        <div data-testid="url-params" data-history-key={location.key}>
             {[...searchParams.entries()].map(([key, value]) => `${key}=${value}`).join('&')}
         </div>
     );
@@ -163,17 +174,6 @@ describe('EquipmentItems — share-link parity', () => {
             expect(localStorageModule.__getMockStore().equipmentItemsFilter2024).toBeUndefined();
         });
 
-        it('falls back to the saved filter when the URL carries no filter params', () => {
-            localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER] = {
-                category: 'Weapon', bookmarked: 'All', name: 'longsword', property: 'All', range: 'All'
-            };
-
-            render(wrap(<EquipmentItems />, ['/equipment-items?index=longsword']));
-
-            expect(itemIds()).toEqual(['longsword']);
-            expect(screen.getByTestId('name-value')).toHaveTextContent('longsword');
-        });
-
         // The legacy 'Bookmarked' literal passes the URL clamp — the lane's
         // load path owns normalizing it to 'true' (Bookmarked Only meaning).
         it("normalizes the legacy 'Bookmarked' URL value to 'true' and persists it", () => {
@@ -216,7 +216,7 @@ describe('EquipmentItems — share-link parity', () => {
     // 2026-12-12 run-60 backlog: expand/collapse write through the shared
     // cardIndexParams updater — expand MERGES ?index= into the existing
     // params (a share-link filter survives), collapse strips ONLY ?index=
-    // (the filter params remain), and an index-only collapse lands clean.
+    // (the filter params remain).
     describe('expand/collapse ?index= merge', () => {
         it('expand MERGES ?index= into the existing filter params', () => {
             render(wrap(<EquipmentItems />, ['/equipment-items?name=rope']));
@@ -235,14 +235,9 @@ describe('EquipmentItems — share-link parity', () => {
             expect(urlParams().toString()).toBe('name=rope');
             expect(itemIds()).toEqual(['rope']);
         });
-
-        it('collapsing an index-only URL lands on a clean param set', () => {
-            render(wrap(<EquipmentItems />, ['/equipment-items?index=rope']));
-
-            fireEvent.click(screen.getByTestId('collapse-rope'));
-
-            expect(screen.getByTestId('url-params')).toHaveTextContent('');
-        });
+        // (The index-only collapse landing on a clean param set is the
+        // backNavExpansion.test.jsx user-collapse leg — same assertion,
+        // kept once there inside the history walk.)
     });
 
     describe('Reset/Reveal param stripping', () => {
@@ -251,7 +246,6 @@ describe('EquipmentItems — share-link parity', () => {
             // dead ?index= still in the URL (the Spells.test.jsx shape).
             render(wrap(<EquipmentItems />, ['/equipment-items?name=zzqx&index=zzqx-nonexistent']));
 
-            expect(screen.getByRole('button', { name: /reset filters/i })).toBeInTheDocument();
             fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
 
             // Defaults restored (write-through persists them) ...
@@ -264,9 +258,10 @@ describe('EquipmentItems — share-link parity', () => {
             expect(urlParams().get('name')).toBeNull();
         });
 
-        // The no-churn guard (handler-locked in equipmentFilterUrl.test.js):
-        // a typed-filter Reset on a clean address bar must not push a history
-        // entry — the URL stays byte-identical.
+        // The no-churn guard (shared factory, unit-locked in the sibling
+        // monster/magic handler tests): a typed-filter Reset on a clean
+        // address bar must not push a history entry. The URL TEXT cannot show
+        // a duplicate entry — the history key can (any push mints a new one).
         it('leaves a clean URL untouched on a typed-filter Reset (no history churn)', () => {
             localStorageModule.__getMockStore()[LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER] = {
                 category: 'All', bookmarked: 'All', name: 'zzqx', property: 'All', range: 'All'
@@ -274,10 +269,19 @@ describe('EquipmentItems — share-link parity', () => {
 
             render(wrap(<EquipmentItems />, ['/equipment-items']));
 
-            expect(screen.getByRole('button', { name: /reset filters/i })).toBeInTheDocument();
+            const historyKey = screen.getByTestId('url-params').dataset.historyKey;
+            // Vacuity guard: memory history mints a key per entry — without a
+            // real key the no-churn assertion below could never fail.
+            expect(historyKey).toBeTruthy();
+
             fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
 
+            // The Reset ran (the typed zero-match filter is gone) ...
             expect(itemIds()).toEqual(['backpack', 'longsword', 'rope']);
+            // ... with NO history push — same entry key, address bar still
+            // clean (an unguarded setSearchParams('') would push a duplicate
+            // entry and change the key).
+            expect(screen.getByTestId('url-params').dataset.historyKey).toBe(historyKey);
             expect(screen.getByTestId('url-params')).toHaveTextContent('');
         });
 

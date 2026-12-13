@@ -38,7 +38,7 @@ export const findTypeData = (monsterTypesData, normalizedType) => {
  * monsterTypesData has the subtype's monster indices in its monsters array.
  * Falls back to the first monster's type field if no authoritative mapping exists.
  */
-const resolveParentType = (subtype, subtypeMonsters, monsterTypesData) => {
+const resolveParentType = (subtypeMonsters, monsterTypesData) => {
     // Find the authoritative parent type: the type whose monsters array
     // contains at least one of this subtype's monster indices
     const subtypeIndices = new Set(subtypeMonsters.map(m => m.index));
@@ -65,15 +65,6 @@ const resolveParentType = (subtype, subtypeMonsters, monsterTypesData) => {
             typeData: fallbackData
         };
     }
-
-    // Last resort: use the subtype's own type field
-    const fallbackType = subtype.type;
-    const normalizedFallback = normalizeType(fallbackType);
-    const fallbackData = findTypeData(monsterTypesData, normalizedFallback);
-    return {
-        displayName: fallbackData?.name || fallbackType,
-        typeData: fallbackData
-    };
 };
 
 /**
@@ -92,7 +83,7 @@ export const groupSubtypesByType = (monsterSubtypes, monsters, monsterTypesData)
         }
 
         // Resolve the authoritative parent type from monsterTypesData
-        const { displayName, typeData } = resolveParentType(subtype, subtypeMonsters, monsterTypesData);
+        const { displayName, typeData } = resolveParentType(subtypeMonsters, monsterTypesData);
 
         if (!grouped[displayName]) {
             grouped[displayName] = {

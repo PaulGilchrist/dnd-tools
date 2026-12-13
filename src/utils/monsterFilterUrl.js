@@ -12,7 +12,7 @@ import { MONSTER_SIZE_OPTIONS, MONSTER_TYPE_OPTIONS } from './monsterFilterOptio
 // repair, and inverted ranges pass through exactly like the form allows them.
 // Key order mirrors the filter form (name first, bookmarked last — the
 // spells filterUrl.js share-URL shape).
-export const MONSTER_FILTER_PARAM_KEYS = [
+const MONSTER_FILTER_PARAM_KEYS = [
     'name',
     'size',
     'type',

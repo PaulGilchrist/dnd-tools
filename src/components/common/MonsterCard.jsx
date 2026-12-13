@@ -53,9 +53,8 @@ function MonsterImageOverlay({ overlay, monster, monsterImage }) {
  * @param {string} props.cardType - 'outer' or 'inner' card type
  * @param {boolean} props.expand - Whether the card should be initially expanded
  * @param {object} props.monster - The normalized monster data object
- * @param {function} props.onExpand - Callback when expand/collapse is toggled
+ * @param {function} [props.onExpand] - Optional callback when expand/collapse is toggled
  * @param {function} props.onBookmarkChange - Callback when bookmark status changes
- * @param {string} props.version - '5e' or '2024' to determine which renderers to use
  */
 function MonsterCard({ cardType = 'outer', expand, monster, onExpand, onBookmarkChange }) {
     const [isExpanded, setIsExpanded] = useState(expand);
@@ -86,7 +85,11 @@ function MonsterCard({ cardType = 'outer', expand, monster, onExpand, onBookmark
     const toggleDetails = (e) => {
         e.stopPropagation();
         setIsExpanded(!isExpanded);
-        onExpand(!isExpanded);
+        // Optional-call guard (run1#44): onExpand is a parent notification and
+        // may be omitted — an unguarded call threw TypeError on header click.
+        // Pattern matches the codebase's optional-callback guards (e.g.
+        // MagicItems2024FilterForm onFilterChange?.(…)).
+        onExpand?.(!isExpanded);
      };
 
     const handleCheckboxChange = (e) => {
@@ -130,7 +133,13 @@ function MonsterCard({ cardType = 'outer', expand, monster, onExpand, onBookmark
                      <div {...cardToggleProps(isExpanded, toggleDetails)}>
                          <div className="card-title">{monster.name}</div>
                          <i>
-                             {monster.size} {monster.type.toLowerCase()}
+                             {/* Type guard (run1#44): type is optional on normalized
+                                 monsters — an unguarded toLowerCase() threw TypeError
+                                 and crashed the render. Absent fields are skipped the
+                                 way the sibling below (subtype) does; the leading
+                                 space rides inside the fragment so "Small" never
+                                 dangles a blank. */}
+                             {monster.size}{monster.type && ` ${monster.type.toLowerCase()}`}
                              {monster.subtype && monster.subtype !== monster.type && (
                                  <span> ({monster.subtype})</span>
                              )}, {monster.alignment}

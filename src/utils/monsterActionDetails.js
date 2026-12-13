@@ -150,7 +150,7 @@ export function buildActionClauses(action, options = {}) {
     }
     if (action.spell_attack_bonus !== undefined && action.spell_attack_bonus !== null) {
         const sign = Number(action.spell_attack_bonus) >= 0 ? '+' : '';
-        push('spell_attack_bonus', `Spell attack: +${sign}${action.spell_attack_bonus}`);
+        push('spell_attack_bonus', `Spell attack: ${sign}${action.spell_attack_bonus}`);
     }
     if (action.spellcasting_ability) {
         push('spellcasting_ability', `Spellcasting ability: ${action.spellcasting_ability}`);

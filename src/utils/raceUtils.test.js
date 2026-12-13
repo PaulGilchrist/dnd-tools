@@ -1,59 +1,28 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { slugifyRaceName, getSubraceKey, formatAbilityIncreaseAmount, formatAbilityPairs } from './raceUtils';
+import { slugifyRaceName, getSubraceKey, formatAbilityIncreaseAmount, formatAbilityPairs, getLanguages } from './raceUtils';
 import { slugify } from './slug';
 
 describe('slugifyRaceName', () => {
-    it('slugifies a simple name', () => {
-        expect(slugifyRaceName('Human')).toBe('human');
-        expect(slugifyRaceName('Dragonborn')).toBe('dragonborn');
-    });
-
-    it('keeps an existing hyphen', () => {
+    // slugifyRaceName is an alias of the shared slugify — slug.test.js locks its behaviour.
+    // One representative pin keeps the alias from silently diverging; full slug rules are not restated.
+    it('delegates to the shared slugify', () => {
         expect(slugifyRaceName('Half-Elf')).toBe('half-elf');
-        expect(slugifyRaceName('Half-Orc')).toBe('half-orc');
-    });
-
-    it('collapses spaces and punctuation into single hyphens', () => {
-        expect(slugifyRaceName('Wood  Elf')).toBe('wood-elf');
         expect(slugifyRaceName("Kenku's Song")).toBe('kenkus-song');
-    });
-
-    it('trims leading and trailing hyphens', () => {
-        expect(slugifyRaceName('  Elf  ')).toBe('elf');
-    });
-
-    it('returns an empty string for nothing', () => {
-        expect(slugifyRaceName('')).toBe('');
-        expect(slugifyRaceName(undefined)).toBe('');
         expect(slugifyRaceName(null)).toBe('');
-    });
-
-    it('produces distinct ids for every 2024 race name', () => {
-        // 2024/races.json has no `index`, so the slug is the only key available.
-        const names = ['Aasimar', 'Dragonborn', 'Dwarf', 'Elf', 'Gnome', 'Halfling',
-            'Human', 'Orc', 'Tiefling', 'Wood Elf'];
-        const slugs = names.map(slugifyRaceName);
-        expect(new Set(slugs).size).toBe(slugs.length);
     });
 });
 
 describe('getSubraceKey', () => {
-    it('prefers the index field (most 5e subraces carry one)', () => {
-        expect(getSubraceKey({ index: 'hill-dwarf', name: 'Hill Dwarf' })).toBe('hill-dwarf');
+    it('derives a stable key: normalised index when present, else the slugified name, else empty', () => {
         // An index that is not already a slug still normalises to one.
+        expect(getSubraceKey({ index: 'hill-dwarf', name: 'Hill Dwarf' })).toBe('hill-dwarf');
         expect(getSubraceKey({ index: 'Lightfoot Halfling', name: 'x' })).toBe('lightfoot-halfling');
-    });
-
-    it('falls back to the slugified name when there is no index', () => {
         // Dragonborn's 10 subraces (5e) carry no index, and NO 2024 subrace does.
         expect(getSubraceKey({ name: 'Black Dragonborn' })).toBe('black-dragonborn');
-        expect(getSubraceKey({ name: 'Cloud Giant' })).toBe('cloud-giant');
-    });
-
-    it('returns an empty string for nothing', () => {
         expect(getSubraceKey({})).toBe('');
         expect(getSubraceKey(null)).toBe('');
         expect(getSubraceKey(undefined)).toBe('');
@@ -88,12 +57,9 @@ describe('getSubraceKey', () => {
 });
 
 describe('formatAbilityIncreaseAmount', () => {
-    it('signs a positive number', () => {
+    it('signs non-negative numbers and keeps a negative number as-is', () => {
         expect(formatAbilityIncreaseAmount(1)).toBe('+1');
         expect(formatAbilityIncreaseAmount(2)).toBe('+2');
-    });
-
-    it('keeps a negative number as-is', () => {
         expect(formatAbilityIncreaseAmount(-1)).toBe('-1');
     });
 
@@ -102,11 +68,8 @@ describe('formatAbilityIncreaseAmount', () => {
         expect(formatAbilityIncreaseAmount('variable')).toBe('+1 or +2');
     });
 
-    it('passes an unparseable value through', () => {
+    it('passes an unparseable value through and returns an empty string for nothing', () => {
         expect(formatAbilityIncreaseAmount('whatever')).toBe('whatever');
-    });
-
-    it('returns an empty string for nothing', () => {
         expect(formatAbilityIncreaseAmount(undefined)).toBe('');
         expect(formatAbilityIncreaseAmount(null)).toBe('');
         expect(formatAbilityIncreaseAmount('')).toBe('');
@@ -114,19 +77,27 @@ describe('formatAbilityIncreaseAmount', () => {
 });
 
 describe('formatAbilityPairs', () => {
-    it('joins pairs', () => {
+    it('joins pairs and skips entries with no ability score', () => {
         expect(formatAbilityPairs([
             { ability_score: 'Strength', bonus: 2 },
             { ability_score: 'Dexterity', bonus: 1 },
         ])).toBe('Strength +2, Dexterity +1');
-    });
-
-    it('skips entries with no ability score', () => {
         expect(formatAbilityPairs([{ ability_score: 'Strength', bonus: 2 }, {}])).toBe('Strength +2');
     });
 
-    it('returns an empty string for nothing', () => {
+    it('returns an empty string for an empty, missing, or non-array list', () => {
         expect(formatAbilityPairs([])).toBe('');
         expect(formatAbilityPairs(null)).toBe('');
+        expect(formatAbilityPairs('Strength')).toBe('');
+    });
+});
+
+describe('getLanguages', () => {
+    // Used by RaceItem2024.jsx, which every Races test mocks — this is the only coverage.
+    it('prefers language_desc, joins the list otherwise, and returns null when there are none', () => {
+        expect(getLanguages({ language_desc: 'Common and Dwarvish.', languages: ['Common', 'Dwarvish'] })).toBe('Common and Dwarvish.');
+        expect(getLanguages({ languages: ['Common', 'Dwarvish'] })).toBe('Common, Dwarvish');
+        expect(getLanguages({ languages: [] })).toBeNull();
+        expect(getLanguages(null)).toBeNull();
     });
 });

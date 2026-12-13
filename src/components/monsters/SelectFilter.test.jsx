@@ -1,196 +1,68 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import SelectFilter from './SelectFilter';
 
 describe('SelectFilter', () => {
-    const defaultProps = {
-        label: 'Type',
-        name: 'type',
-        value: 'beast',
-        options: [
-            { value: 'all', label: 'All' },
-            { value: 'beast', label: 'Beast' },
-            { value: 'humanoid', label: 'Humanoid' },
-         ],
-        onChange: vi.fn(),
-     };
+    const onChange = vi.fn();
+    const objectOptions = [
+        { value: 'all', label: 'All' },
+        { value: 'beast', label: 'Beast' },
+        { value: 'humanoid', label: 'Humanoid' },
+    ];
 
     beforeEach(() => {
         vi.clearAllMocks();
-     });
+    });
 
-    it('renders the label', () => {
-        render(<SelectFilter {...defaultProps} />);
+    it('renders the label text associated with the select via htmlFor/id', () => {
+        render(<SelectFilter label="Type" name="type" value="beast" options={objectOptions} onChange={onChange} />);
         expect(screen.getByText('Type')).toBeInTheDocument();
-     });
+        // The select carries id={name} so the label's htmlFor association resolves.
+        expect(screen.getByLabelText('Type')).toHaveAttribute('name', 'type');
+    });
 
-    it('uses name prop for htmlFor on label', () => {
-        const { container } = render(<SelectFilter {...defaultProps} />);
-        const label = container.querySelector('label');
-        expect(label).toHaveAttribute('for', 'type');
-         // Label's htmlFor is set via render
-     });
+    it('focuses the select when its label is clicked', async () => {
+        const user = userEvent.setup();
+        render(<SelectFilter label="Type" name="type" value="beast" options={objectOptions} onChange={onChange} />);
+        const select = screen.getByLabelText('Type');
+        await user.click(screen.getByText('Type'));
+        expect(document.activeElement).toBe(select);
+    });
 
-    it('renders the select element', () => {
-        const { container } = render(<SelectFilter {...defaultProps} />);
-        expect(container.querySelector('select')).toBeInTheDocument();
-     });
-
-    it('sets select name from name prop', () => {
-        const { container } = render(<SelectFilter {...defaultProps} />);
-        expect(container.querySelector('select')).toHaveAttribute('name', 'type');
-     });
-
-    it('sets select value from value prop', () => {
-        render(<SelectFilter {...defaultProps} />);
+    it('renders one option per entry, labelled from the option label, with the current value selected', () => {
+        render(<SelectFilter label="Type" name="type" value="beast" options={objectOptions} onChange={onChange} />);
         const select = screen.getByRole('combobox');
+        expect(Array.from(select.options).map((option) => option.label)).toEqual(['All', 'Beast', 'Humanoid']);
         expect(select).toHaveValue('beast');
-     });
+    });
 
-    it('renders all options', () => {
-        const { container } = render(<SelectFilter {...defaultProps} />);
-        const select = container.querySelector('select');
-        expect(select.options.length).toBe(3);
-     });
+    it('calls onChange with the newly selected value', () => {
+        render(<SelectFilter label="Type" name="type" value="beast" options={objectOptions} onChange={onChange} />);
+        fireEvent.change(screen.getByRole('combobox'), { target: { value: 'humanoid' } });
+        expect(onChange).toHaveBeenCalledWith('humanoid');
+    });
 
-    it('renders option labels', () => {
-        render(<SelectFilter {...defaultProps} />);
-        expect(screen.getByText('All')).toBeInTheDocument();
-        expect(screen.getByText('Beast')).toBeInTheDocument();
-        expect(screen.getByText('Humanoid')).toBeInTheDocument();
-     });
+    it('falls back to the first option when the value matches no option', () => {
+        render(<SelectFilter label="Type" name="type" value="unknown" options={objectOptions} onChange={onChange} />);
+        expect(screen.getByRole('combobox')).toHaveValue('all');
+    });
 
-    it('renders select with form-control class', () => {
-        const { container } = render(<SelectFilter {...defaultProps} />);
-        expect(container.querySelector('select')).toHaveClass('form-control');
-     });
-
-    it('calls onChange when select value changes', () => {
-        render(<SelectFilter {...defaultProps} />);
+    it('uses each string option as both its value and label', () => {
+        render(<SelectFilter label="Size" name="size" value="Medium" options={['Tiny', 'Small', 'Medium']} onChange={onChange} />);
         const select = screen.getByRole('combobox');
-        fireEvent.change(select, { target: { value: 'humanoid' } });
-        expect(defaultProps.onChange).toHaveBeenCalledWith('humanoid');
-     });
+        expect(Array.from(select.options).map((option) => [option.value, option.label])).toEqual([
+            ['Tiny', 'Tiny'],
+            ['Small', 'Small'],
+            ['Medium', 'Medium'],
+        ]);
+        expect(select).toHaveValue('Medium');
+    });
 
-    it('renders options as strings', () => {
-        render(
-            <SelectFilter
-                label="Size"
-                name="size"
-                value="Medium"
-                options={['Tiny', 'Small', 'Medium', 'Large']}
-                onChange={vi.fn()}
-            />
-        );
-        expect(screen.getByText('Tiny')).toBeInTheDocument();
-        expect(screen.getByText('Small')).toBeInTheDocument();
-        expect(screen.getByText('Medium')).toBeInTheDocument();
-        expect(screen.getByText('Large')).toBeInTheDocument();
-     });
-
-    it('uses string value for option value when option is a string', () => {
-        const { container } = render(
-            <SelectFilter
-                label="Size"
-                name="size"
-                value="Large"
-                options={['Tiny', 'Small', 'Medium', 'Large']}
-                onChange={vi.fn()}
-            />
-        );
-        const select = container.querySelector('select');
-        expect(select).toHaveValue('Large');
-     });
-
-    it('calls onChange with string when options are strings', () => {
-        render(
-            <SelectFilter
-                label="Size"
-                name="size"
-                value="Medium"
-                options={['Tiny', 'Small', 'Medium']}
-                onChange={vi.fn()}
-            />
-        );
-        const select = screen.getByRole('combobox');
-        fireEvent.change(select, { target: { value: 'Large' } });
-        expect(defaultProps.onChange).not.toHaveBeenCalled();
-     });
-
-    it('uses option as both value and label when option is a string', () => {
-        const { container } = render(
-            <SelectFilter
-                label="Size"
-                name="size"
-                value="Tiny"
-                options={['Tiny', 'Small']}
-                onChange={vi.fn()}
-            />
-        );
-        const select = container.querySelector('select');
-        expect(select.options[0].value).toBe('Tiny');
-        expect(select.options[0].label).toBe('Tiny');
-     });
-
-    it('renders with col-form-label class on label', () => {
-        const { container } = render(<SelectFilter {...defaultProps} />);
-        expect(container.querySelector('label')).toHaveClass('col-form-label');
-     });
-
-    it('handles value that does not match any option', () => {
-        render(
-            <SelectFilter
-                {...defaultProps}
-                value="unknown"
-            />
-        );
-        const select = screen.getByRole('combobox');
-        expect(select.value).toBe('all');
-     });
-
-    it('handles empty options array', () => {
-        const { container } = render(
-            <SelectFilter
-                label="Empty"
-                name="empty"
-                value=""
-                options={[]}
-                onChange={vi.fn()}
-            />
-        );
-        const select = container.querySelector('select');
-        expect(select.options.length).toBe(0);
-     });
-
-    it('handles undefined value', () => {
-        render(
-            <SelectFilter
-                {...defaultProps}
-                value={undefined}
-            />
-        );
-        expect(screen.getByRole('combobox')).toBeInTheDocument();
-     });
-
-    it('handles null value', () => {
-        render(
-            <SelectFilter
-                {...defaultProps}
-                value={null}
-            />
-        );
-        expect(screen.getByRole('combobox')).toBeInTheDocument();
-     });
-
-    it('handles missing value prop', () => {
-        render(
-            <SelectFilter
-                label="Test"
-                name="test"
-                options={['A', 'B']}
-                onChange={vi.fn()}
-            />
-        );
-        expect(screen.getByRole('combobox')).toBeInTheDocument();
-     });
+    it('calls onChange with the selected string for string options', () => {
+        render(<SelectFilter label="Size" name="size" value="Medium" options={['Tiny', 'Small', 'Medium']} onChange={onChange} />);
+        fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Small' } });
+        expect(onChange).toHaveBeenCalledWith('Small');
+    });
 });

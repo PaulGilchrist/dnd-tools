@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -38,25 +39,23 @@ describe('Backgrounds2024 — data fetch failure', () => {
     const renderWithRouter = (component) =>
         render(<MemoryRouter>{component}</MemoryRouter>);
 
-    it('renders a distinct error state when the data fetch fails', () => {
+    it('replaces the page with a distinct error state and a no-print retry button', () => {
         use2024BackgroundsState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<Backgrounds2024 />);
+
+        // Error replaces the lane — pre-fix the page header + description
+        // rendered with zero cards and no feedback.
+        expect(screen.queryByRole('heading', { name: 'Backgrounds' })).not.toBeInTheDocument();
 
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('Could not load backgrounds');
         expect(alert).toHaveTextContent('Check your connection and try again.');
-    });
 
-    it('does NOT render the silent empty lane on a fetch failure', () => {
-        use2024BackgroundsState.error = new Error('The operation was aborted.');
-
-        renderWithRouter(<Backgrounds2024 />);
-
-        // Pre-fix: page header + description rendered with zero cards and no
-        // feedback. The error state replaces the lane (same as loading).
-        expect(screen.queryByRole('heading', { name: 'Backgrounds' })).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
+        // Regression: bug-print-state-notice-buttons-leak — the button sits in
+        // .state-message OUTSIDE any .card, so print.css's .card-scoped hide
+        // rules never reached it; the no-print class is the lock.
+        expect(screen.getByRole('button', { name: /try again/i })).toHaveClass('no-print');
     });
 
     it('Try again triggers the data retry', () => {
@@ -68,26 +67,15 @@ describe('Backgrounds2024 — data fetch failure', () => {
         expect(use2024BackgroundsState.retry).toHaveBeenCalledTimes(1);
     });
 
-    // The error early return sits AFTER the loading branch — a loading render
-    // (including the post-retry refetch) must never show the error state.
-    it('does NOT render the error state during loading', () => {
+    // The loading branch sits BEFORE the error branch — a refetch already in
+    // flight (e.g. post-retry) must show loading, never the stale error state.
+    it('loading takes precedence over the error state', () => {
+        use2024BackgroundsState.error = new Error('The operation was aborted.');
         use2024BackgroundsState.loading = true;
 
         renderWithRouter(<Backgrounds2024 />);
 
         expect(screen.getByText(/Loading backgrounds/)).toBeInTheDocument();
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    });
-
-    // Regression: bug-print-state-notice-buttons-leak — the error-state button
-    // renders inside .state-message OUTSIDE any .card, so print.css's
-    // .card-scoped hide rules never reached it. The no-print utility class is
-    // the lock; the message text still prints.
-    it('marks the "Try again" button no-print so it stays out of print output', () => {
-        use2024BackgroundsState.error = new Error('The operation was aborted.');
-
-        renderWithRouter(<Backgrounds2024 />);
-
-        expect(screen.getByRole('button', { name: /try again/i })).toHaveClass('no-print');
     });
 });

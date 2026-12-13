@@ -22,7 +22,6 @@ function Monster2024List({ monsters, shownCard, expandCard, handleBookmarkChange
                                 expand={shownCard === monster.index}
                                 onExpand={(expanded) => expandCard(monster.index, expanded)}
                                 onBookmarkChange={handleBookmarkChange}
-                                version="2024"
                               />
                           </div>
                       );

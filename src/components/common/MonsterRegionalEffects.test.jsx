@@ -1,100 +1,55 @@
-import { describe, it, expect, vi } from 'vitest';
+// @maintained-by-ai 2026-12-13
+import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import MonsterRegionalEffects from './MonsterRegionalEffects';
 
-vi.mock('../../utils/htmlUtils', () => ({
-   renderHtmlContent: vi.fn((html) => ({ __html: html })),
-}));
+const FULL_EFFECTS = {
+    summary: 'The air is thick with magic',
+    effects: ['Creatures feel uneasy', 'Magic items glow', 'Plants wither nearby'],
+    usage: 'These effects occur in a 1-mile radius',
+};
 
 describe('MonsterRegionalEffects', () => {
-   const createRegionalEffects = (overrides = {}) => ({
-      summary: 'The air is thick with magic',
-      effects: ['Creatures feel uneasy', 'Magic items glow'],
-      usage: 'These effects occur in a 1-mile radius',
-            ...overrides,
-            });
+    it.each([
+        ['no monster', null],
+        ['monster without regional effects', {}],
+        ['empty regional effects object', { regionalEffects: {} }],
+        [
+            'regional effects with no summary, effects or usage',
+            { regionalEffects: { summary: null, effects: [], usage: null } },
+        ],
+    ])('renders nothing when there is %s', (_label, monster) => {
+        const { container } = render(<MonsterRegionalEffects monster={monster} />);
+        expect(container).toBeEmptyDOMElement();
+    });
 
-   const createMonster = (overrides = {}) => ({
-      regionalEffects: createRegionalEffects(),
-            ...overrides,
-            });
+    it('renders header, summary, every effect and usage', () => {
+        render(<MonsterRegionalEffects monster={{ regionalEffects: FULL_EFFECTS }} />);
 
-   it('returns null when monster is not provided', () => {
-      const { container } = render(<MonsterRegionalEffects monster={null} />);
-      expect(container.firstChild).toBeNull();
-          });
+        expect(screen.getByText('Regional Effects')).toBeInTheDocument();
+        expect(screen.getByText(FULL_EFFECTS.summary)).toBeInTheDocument();
+        FULL_EFFECTS.effects.forEach((effect) => {
+            expect(screen.getByText(effect)).toBeInTheDocument();
+        });
+        expect(screen.getByText(FULL_EFFECTS.usage)).toBeInTheDocument();
+    });
 
-   it('returns null when regionalEffects is not provided', () => {
-      const { container } = render(<MonsterRegionalEffects monster={{}} />);
-      expect(container.firstChild).toBeNull();
-          });
+    it.each([
+        ['summary', { ...FULL_EFFECTS, summary: null }, FULL_EFFECTS.summary],
+        ['usage', { ...FULL_EFFECTS, usage: null }, FULL_EFFECTS.usage],
+    ])('omits %s but still renders the header and remaining content', (_label, regionalEffects, omitted) => {
+        render(<MonsterRegionalEffects monster={{ regionalEffects }} />);
 
-   it('displays regional effects header', () => {
-      const monster = createMonster();
-      render(<MonsterRegionalEffects monster={monster} />);
-      expect(screen.getByText(/Regional Effects/)).toBeInTheDocument();
-          });
+        expect(screen.getByText('Regional Effects')).toBeInTheDocument();
+        expect(screen.queryByText(omitted)).not.toBeInTheDocument();
+        expect(screen.getByText(FULL_EFFECTS.effects[0])).toBeInTheDocument();
+    });
 
-   it('displays summary when present', () => {
-      const monster = createMonster();
-      render(<MonsterRegionalEffects monster={monster} />);
-      expect(screen.getByText(/The air is thick with magic/)).toBeInTheDocument();
-          });
+    it('omits the effects list when effects is empty', () => {
+        render(<MonsterRegionalEffects monster={{ regionalEffects: { ...FULL_EFFECTS, effects: [] } }} />);
 
-   it('displays effects list when present', () => {
-      const monster = createMonster();
-      render(<MonsterRegionalEffects monster={monster} />);
-      expect(screen.getByText(/Creatures feel uneasy/)).toBeInTheDocument();
-      expect(screen.getByText(/Magic items glow/)).toBeInTheDocument();
-          });
-
-   it('displays usage when present', () => {
-      const monster = createMonster();
-      render(<MonsterRegionalEffects monster={monster} />);
-      expect(screen.getByText(/These effects occur in a 1-mile radius/)).toBeInTheDocument();
-          });
-
-   it('handles regional effects without summary', () => {
-      const regionalEffects = createRegionalEffects({ summary: null });
-      const monster = createMonster({ regionalEffects });
-      render(<MonsterRegionalEffects monster={monster} />);
-      expect(screen.getByText(/Regional Effects/)).toBeInTheDocument();
-          });
-
-   it('handles regional effects without effects', () => {
-      const regionalEffects = createRegionalEffects({ effects: [] });
-      const monster = createMonster({ regionalEffects });
-      render(<MonsterRegionalEffects monster={monster} />);
-      expect(screen.getByText(/Regional Effects/)).toBeInTheDocument();
-          });
-
-   it('handles regional effects without usage', () => {
-      const regionalEffects = createRegionalEffects({ usage: null });
-      const monster = createMonster({ regionalEffects });
-      render(<MonsterRegionalEffects monster={monster} />);
-      expect(screen.getByText(/Regional Effects/)).toBeInTheDocument();
-          });
-
-   it('returns null when regional effects object is empty', () => {
-      const monster = createMonster({ regionalEffects: {} });
-      const { container } = render(<MonsterRegionalEffects monster={monster} />);
-      expect(container.firstChild).toBeNull();
-          });
-
-   it('returns null when regional effects object has no summary, effects or usage', () => {
-      const monster = createMonster({ regionalEffects: { summary: null, effects: [], usage: null } });
-      const { container } = render(<MonsterRegionalEffects monster={monster} />);
-      expect(container.firstChild).toBeNull();
-          });
-
-   it('handles multiple effects', () => {
-      const regionalEffects = createRegionalEffects({
-         effects: ['Effect 1', 'Effect 2', 'Effect 3']
-          });
-      const monster = createMonster({ regionalEffects });
-      render(<MonsterRegionalEffects monster={monster} />);
-      expect(screen.getByText(/Effect 1/)).toBeInTheDocument();
-      expect(screen.getByText(/Effect 2/)).toBeInTheDocument();
-      expect(screen.getByText(/Effect 3/)).toBeInTheDocument();
-          });
+        expect(screen.getByText('Regional Effects')).toBeInTheDocument();
+        expect(screen.getByText(FULL_EFFECTS.summary)).toBeInTheDocument();
+        expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+    });
 });

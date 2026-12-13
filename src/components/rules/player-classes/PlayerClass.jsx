@@ -38,7 +38,13 @@ function PlayerClass({ playerClass, expand, onExpand, shownSubclass = '', onShow
     // Forward the onExpand callback from parent
     const handleToggle = () => {
         toggleDetails();
-        onExpand(!isExpanded);
+        // Optional-call guard (F8 class, 2026-12-13 wave 1; MonsterCard run1#44 /
+        // AbilityScore run1#69 precedent): onExpand is a parent notification and
+        // may be omitted — an unguarded call threw TypeError on header click.
+        // Semi-controlled card (hook state + prop-sync effect), so the local
+        // toggle still flips isExpanded; a prop-less click just doesn't notify
+        // the parent.
+        onExpand?.(!isExpanded);
     };
 
     if (!playerClass) {

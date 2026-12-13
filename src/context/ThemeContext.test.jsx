@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { ThemeProvider, useTheme } from './ThemeContext';
@@ -7,6 +8,12 @@ import { LOCAL_STORAGE_KEYS } from '../utils/localStorage';
 // utils/localStorage module works under jsdom, and the provider only uses the
 // RAW-string get/set helpers — asserting against real localStorage is stronger
 // than a mock and keeps the key strings honest.
+//
+// Scope: the resolveTheme contract (param > stored > dark) is locked in
+// utils/theme.test.js and cross-tab storage sync in
+// ThemeContext.crossTab.test.jsx. This suite owns the PROVIDER wiring: mount
+// resolve + self-heal write, param precedence/consumption, toggle
+// write-through, and the reload regression.
 
 // Point the jsdom URL at a path with the given search (e.g. '?theme=light').
 const setSearch = (search) => {
@@ -26,49 +33,24 @@ describe('ThemeContext', () => {
     });
 
     describe('ThemeProvider', () => {
-        it('defaults to dark when no param and no stored value', () => {
-            const { result } = renderHook(() => useTheme(), {
-                wrapper: ThemeProvider,
-            });
-
-            expect(result.current.theme).toBe('dark');
-        });
-
-        it('loads stored theme from localStorage', () => {
-            localStorage.setItem(LOCAL_STORAGE_KEYS.THEME, 'light');
+        it.each([
+            { name: 'no stored value resolves dark and writes the key on mount', stored: null, resolved: 'dark' },
+            { name: "stored 'light' is adopted", stored: 'light', resolved: 'light' },
+            { name: "garbage 'banana' resolves dark and the mount-write converges the key", stored: 'banana', resolved: 'dark' },
+        ])('$name', ({ stored, resolved }) => {
+            if (stored !== null) {
+                localStorage.setItem(LOCAL_STORAGE_KEYS.THEME, stored);
+            }
 
             const { result } = renderHook(() => useTheme(), {
                 wrapper: ThemeProvider,
             });
 
-            expect(result.current.theme).toBe('light');
-        });
-
-        it('writes the resolved theme on mount — every lane visit rewrites the key (self-heal contract)', () => {
-            // No stored value: the cold mount persists the default. The
-            // boot/resolve self-heal depends on this write (playbook: the
-            // `theme` key is written on every lane visit) — the persistence
-            // split (mount-write + toggle write-through, adoption never
-            // persists) must not drop it.
-            const { result } = renderHook(() => useTheme(), {
-                wrapper: ThemeProvider,
-            });
-
-            expect(result.current.theme).toBe('dark');
-            expect(localStorage.getItem(LOCAL_STORAGE_KEYS.THEME)).toBe('dark');
-        });
-
-        it('mount-write normalizes a garbage stored value to the resolved theme', () => {
-            // resolveTheme gates the RAW-string key on strict 'light' — garbage
-            // falls back to dark, and the mount-write converges the key.
-            localStorage.setItem(LOCAL_STORAGE_KEYS.THEME, 'banana');
-
-            const { result } = renderHook(() => useTheme(), {
-                wrapper: ThemeProvider,
-            });
-
-            expect(result.current.theme).toBe('dark');
-            expect(localStorage.getItem(LOCAL_STORAGE_KEYS.THEME)).toBe('dark');
+            expect(result.current.theme).toBe(resolved);
+            // Self-heal contract (playbook: the `theme` key is written on
+            // every lane visit): the mount-write persists the resolved theme,
+            // so garbage values converge and a cold mount seeds the key.
+            expect(localStorage.getItem(LOCAL_STORAGE_KEYS.THEME)).toBe(resolved);
         });
 
         it('applies the ?theme= param over the stored value, paints data-theme, and persists it', () => {
@@ -85,16 +67,7 @@ describe('ThemeContext', () => {
             expect(localStorage.getItem(LOCAL_STORAGE_KEYS.THEME)).toBe('light');
         });
 
-        it('consumes the ?theme= param — strips it from the URL on mount', () => {
-            setSearch('?theme=light');
-
-            renderHook(() => useTheme(), { wrapper: ThemeProvider });
-
-            expect(window.location.search).not.toContain('theme');
-            expect(new URLSearchParams(window.location.search).get('theme')).toBeNull();
-        });
-
-        it('strips ONLY the theme param, preserving others (?theme=light&index=fire-bolt)', () => {
+        it('consumes the ?theme= param — strips ONLY that key from the URL on mount, preserving others', () => {
             setSearch('?theme=light&index=fire-bolt');
 
             const { result } = renderHook(() => useTheme(), {
@@ -115,68 +88,58 @@ describe('ThemeContext', () => {
 
             renderHook(() => useTheme(), { wrapper: ThemeProvider });
 
-            expect(window.location.search).not.toContain('theme');
+            expect(new URLSearchParams(window.location.search).get('theme')).toBeNull();
             expect(window.history.state).toEqual(routerState);
         });
 
-        it('consumes a garbage param and falls back to the stored theme', () => {
-            localStorage.setItem(LOCAL_STORAGE_KEYS.THEME, 'light');
+        it.each([
+            { name: 'falls back to the stored theme', stored: 'light', resolved: 'light' },
+            { name: 'falls back to dark with no stored value', stored: null, resolved: 'dark' },
+        ])('consumes a garbage ?theme= param and $name', ({ stored, resolved }) => {
+            if (stored !== null) {
+                localStorage.setItem(LOCAL_STORAGE_KEYS.THEME, stored);
+            }
             setSearch('?theme=garbage');
 
             const { result } = renderHook(() => useTheme(), {
                 wrapper: ThemeProvider,
             });
 
-            expect(result.current.theme).toBe('light');
-            expect(window.location.search).not.toContain('theme');
+            expect(result.current.theme).toBe(resolved);
+            // The garbage param is consumed like a valid one — it must not
+            // linger to re-apply on reload.
+            expect(new URLSearchParams(window.location.search).get('theme')).toBeNull();
         });
 
-        it('consumes a garbage param and falls back to dark with no stored value', () => {
-            setSearch('?theme=garbage');
-
-            const { result } = renderHook(() => useTheme(), {
-                wrapper: ThemeProvider,
-            });
-
-            expect(result.current.theme).toBe('dark');
-            expect(window.location.search).not.toContain('theme');
-        });
-
-        it('a reload without the param keeps the user toggle (core regression: param re-applied on every reload)', () => {
-            // Cold load with the param over a stored dark: param wins once.
+        it('toggle flips and persists in both directions; a consumed param does not re-apply on reload', () => {
+            // Core regression: pre-fix, '?theme=light' stayed in the URL and a
+            // fresh provider silently reverted the user's toggle on every
+            // reload.
             localStorage.setItem(LOCAL_STORAGE_KEYS.THEME, 'dark');
             setSearch('?theme=light');
 
-            const first = renderHook(() => useTheme(), { wrapper: ThemeProvider });
-            expect(first.result.current.theme).toBe('light');
+            const { result } = renderHook(() => useTheme(), { wrapper: ThemeProvider });
+            // The param wins once.
+            expect(result.current.theme).toBe('light');
 
-            // User toggles to dark.
+            // Toggle write-through, both directions.
             act(() => {
-                first.result.current.toggleTheme();
-            });
-            expect(first.result.current.theme).toBe('dark');
-            expect(localStorage.getItem(LOCAL_STORAGE_KEYS.THEME)).toBe('dark');
-
-            // Simulated reload: a fresh provider on the (now clean) URL keeps
-            // the toggle. Pre-fix, '?theme=light' was still in the URL here
-            // and silently reverted the theme to light.
-            setSearch(window.location.search);
-            const second = renderHook(() => useTheme(), { wrapper: ThemeProvider });
-            expect(second.result.current.theme).toBe('dark');
-        });
-
-        it('toggle updates theme and persists to localStorage', () => {
-            const { result } = renderHook(() => useTheme(), {
-                wrapper: ThemeProvider,
+                result.current.toggleTheme();
             });
             expect(result.current.theme).toBe('dark');
+            expect(localStorage.getItem(LOCAL_STORAGE_KEYS.THEME)).toBe('dark');
 
             act(() => {
                 result.current.toggleTheme();
             });
-
             expect(result.current.theme).toBe('light');
             expect(localStorage.getItem(LOCAL_STORAGE_KEYS.THEME)).toBe('light');
+
+            // Simulated reload: a fresh provider on the (now clean) URL keeps
+            // the user's latest toggle, not the consumed param's theme.
+            setSearch(window.location.search);
+            const { result: reloaded } = renderHook(() => useTheme(), { wrapper: ThemeProvider });
+            expect(reloaded.current.theme).toBe('light');
         });
 
         it('leaves a clean URL untouched (no replaceState churn without the param)', () => {

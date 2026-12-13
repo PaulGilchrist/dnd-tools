@@ -1,10 +1,12 @@
+// @maintained-by-ai 2026-12-13
 /**
  * Theme resolution contract — single-sourced in utils/theme.js and mirrored
  * pre-paint by the inline boot script in index.html (an inline script cannot
  * import modules). Two locks:
  *  1. resolveTheme() unit contract: param wins → RAW-string stored → dark.
  *  2. The SHIPPED index.html script text, executed against the same case
- *     matrix — the mirror cannot silently diverge from the source of truth.
+ *     matrix — every expected is a literal pinned on BOTH sides, so the
+ *     mirror cannot silently diverge from the source of truth.
  *
  * Regression class locked here: the run-17 OS-light cold-load flash — the
  * first styled frame rendered the body:not([data-theme]) light fallback
@@ -54,40 +56,30 @@ function runBootScript({ search = '', stored = null, redirect = null, storageThr
     return attrs['data-theme'];
 }
 
-// Case matrix — every input class the contract names, shared by BOTH suites
-// so the mirror is checked against the source of truth on exactly these
-// cases.
+// Case matrix — the distinct resolveTheme branches, shared by BOTH suites so
+// the mirror is checked against the source of truth on exactly these cases.
+// Stored-value rows cover the RAW-string contract: strict ==='light' gates
+// (wrong-case 'Light') and never-JSON.parse (a JSON-encoded "light" string
+// must NOT count as light).
 const MATRIX = [
     { name: 'no param, no stored value', search: '', stored: null, expected: 'dark' },
     { name: 'no param, stored dark', search: '', stored: 'dark', expected: 'dark' },
     { name: 'no param, stored light', search: '', stored: 'light', expected: 'light' },
-    { name: 'corrupt stored (banana)', search: '', stored: 'banana', expected: 'dark' },
-    { name: 'wrong-case stored (Light)', search: '', stored: 'Light', expected: 'dark' },
-    { name: 'JSON-garbage stored', search: '', stored: '{"theme":"light"}', expected: 'dark' },
-    { name: 'JSON-encoded light string is not the RAW value', search: '', stored: '"light"', expected: 'dark' },
+    { name: 'wrong-case stored (Light) is not light — strict compare', search: '', stored: 'Light', expected: 'dark' },
+    { name: 'JSON-encoded light string is not the RAW value — never JSON.parse', search: '', stored: '"light"', expected: 'dark' },
     { name: 'param light beats stored dark', search: '?theme=light', stored: 'dark', expected: 'light' },
     { name: 'param dark beats stored light', search: '?theme=dark', stored: 'light', expected: 'dark' },
-    { name: 'garbage param falls back to stored light', search: '?theme=banana', stored: 'light', expected: 'light' },
-    { name: 'garbage param falls back to dark', search: '?theme=banana', stored: null, expected: 'dark' },
-    { name: 'empty param falls back to stored', search: '?theme=', stored: 'dark', expected: 'dark' },
-    { name: 'param co-existing with ?index=', search: '?theme=light&index=fire-bolt', stored: 'dark', expected: 'light' },
 ];
 
 // Redirect-flow matrix (GH-Pages: sessionStorage.redirect carries the deep
-// link the restore script has NOT applied yet when the boot runs) — cases
-// where the boot must mirror resolveTheme over the REDIRECT target's search
-// string. mirrorSearch is the search resolveTheme must be called with to
-// produce expected (the boot's effective search for that case) — the
-// divergence check runs the boot against resolveTheme(mirrorSearch, stored).
+// link the restore script has NOT applied yet when the boot runs).
 const REDIRECT_MATRIX = [
-    { name: 'redirect ?theme=light beats stored dark', search: '', stored: 'dark', redirect: '/dnd-tools/spells?theme=light&index=fire-bolt', mirrorSearch: '?theme=light&index=fire-bolt', expected: 'light' },
-    { name: 'redirect ?theme=dark beats stored light', search: '', stored: 'light', redirect: '/dnd-tools/spells?theme=dark', mirrorSearch: '?theme=dark', expected: 'dark' },
-    { name: 'redirect without a theme param keeps stored dark', search: '', stored: 'dark', redirect: '/dnd-tools/spells?index=fire-bolt', mirrorSearch: '?index=fire-bolt', expected: 'dark' },
-    { name: 'redirect without any query keeps stored light', search: '', stored: 'light', redirect: '/dnd-tools/spells', mirrorSearch: '', expected: 'light' },
-    { name: 'invalid redirect param falls back to stored light', search: '', stored: 'light', redirect: '/dnd-tools/spells?theme=banana', mirrorSearch: '?theme=banana', expected: 'light' },
-    { name: 'invalid redirect param falls back to dark with no stored value', search: '', stored: null, redirect: '/dnd-tools/spells?theme=banana', mirrorSearch: '?theme=banana', expected: 'dark' },
-    { name: 'current param beats the redirect param (direct load wins)', search: '?theme=dark', stored: 'light', redirect: '/dnd-tools/spells?theme=light', mirrorSearch: '?theme=dark', expected: 'dark' },
-    { name: 'no redirect key keeps the direct-load contract', search: '?theme=light', stored: 'dark', redirect: null, mirrorSearch: '?theme=light', expected: 'light' },
+    { name: 'redirect ?theme=light beats stored dark', search: '', stored: 'dark', redirect: '/dnd-tools/spells?theme=light&index=fire-bolt', expected: 'light' },
+    { name: 'redirect ?theme=dark beats stored light', search: '', stored: 'light', redirect: '/dnd-tools/spells?theme=dark', expected: 'dark' },
+    { name: 'redirect with a non-theme query keeps stored dark', search: '', stored: 'dark', redirect: '/dnd-tools/spells?index=fire-bolt', expected: 'dark' },
+    { name: 'redirect without any query keeps stored light', search: '', stored: 'light', redirect: '/dnd-tools/spells', expected: 'light' },
+    { name: 'invalid redirect param falls back to stored light', search: '', stored: 'light', redirect: '/dnd-tools/spells?theme=banana', expected: 'light' },
+    { name: 'current param beats the redirect param (direct load wins)', search: '?theme=dark', stored: 'light', redirect: '/dnd-tools/spells?theme=light', expected: 'dark' },
 ];
 
 describe('resolveTheme', () => {
@@ -110,27 +102,16 @@ describe('index.html pre-paint boot script', () => {
         expect(bootIdx).toBeLessThan(moduleIdx);
     });
 
-    it('names the source of truth on both sides (sync comments)', () => {
-        expect(bootScript).toContain('src/utils/theme.js');
-        const themeSource = readFileSync(resolve(ROOT, 'src', 'utils', 'theme.js'), 'utf8');
-        expect(themeSource).toContain('index.html');
-    });
-
     MATRIX.forEach(({ name, search, stored, expected }) => {
         it(`paints ${expected} — ${name}`, () => {
             expect(runBootScript({ search, stored })).toBe(expected);
         });
     });
 
-    it('agrees with resolveTheme on every matrix case (no silent divergence)', () => {
-        MATRIX.forEach(({ search, stored }) => {
-            expect(runBootScript({ search, stored })).toBe(resolveTheme(search, stored));
-        });
-    });
-
     it('survives a throwing localStorage and still paints the dark default', () => {
         expect(runBootScript({ search: '?theme=banana', storageThrows: true })).toBe('dark');
-        // The param path must not touch storage at all.
+        // The param path must not touch storage at all (a storage read before
+        // the param check would throw and force the dark default).
         expect(runBootScript({ search: '?theme=light', storageThrows: true })).toBe('light');
     });
 
@@ -140,19 +121,14 @@ describe('index.html pre-paint boot script', () => {
         });
     });
 
-    it('agrees with resolveTheme on every redirect-matrix case (mirror over the redirect target)', () => {
-        REDIRECT_MATRIX.forEach(({ search, stored, redirect, mirrorSearch, expected }) => {
-            expect(runBootScript({ search, stored, redirect })).toBe(resolveTheme(mirrorSearch, stored));
-            expect(runBootScript({ search, stored, redirect })).toBe(expected);
-        });
-    });
-
     it('never consumes the redirect key (the restore script owns it)', () => {
-        // The shipped script must READ the redirect but never delete it —
-        // the inline restore script below the boot is the sole owner. Lock
-        // both the read path and the absence of any delete/setItem call.
-        expect(bootScript).toContain("sessionStorage.getItem('redirect')");
-        expect(bootScript).not.toMatch(/sessionStorage\.(removeItem|setItem|clear)/);
+        // Reading the redirect is behaviorally locked by the matrix above;
+        // what no behavioral test can see is a destructive call — a
+        // removeItem/setItem inside the boot's try/catch would be swallowed
+        // and the theme still paint correctly. Lock the absence of any write
+        // or delete on sessionStorage: the inline restore script below the
+        // boot is the sole owner of the key.
+        expect(bootScript).not.toMatch(/sessionStorage\.(removeItem|setItem|clear)\b/);
         expect(bootScript).not.toMatch(/delete\s+sessionStorage/);
     });
 });

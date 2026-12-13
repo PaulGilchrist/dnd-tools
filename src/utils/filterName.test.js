@@ -1,10 +1,13 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import { MAX_NAME_LENGTH, clampFilterName } from './filterName';
 
 // Locks the shared name-filter boundary used by the four filter forms
 // (spells, monsters, equipment, magic items) and the two untrusted load
 // paths that clamp with it: paramsToFilter (URL ?name=) and the spells
-// lane's loadSpellFilter (persisted filters).
+// lane's loadSpellFilter (persisted filters). Direct unit checks of the
+// utility; the URL-boundary integration lives in filterUrl.test.js and
+// equipmentFilterUrl.test.js — no duplication here.
 
 describe('MAX_NAME_LENGTH', () => {
     it('is 49 — one below the validation bound (the alert fires at >= 50)', () => {
@@ -20,12 +23,9 @@ describe('clampFilterName', () => {
         expect(clamped).toBe(long.slice(0, MAX_NAME_LENGTH));
     });
 
-    it('leaves a name exactly at the bound untouched', () => {
+    it('passes names at or below the bound through untouched', () => {
         const atBound = 'y'.repeat(MAX_NAME_LENGTH);
         expect(clampFilterName(atBound)).toBe(atBound);
-    });
-
-    it('leaves short names and the empty string untouched', () => {
         expect(clampFilterName('fire')).toBe('fire');
         expect(clampFilterName('')).toBe('');
     });

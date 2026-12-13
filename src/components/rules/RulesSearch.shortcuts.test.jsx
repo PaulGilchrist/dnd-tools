@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
@@ -130,14 +131,19 @@ describe('RulesSearch keyboard shortcuts (focus-gated regression)', () => {
             expect(counterText()).toBe('3 / 3');
         });
 
-        it('Alt+J steps to the next match while focused and is preventDefault-ed', () => {
+        // '∆' is the macOS Option dead-key form of Alt+J (same e.code 'KeyJ') —
+        // matching on e.code alone must still navigate for both spellings
+        it.each([
+            ['plain Alt+J', 'j'],
+            ['macOS dead-key Alt+J', '∆']
+        ])('Alt+J steps to the next match while focused and is preventDefault-ed (%s)', (_label, key) => {
             const input = searchAndFocus();
 
             stubGeometry('special-types-of-movement');
-            const event = fireEvent.keyDown(input, { key: 'j', code: 'KeyJ', altKey: true });
+            const event = fireEvent.keyDown(input, { key, code: 'KeyJ', altKey: true });
 
             // fireEvent returns false when preventDefault was called — this is
-            // what stops the keystroke from typing a stray "j" into the query
+            // what stops the keystroke from typing a stray character into the query
             expect(event).toBe(false);
             expect(counterText()).toBe('2 / 3');
             expect(input.value).toBe(QUERY);
@@ -153,18 +159,6 @@ describe('RulesSearch keyboard shortcuts (focus-gated regression)', () => {
             fireEvent.keyDown(input, { key: 'k', code: 'KeyK', altKey: true });
             expect(counterText()).toBe('1 / 3');
         });
-
-        it('handles the macOS dead-key form of Alt+J (key "∆", code KeyJ)', () => {
-            const input = searchAndFocus();
-
-            stubGeometry('special-types-of-movement');
-            // On macOS Option+J delivers key '∆' with code 'KeyJ' — matching on
-            // e.code alone must still navigate (and preventDefault the stray char)
-            const event = fireEvent.keyDown(input, { key: '∆', code: 'KeyJ', altKey: true });
-
-            expect(event).toBe(false);
-            expect(counterText()).toBe('2 / 3');
-        });
     });
 
     describe('Escape while the search input is focused', () => {
@@ -179,32 +173,25 @@ describe('RulesSearch keyboard shortcuts (focus-gated regression)', () => {
         });
     });
 
-    describe('shortcuts do not steal keys from other focused fields', () => {
-        it('ArrowDown in a foreign input leaves the match counter alone', () => {
+    // Stand-in for another lane's input (e.g. the command palette): shortcuts
+    // must leave keys aimed at other fields alone. Whichever key fires on the
+    // foreign input, neither the query nor the match counter may move — a
+    // broken gate would step ArrowDown to '2 / 3' or clear on Escape.
+    it.each([['ArrowDown'], ['Escape']])(
+        '%s in a foreign input leaves the search state alone',
+        (key) => {
             searchAndFocus();
 
-            // Stand-in for another lane's input (e.g. the command palette)
             const foreignInput = document.createElement('input');
             document.body.appendChild(foreignInput);
             foreignInput.focus();
 
-            fireEvent.keyDown(foreignInput, { key: 'ArrowDown' });
+            fireEvent.keyDown(foreignInput, { key });
 
             expect(counterText()).toBe('1 / 3');
-        });
-
-        it('Escape in a foreign input does not clear the rules query', () => {
-            searchAndFocus();
-
-            const foreignInput = document.createElement('input');
-            document.body.appendChild(foreignInput);
-            foreignInput.focus();
-
-            fireEvent.keyDown(foreignInput, { key: 'Escape' });
-
             expect(screen.getByPlaceholderText('Search all rules...').value).toBe(QUERY);
-        });
-    });
+        }
+    );
 
     describe('unfocused behavior is preserved', () => {
         it('ArrowDown navigates when no field is focused', () => {
@@ -230,8 +217,6 @@ describe('RulesSearch keyboard shortcuts (focus-gated regression)', () => {
             const buttons = document.querySelectorAll('.rules-navigation button');
             expect(buttons[0].title).toBe('Previous match (ArrowUp / Alt+K)');
             expect(buttons[1].title).toBe('Next match (ArrowDown / Alt+J)');
-            expect(buttons[0].title).not.toContain('Alt+Up');
-            expect(buttons[1].title).not.toContain('Alt+Down');
         });
     });
 });

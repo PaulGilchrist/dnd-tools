@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useState } from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
@@ -32,6 +33,7 @@ vi.mock('react-router-dom', async (importOriginal) => {
 
 const mockRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
 const mockThemeState = { theme: 'dark', toggleTheme: vi.fn() };
+const mockOnOpenSearch = vi.fn();
 
 vi.mock('../context/RuleVersionContext', () => ({
     useRuleVersion: () => mockRuleVersionState,
@@ -68,126 +70,93 @@ function renderNavTop() {
         };
         return (
             <MemoryRouter>
-                <NavTop onOpenSearch={vi.fn()} />
+                <NavTop onOpenSearch={mockOnOpenSearch} />
             </MemoryRouter>
         );
     }
     return render(<Harness />);
 }
 
-describe('NavTop version toggle', () => {
+describe('NavTop rule version toggle', () => {
     beforeEach(() => {
         mockRuleVersionState.ruleVersion = '5e';
         vi.clearAllMocks();
     });
 
-    const getButtons = () => ({
-        btn5e: screen.getByRole('button', { name: '5e' }),
-        btn2024: screen.getByRole('button', { name: '2024' }),
-    });
-
-    it('exposes aria-pressed matching the active version (5e)', () => {
+    // Each case covers the full contract: mount-time rendering of the saved
+    // version, toggle to the other (with persistence to the REAL localStorage
+    // key), and toggle back.
+    it.each([
+        ['5e', '2024'],
+        ['2024', '5e'],
+    ])('reflects the active version (%s), toggles + persists the other, then toggles back', (initial, other) => {
+        mockRuleVersionState.ruleVersion = initial;
         renderNavTop();
-        const { btn5e, btn2024 } = getButtons();
-        expect(btn5e).toHaveAttribute('aria-pressed', 'true');
-        expect(btn2024).toHaveAttribute('aria-pressed', 'false');
-        expect(btn5e).toHaveClass('active');
-        expect(btn2024).not.toHaveClass('active');
-    });
+        const active = screen.getByRole('button', { name: initial });
+        const inactive = screen.getByRole('button', { name: other });
 
-    it('exposes aria-pressed matching the active version (2024)', () => {
-        mockRuleVersionState.ruleVersion = '2024';
-        renderNavTop();
-        const { btn5e, btn2024 } = getButtons();
-        expect(btn5e).toHaveAttribute('aria-pressed', 'false');
-        expect(btn2024).toHaveAttribute('aria-pressed', 'true');
-        expect(btn2024).toHaveClass('active');
-        expect(btn5e).not.toHaveClass('active');
-    });
+        expect(active).toHaveAttribute('aria-pressed', 'true');
+        expect(inactive).toHaveAttribute('aria-pressed', 'false');
+        expect(active).toHaveClass('active');
+        expect(inactive).not.toHaveClass('active');
 
-    it('flips aria-pressed and the active class when toggling to 2024', () => {
-        renderNavTop();
-        const { btn5e, btn2024 } = getButtons();
-        fireEvent.click(btn2024);
-        expect(btn2024).toHaveAttribute('aria-pressed', 'true');
-        expect(btn5e).toHaveAttribute('aria-pressed', 'false');
-        expect(btn2024).toHaveClass('active');
-        expect(btn5e).not.toHaveClass('active');
-    });
+        fireEvent.click(inactive);
+        expect(inactive).toHaveAttribute('aria-pressed', 'true');
+        expect(active).toHaveAttribute('aria-pressed', 'false');
+        expect(inactive).toHaveClass('active');
+        expect(active).not.toHaveClass('active');
+        // Literal key: pins persistence to the real 'ruleVersion' storage key.
+        expect(setLocalStorageString).toHaveBeenCalledWith('ruleVersion', other);
 
-    it('persists the chosen version to the real ruleVersion key', () => {
-        renderNavTop();
-        const { btn2024 } = getButtons();
-        fireEvent.click(btn2024);
-        expect(setLocalStorageString).toHaveBeenCalledWith('ruleVersion', '2024');
-    });
-
-    it('flips aria-pressed back when toggling to 5e', () => {
-        mockRuleVersionState.ruleVersion = '2024';
-        renderNavTop();
-        const { btn5e, btn2024 } = getButtons();
-        fireEvent.click(btn5e);
-        expect(btn5e).toHaveAttribute('aria-pressed', 'true');
-        expect(btn2024).toHaveAttribute('aria-pressed', 'false');
-        expect(btn5e).toHaveClass('active');
-        expect(btn2024).not.toHaveClass('active');
+        fireEvent.click(active);
+        expect(active).toHaveAttribute('aria-pressed', 'true');
+        expect(inactive).toHaveAttribute('aria-pressed', 'false');
+        expect(active).toHaveClass('active');
+        expect(inactive).not.toHaveClass('active');
+        expect(setLocalStorageString).toHaveBeenLastCalledWith('ruleVersion', initial);
     });
 });
 
 describe('NavTop theme toggle', () => {
     beforeEach(() => {
         mockThemeState.theme = 'dark';
+        vi.clearAllMocks();
     });
 
-    // The accessible name IS the state cue under test — query it both by the
-    // playbook selector contract (.navTop-theme-toggle) and by role+name.
-    const getThemeButton = () => document.querySelector('.navTop-theme-toggle');
-
-    it('announces the current theme in the accessible name (dark)', () => {
+    // The accessible name IS the state cue: queried by role+name. The
+    // .navTop-theme-toggle class hook is asserted once (component-scoped CSS
+    // depends on it); the icon classes carry the visual state, hidden from AT.
+    it('announces the current theme in the accessible name and flips name + icon on toggle', () => {
         renderNavTop();
-        const button = getThemeButton();
-        expect(button).toHaveAttribute('aria-label', 'Theme: dark');
+        const button = screen.getByRole('button', { name: 'Theme: dark' });
+        expect(button).toHaveClass('navTop-theme-toggle');
+        expect(button.querySelector('i')).toHaveClass('fa-sun');
+        expect(button.querySelector('i')).toHaveAttribute('aria-hidden', 'true');
+
+        fireEvent.click(button);
+        const light = screen.getByRole('button', { name: 'Theme: light' });
+        expect(light).toBe(button); // same node, name updated in place
+        expect(light.querySelector('i')).toHaveClass('fa-moon');
+
+        fireEvent.click(light);
         expect(screen.getByRole('button', { name: 'Theme: dark' })).toBe(button);
-        // Icon swap preserved and hidden from AT
-        const icon = button.querySelector('i');
-        expect(icon).toHaveClass('fa-sun');
-        expect(icon).toHaveAttribute('aria-hidden', 'true');
-    });
-
-    it('announces the current theme in the accessible name (light)', () => {
-        mockThemeState.theme = 'light';
-        renderNavTop();
-        const button = getThemeButton();
-        expect(button).toHaveAttribute('aria-label', 'Theme: light');
-        expect(screen.getByRole('button', { name: 'Theme: light' })).toBe(button);
-        const icon = button.querySelector('i');
-        expect(icon).toHaveClass('fa-moon');
-        expect(icon).toHaveAttribute('aria-hidden', 'true');
-    });
-
-    it('flips the announced theme and the icon when toggling', () => {
-        renderNavTop();
-        expect(getThemeButton()).toHaveAttribute('aria-label', 'Theme: dark');
-        expect(getThemeButton().querySelector('i')).toHaveClass('fa-sun');
-
-        fireEvent.click(getThemeButton());
-        expect(getThemeButton()).toHaveAttribute('aria-label', 'Theme: light');
-        expect(getThemeButton().querySelector('i')).toHaveClass('fa-moon');
-
-        fireEvent.click(getThemeButton());
-        expect(getThemeButton()).toHaveAttribute('aria-label', 'Theme: dark');
-        expect(getThemeButton().querySelector('i')).toHaveClass('fa-sun');
+        expect(button.querySelector('i')).toHaveClass('fa-sun');
     });
 });
 
-describe('NavTop nav toggler accessible name (run-45 improvement)', () => {
+describe('NavTop nav toggler', () => {
+    beforeEach(() => {
+        mockRuleVersionState.ruleVersion = '5e';
+        vi.clearAllMocks();
+    });
+
+    const getToggler = () => document.querySelector('.navbar-toggler');
+
     // Bootstrap (main.jsx bundle) manages the DOM `aria-expanded` on toggle;
     // the JSX value is a STATIC initial `false` that React never re-writes
     // (virtual-DOM diff sees no change), so it must survive re-renders and
     // never fight Bootstrap's attribute updates.
-    const getToggler = () => document.querySelector('.navbar-toggler');
-
-    it('carries the accessible name and initial collapsed aria-expanded', () => {
+    it('is an icon-only button named "Toggle navigation" whose attributes survive re-renders', () => {
         renderNavTop();
         const toggler = getToggler();
         expect(toggler).toHaveAttribute('aria-label', 'Toggle navigation');
@@ -197,16 +166,11 @@ describe('NavTop nav toggler accessible name (run-45 improvement)', () => {
         expect(toggler.textContent).toBe('');
         expect(toggler.querySelector('.navbar-toggler-icon')).not.toBeNull();
         expect(screen.getByRole('button', { name: 'Toggle navigation' })).toBe(toggler);
-    });
 
-    it('keeps both attributes stable across re-renders (version + theme flips)', () => {
-        renderNavTop();
-        const toggler = getToggler();
-
+        // Version + theme flips re-render the nav: same DOM node, attributes
+        // untouched by the re-renders.
         fireEvent.click(screen.getByRole('button', { name: '2024' }));
         fireEvent.click(screen.getByRole('button', { name: 'Theme: dark' }));
-
-        // Same DOM node, attributes untouched by the re-renders
         expect(getToggler()).toBe(toggler);
         expect(toggler).toHaveAttribute('aria-label', 'Toggle navigation');
         expect(toggler).toHaveAttribute('aria-expanded', 'false');
@@ -219,11 +183,10 @@ describe('NavTop rules dropdown 2024-only lanes', () => {
         vi.clearAllMocks();
     });
 
-    // The three 2024-only lanes point at the CANONICAL /2024/rules/* routes
-    // (nav-routes-canonical-paths improvement, 2026-12-11): the rendered href
-    // IS the contract — a nav click must land directly on the lane with no
-    // LegacyRedirect hop. The legacy routes in App.jsx stay for direct entry
-    // only (locked by LegacyRedirect.test.jsx).
+    // The three 2024-only lanes point at the CANONICAL /2024/rules/* routes:
+    // the rendered href IS the contract — a nav click must land directly on
+    // the lane with no LegacyRedirect hop. The legacy routes in App.jsx stay
+    // for direct entry only (locked by LegacyRedirect.test.jsx).
     const canonicalLinks = [
         { label: 'Backgrounds', href: '/2024/rules/backgrounds' },
         { label: 'Maneuvers', href: '/2024/rules/maneuvers' },
@@ -262,33 +225,38 @@ describe('NavTop rules dropdown 2024-only lanes', () => {
     });
 });
 
-describe('NavTop close-on-navigation (run-45 improvement)', () => {
+describe('NavTop search button', () => {
+    beforeEach(() => {
+        mockRuleVersionState.ruleVersion = '5e';
+        vi.clearAllMocks();
+    });
+
+    it('opens the search palette via the onOpenSearch callback', () => {
+        renderNavTop();
+        fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+        expect(mockOnOpenSearch).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('NavTop close-on-navigation', () => {
     // Locks the location-change wiring: an OPEN panel is closed manually on
     // navigation (`.show` dropped + the toggler's aria-expanded re-synced —
     // Bootstrap's Collapse API is not reachable as a global under Vite, so
     // the component mirrors what Collapse.hide() leaves behind). A CLOSED
-    // panel is never touched. The toggler-attribute sync test simulates
-    // Bootstrap having set aria-expanded="true" on open (criterion 3: a
-    // static JSX value alone would NOT survive that).
+    // panel is never touched.
     const PANEL_ID = 'navbarSupportedContent';
     let requestNavigate;
 
     function renderNavTopAtLocation() {
         function Harness() {
             const [, setTick] = useState(0);
-            // Mirror the original harness: version flips drive re-renders so
-            // the attribute-co-management test exercises a real re-render.
-            mockRuleVersionState.setRuleVersion = (version) => {
-                mockRuleVersionState.ruleVersion = version;
-                setTick((n) => n + 1);
-            };
             requestNavigate = (pathname) => {
                 mockNavLocation.pathname = pathname;
                 act(() => setTick((n) => n + 1));
             };
             return (
                 <MemoryRouter>
-                    <NavTop onOpenSearch={vi.fn()} />
+                    <NavTop onOpenSearch={mockOnOpenSearch} />
                 </MemoryRouter>
             );
         }
@@ -307,9 +275,11 @@ describe('NavTop close-on-navigation (run-45 improvement)', () => {
     beforeEach(() => {
         mockNavLocation.pathname = '/spells';
         mockRuleVersionState.ruleVersion = '5e';
+        vi.clearAllMocks();
     });
 
     afterEach(() => {
+        mockNavLocation.pathname = '/';
         const panel = getPanel();
         if (panel) {
             panel.classList.remove('show');
@@ -335,17 +305,6 @@ describe('NavTop close-on-navigation (run-45 improvement)', () => {
         requestNavigate('/magic-items');
 
         expect(getPanel()).not.toHaveClass('show');
-        expect(getToggler()).toHaveAttribute('aria-expanded', 'false');
-    });
-
-    it('does not fight the static aria-expanded across re-renders while closed', () => {
-        renderNavTopAtLocation();
-
-        // Harness-driven re-render (version flip) — the React × Bootstrap
-        // attribute co-management contract: the static JSX value never
-        // re-writes a Bootstrap-managed attribute.
-        fireEvent.click(screen.getByRole('button', { name: '2024' }));
-        expect(getToggler()).toHaveAttribute('aria-label', 'Toggle navigation');
         expect(getToggler()).toHaveAttribute('aria-expanded', 'false');
     });
 });

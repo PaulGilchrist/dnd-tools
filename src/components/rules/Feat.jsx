@@ -5,7 +5,12 @@ function Feat({ feat, expand, onExpand }) {
     const isExpanded = !!expand;
 
     const toggleDetails = () => {
-        onExpand(!isExpanded);
+        // Optional-call guard (F8 class, 2026-12-13 wave 1; AbilityScore run1#69
+        // precedent): onExpand is a parent notification and may be omitted — an
+        // unguarded call threw TypeError on header click. Fully controlled card
+        // (isExpanded = expand prop), so a prop-less click is a silent no-op —
+        // expansion stays parent-driven.
+        onExpand?.(!isExpanded);
     };
 
     if (!feat) {

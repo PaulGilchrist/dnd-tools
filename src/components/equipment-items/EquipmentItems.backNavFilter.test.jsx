@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, useSearchParams, useNavigate } from 'react-router-dom';
@@ -13,6 +14,11 @@ import EquipmentItems from './EquipmentItems';
 // storage + the write-through lane's convergence seeding); the FilterForm
 // mock gains a Name input so the typed-filter guard test can drive the real
 // setFilter + onFilterChange write-through path.
+//
+// Scope note: the re-apply hook's internals (equality bail-out, inert on
+// param-less URLs) are locked in src/hooks/useUrlFilterReapply.test.jsx and
+// the compare-before-write persistence in EquipmentItems.filterConvergence
+// .test.jsx — this file covers only the LANE-level wiring of the hook.
 vi.mock('../../data/dataService', () => ({
     useEquipment: vi.fn(),
     useWeaponProperties: vi.fn(),
@@ -187,16 +193,5 @@ describe('EquipmentItems — Back navigation re-applies the URL filter', () => {
         // ... while the stale URL param stays put (typing never rewrites it,
         // and the re-apply effect never re-fires on an unchanged location).
         expect(urlParams().get('name')).toBe('zzqx');
-    });
-
-    // Idempotency lock for the equality bail-out: the mount load already
-    // applied the URL filter, so the effect must not re-set state — the
-    // convergence effect writes the mount filter exactly once.
-    it('a param-carrying mount applies the URL filter exactly once (equality bail-out — no churn)', () => {
-        render(wrap(<EquipmentItems />, ['/equipment-items?name=zzqx']));
-
-        const writes = localStorageModule.setLocalStorageItem.mock.calls
-            .filter(([key]) => key === LOCAL_STORAGE_KEYS.EQUIPMENT_ITEMS_FILTER);
-        expect(writes).toHaveLength(1); // the mount convergence effect, once
     });
 });

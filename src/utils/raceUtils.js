@@ -51,36 +51,6 @@ export const formatAbilityIncreaseAmount = (amount) => {
 };
 
 /**
- * Get ability bonuses text from race data.
- *
- * 2024 races have no ability scores at all — that is correct 2024 rules — so this returns null for
- * them rather than rendering an empty line.
- *
- * @param {object} race
- * @returns {string|null}
- */
-export const getAbilityBonuses = (race) => {
-    if (!race) return null;
-    if (!race.ability_score_increase && (!race.ability_score_options || race.ability_score_options.length === 0)) {
-        return null;
-    }
-
-    let bonuses = '';
-
-    if (race.ability_score_increase) {
-        bonuses = `${race.ability_score_increase} ${formatAbilityIncreaseAmount(1)}`;
-    }
-
-    if (race.ability_score_options && race.ability_score_options.length > 0) {
-        bonuses = race.ability_score_options
-            .map((option) => `${option.ability_score} +${option.bonus}`)
-            .join(', ');
-    }
-
-    return bonuses;
-};
-
-/**
  * Format a list of `{ ability_score, bonus }` pairs as "Strength +2, Dexterity +1".
  *
  * Shared by the race-level `ability_bonuses` / `ability_bonus_options` and the subrace-level

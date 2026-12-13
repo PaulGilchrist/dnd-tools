@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, useSearchParams } from 'react-router-dom';
@@ -8,6 +9,14 @@ import { MemoryRouter, useSearchParams } from 'react-router-dom';
 // affordance, and the Reset/Reveal filter-param strip. Mock setup mirrors
 // MonsterSearch.emptyState.test.jsx (REAL useMonsterFilter hook + an
 // in-memory localStorage store so the persistence is asserted end-to-end).
+//
+// Coverage boundaries with the sibling lane files:
+//  - saved-filter fallback when the URL carries no filter params: proven in
+//    MonsterSearch.hiddenDeepLink.test.jsx (persisted filter applies under a
+//    ?index=-only URL) + monsterFilterUrl.test.js (paramsToFilter null case);
+//  - typed-filter Reset on a clean URL: MonsterSearch.emptyState.test.jsx;
+//    the no-history-churn guard itself is handler-locked in
+//    monsterFilterUrl.test.js (resetUrlParams skips the URL write).
 const useMonstersState = { data: [], loading: false, error: null, retry: vi.fn() };
 
 vi.mock('../../data/dataServiceHooks', () => ({
@@ -169,19 +178,10 @@ describe('MonsterSearch — share-link parity', () => {
             expect(localStorageModule.__getMockStore().monsterFilter2024).toBeUndefined();
         });
 
-        it('falls back to the saved filter when the URL carries no filter params', () => {
-            localStorageModule.__getMockStore().monsterFilter = {
-                ...MONSTER_DEFAULT_FILTER, name: 'bear'
-            };
-
-            renderLane('/monsters/search?index=bear');
-
-            expect(monsterIds()).toEqual(['bear']);
-            expect(screen.getByTestId('name-value')).toHaveTextContent('bear');
-        });
-
         // The legacy 'Bookmarked' literal passes the URL clamp — the hook's
         // load path owns normalizing it to 'true' (Bookmarked Only meaning).
+        // (The hook-level normalization is tested from the STORAGE path in
+        // useMonsterFilter.test.js; this is the URL-origin contract.)
         it("normalizes the legacy 'Bookmarked' URL value to 'true' and persists it", () => {
             qaBookmarks.list = ['bear'];
 
@@ -192,28 +192,22 @@ describe('MonsterSearch — share-link parity', () => {
             expect(localStorageModule.__getMockStore().monsterFilter.bookmarked).toBe('true');
         });
 
-        // ad7bc95 parity at the lane level: a bogus enum clamps to the lane
-        // default — the default card set renders, the form shows the default,
-        // and the persisted key holds the clamped value.
-        it('clamps a bogus type param to the lane default', () => {
-            renderLane('/monsters/search?type=Bogus');
+        // ad7bc95 parity at the lane level: garbage enum AND numeric params
+        // both clamp to the lane default through the full mount path — the
+        // default card set renders and the persisted key holds the CLAMPED
+        // value, so garbage never round-trips back out via the share row.
+        // (The clamp/repair logic itself is unit-locked in
+        // monsterFilterUrl.test.js.)
+        it.each([
+            { param: 'type=Bogus', key: 'type', expected: 'All' },
+            { param: 'xpMax=abc', key: 'xpMax', expected: 155000 },
+        ])('repairs a garbage $key URL param to the lane default and persists the clamp',
+            ({ param, key, expected }) => {
+                renderLane(`/monsters/search?${param}`);
 
-            expect(monsterIds()).toEqual(['goblin', 'bear']);
-            expect(screen.getByTestId('type-value')).toHaveTextContent('All');
-            expect(localStorageModule.__getMockStore().monsterFilter.type).toBe('All');
-        });
-
-        // Numeric garbage repairs through the URL boundary (sanitizeFilter's
-        // Number.isFinite guard) to the lane default.
-        it('repairs a garbage numeric param to the lane default', () => {
-            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-            renderLane('/monsters/search?xpMax=abc');
-
-            expect(monsterIds()).toEqual(['goblin', 'bear']);
-            expect(localStorageModule.__getMockStore().monsterFilter.xpMax).toBe(155000);
-            warn.mockRestore();
-        });
+                expect(monsterIds()).toEqual(['goblin', 'bear']);
+                expect(localStorageModule.__getMockStore().monsterFilter[key]).toBe(expected);
+            });
     });
 
     describe('share row', () => {
@@ -244,31 +238,18 @@ describe('MonsterSearch — share-link parity', () => {
             // Defaults restored (the hook's change effect persists them) ...
             expect(monsterIds()).toEqual(['goblin', 'bear']);
             expect(localStorageModule.__getMockStore().monsterFilter).toEqual(MONSTER_DEFAULT_FILTER);
-            // ... every filter param gone, the expansion param survives ...
+            // ... every filter param gone, the expansion param survives.
+            // (backNavFilter.test.jsx owns the Reset-then-Back history
+            // contract; this is the selective-strip contract.)
             expect(urlParams().get('index')).toBe('zzqx-nonexistent');
             expect(urlParams().get('name')).toBeNull();
         });
 
-        // The no-churn guard (handler-locked in monsterFilterUrl.test.js):
-        // a typed-filter Reset on a clean address bar must not push a history
-        // entry — the URL stays byte-identical.
-        it('leaves a clean URL untouched on a typed-filter Reset (no history churn)', () => {
-            localStorageModule.__getMockStore().monsterFilter = {
-                ...MONSTER_DEFAULT_FILTER, name: 'zzqx'
-            };
-
-            renderLane('/monsters/search');
-
-            expect(screen.getByRole('button', { name: /reset filters/i })).toBeInTheDocument();
-            fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
-
-            expect(monsterIds()).toEqual(['goblin', 'bear']);
-            expect(screen.getByTestId('url-params')).toHaveTextContent('');
-        });
-
         it('Reveal strips the URL filter params too — ?index= preserved', () => {
             // The URL carries the filter params that hide the target — the
-            // live deep-link shape behind the notice.
+            // live deep-link shape behind the notice. (The notice's own
+            // wiring lives in MonsterSearch.hiddenDeepLink.test.jsx, which
+            // delegates the Reveal URL-param strip to this test.)
             renderLane('/monsters/search?index=bear&name=zzqx');
 
             expect(screen.getByTestId('deep-link-hidden-notice')).toBeInTheDocument();

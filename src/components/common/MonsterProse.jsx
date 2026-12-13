@@ -31,8 +31,11 @@ function MonsterProse({ monster }) {
                     <h5>Description</h5>
                     <div dangerouslySetInnerHTML={renderHtmlContent(monster.description)} />
                     <br />
-                    {monster.page && (
-                        <div>{monster.book} (page {monster.page})</div>
+                    {/* Citation policy (run1#44): the 5e and 2024 monsters merged into one
+                        file (public/data/monsters.json), so a page number cannot be accurate
+                        for both versions — the citation shows the BOOK NAME ONLY. */}
+                    {monster.book && (
+                        <div>{monster.book}</div>
                     )}
                 </div>
             )}

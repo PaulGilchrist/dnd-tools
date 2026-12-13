@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, useSearchParams } from 'react-router-dom';
@@ -177,17 +178,10 @@ describe('MagicItems — share-link parity', () => {
             expect(screen.getByTestId('bookmarked-value')).toHaveTextContent('true');
             expect(localStorageModule.__getMockStore().magicItemsFilter.bookmarked).toBe('true');
         });
-
-        // ad7bc95 parity at the lane level: a bogus enum clamps to the lane
-        // default — the default card set renders, the form shows the default,
-        // and the persisted key holds the clamped value.
-        it('clamps a bogus rarity param to the lane default', () => {
-            renderLane('/magic-items?rarity=Bogus');
-
-            expect(cardIds()).toEqual(['sword', 'potion', 'rope']);
-            expect(screen.getByTestId('rarity-value')).toHaveTextContent('All');
-            expect(localStorageModule.__getMockStore().magicItemsFilter.rarity).toBe('All');
-        });
+        // Enum clamping is locked at the unit level (magicItemFilterUrl.test.js
+        // "clamps a bogus rarity to the lane default"); the lane→paramsToFilter
+        // wiring + persistence it composes into is locked by the precedence
+        // test above — no lane-level clamp test needed.
     });
 
     describe('share row', () => {
@@ -213,7 +207,7 @@ describe('MagicItems — share-link parity', () => {
     // 2026-12-12 run-60 backlog: expand/collapse write through the shared
     // cardIndexParams updater — expand MERGES ?index= into the existing
     // params (a share-link filter survives), collapse strips ONLY ?index=
-    // (the filter params remain), and an index-only collapse lands clean.
+    // (the filter params remain; an index-only collapse lands clean).
     describe('expand/collapse ?index= merge', () => {
         it('expand MERGES ?index= into the existing filter params', () => {
             renderLane('/magic-items?name=rope');
@@ -224,21 +218,19 @@ describe('MagicItems — share-link parity', () => {
             expect(urlParams().toString()).toBe('name=rope&index=rope');
         });
 
-        it('collapse strips ONLY ?index= — the filter params remain', () => {
-            renderLane('/magic-items?name=rope&index=rope');
+        // Both collapse shapes in one parameterized pass: a surviving share-link
+        // filter keeps filtering the list, an index-only deep link lands on a
+        // clean param set.
+        it.each([
+            ['name=rope&index=rope', 'name=rope', ['rope']],
+            ['index=rope', '', ['sword', 'potion', 'rope']],
+        ])('collapse strips ONLY ?index= — ?%s lands on %j', (initial, expectedParams, expectedCards) => {
+            renderLane(`/magic-items?${initial}`);
 
             fireEvent.click(screen.getByTestId('collapse-rope'));
 
-            expect(urlParams().toString()).toBe('name=rope');
-            expect(cardIds()).toEqual(['rope']);
-        });
-
-        it('collapsing an index-only URL lands on a clean param set', () => {
-            renderLane('/magic-items?index=rope');
-
-            fireEvent.click(screen.getByTestId('collapse-rope'));
-
-            expect(screen.getByTestId('url-params')).toHaveTextContent('');
+            expect(urlParams().toString()).toBe(expectedParams);
+            expect(cardIds()).toEqual(expectedCards);
         });
     });
 
@@ -261,23 +253,11 @@ describe('MagicItems — share-link parity', () => {
                 bookmarked: 'All', attunement: 'All', name: '', rarity: 'All', type: 'All'
             });
         });
-
-        // The no-churn guard (handler-locked in magicItemFilterUrl.test.js):
-        // a typed-filter Reset on a clean address bar must not push a history
-        // entry — the URL stays byte-identical.
-        it('leaves a clean URL untouched on a typed-filter Reset (no history churn)', () => {
-            localStorageModule.__getMockStore().magicItemsFilter = {
-                bookmarked: 'All', attunement: 'All', name: 'zzqx', rarity: 'All', type: 'All'
-            };
-
-            renderLane('/magic-items');
-
-            expect(screen.getByRole('button', { name: /reset filters/i })).toBeInTheDocument();
-            fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
-
-            expect(cardIds()).toEqual(['sword', 'potion', 'rope']);
-            expect(screen.getByTestId('url-params')).toHaveTextContent('');
-        });
+        // The typed-filter Reset no-churn guard (a clean address bar gets no
+        // history push) is locked at the unit level — magicItemFilterUrl.test.js
+        // "resetUrlParams skips the URL write when no filter params are present".
+        // A lane-level probe cannot observe history churn anyway (identical
+        // params look the same either way), so it lives there only.
 
         it('Reveal strips the URL filter params too — ?index= preserved', () => {
             // The URL carries the filter params that hide the target — the

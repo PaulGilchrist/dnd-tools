@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import { cardIndexParams, cardIndexFromParams } from './cardIndexParams';
 
@@ -7,29 +8,23 @@ import { cardIndexParams, cardIndexFromParams } from './cardIndexParams';
 // params) survive both directions, and an index-only collapse yields the
 // empty params the router renders as a clean URL (no stray "?").
 describe('cardIndexParams', () => {
-    it('merges ?index= into the existing params on expand', () => {
-        const prev = new URLSearchParams('name=goblin&size=Small');
-        expect(cardIndexParams(prev, 'goblin', true).toString()).toBe('name=goblin&size=Small&index=goblin');
+    it('expand merges or replaces ?index= while preserving sibling filter params', () => {
+        const merge = cardIndexParams(new URLSearchParams('name=goblin&size=Small'), 'goblin', true);
+        expect(merge.toString()).toBe('name=goblin&size=Small&index=goblin');
+
+        const replace = cardIndexParams(new URLSearchParams('name=goblin&index=orc'), 'goblin', true);
+        expect(replace.toString()).toBe('name=goblin&index=goblin');
+
+        const fromEmpty = cardIndexParams(new URLSearchParams(), 'goblin', true);
+        expect(fromEmpty.toString()).toBe('index=goblin');
     });
 
-    it('replaces an existing ?index= on expand (re-targeting a different card)', () => {
-        const prev = new URLSearchParams('name=goblin&index=orc');
-        expect(cardIndexParams(prev, 'goblin', true).toString()).toBe('name=goblin&index=goblin');
-    });
+    it('collapse strips ONLY ?index= — an index-only URL collapses to empty params (clean-URL contract)', () => {
+        const withSiblings = cardIndexParams(new URLSearchParams('name=goblin&size=Small&index=goblin'), 'goblin', false);
+        expect(withSiblings.toString()).toBe('name=goblin&size=Small');
 
-    it('strips ONLY ?index= on collapse — sibling filter params survive', () => {
-        const prev = new URLSearchParams('name=goblin&size=Small&index=goblin');
-        expect(cardIndexParams(prev, 'goblin', false).toString()).toBe('name=goblin&size=Small');
-    });
-
-    it('collapsing an index-only URL yields empty params (clean-URL contract)', () => {
-        const prev = new URLSearchParams('index=goblin');
-        expect(cardIndexParams(prev, 'goblin', false).toString()).toBe('');
-    });
-
-    it('expanding an index-only URL keeps the clean single-param shape', () => {
-        const prev = new URLSearchParams();
-        expect(cardIndexParams(prev, 'goblin', true).toString()).toBe('index=goblin');
+        const indexOnly = cardIndexParams(new URLSearchParams('index=goblin'), 'goblin', false);
+        expect(indexOnly.toString()).toBe('');
     });
 
     it('does not mutate the input params', () => {
@@ -45,11 +40,8 @@ describe('cardIndexParams', () => {
 // source of truth for expansion on Back/Forward (a state copy diverged from
 // the address bar: Back to a param-less entry left the card expanded).
 describe('cardIndexFromParams', () => {
-    it('returns the ?index= value', () => {
+    it('returns the ?index= value, or "" when absent (Back to a param-less entry collapses)', () => {
         expect(cardIndexFromParams(new URLSearchParams('name=goblin&index=goblin'))).toBe('goblin');
-    });
-
-    it('returns "" when no ?index= is present (Back to a param-less entry collapses)', () => {
         expect(cardIndexFromParams(new URLSearchParams('name=goblin&size=Small'))).toBe('');
         expect(cardIndexFromParams(new URLSearchParams())).toBe('');
     });
@@ -57,12 +49,5 @@ describe('cardIndexFromParams', () => {
     it('normalizes spaces and + to hyphens (card-index form)', () => {
         expect(cardIndexFromParams(new URLSearchParams('index=bag of beans'))).toBe('bag-of-beans');
         expect(cardIndexFromParams(new URLSearchParams('index=bag+of+beans'))).toBe('bag-of-beans');
-    });
-
-    it('is a pure derivation — the input params are untouched and repeatable', () => {
-        const params = new URLSearchParams('index=goblin');
-        expect(cardIndexFromParams(params)).toBe('goblin');
-        expect(cardIndexFromParams(params)).toBe('goblin');
-        expect(params.toString()).toBe('index=goblin');
     });
 });

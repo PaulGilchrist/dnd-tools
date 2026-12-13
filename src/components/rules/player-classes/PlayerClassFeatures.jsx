@@ -19,23 +19,29 @@ function PlayerClassFeatures({ features, shownLevel, getPrerequisites }) {
                 <div className="card-title">Features</div>
             </div>
             <div className={`card-body player-class-features-card-body ${shownLevel !== 0 ? 'hidden' : ''}`}>
-                {features.map((feature) => (
-                    <div key={`${feature.name}-${feature.level}`}>
-                    <b>{feature.name}:</b>&nbsp;
-                          {feature.description && (
-                              <span dangerouslySetInnerHTML={renderHtmlContent(feature.description)} />
-                          )}
+                {features.map((feature) => {
+                    // Gate on the JOINED text, not the array length: getPrerequisites maps
+                    // level-type prereqs to '' (classUtils), so a non-empty array can still
+                    // join to '' — a length-only gate would dangle the bold label.
+                    const prereqText = feature.prerequisites?.length ? getPrerequisites(feature.prerequisites) : '';
+                    return (
+                        <div key={`${feature.name}-${feature.level}`}>
+                        <b>{feature.name}:</b>&nbsp;
+                              {feature.description && (
+                                  <span dangerouslySetInnerHTML={renderHtmlContent(feature.description)} />
+                              )}
 
-                        {feature.prerequisites && feature.prerequisites.length > 0 && (
-                            <div>
-                                <b>Prerequisites:</b>&nbsp;{getPrerequisites(feature.prerequisites)}<br />
-                                <br />
-                            </div>
-                        )}
+                            {prereqText && (
+                                <div>
+                                    <b>Prerequisites:</b>&nbsp;{prereqText}<br />
+                                    <br />
+                                </div>
+                            )}
 
-                        <br />
-                    </div>
-                ))}
+                            <br />
+                        </div>
+                    );
+                })}
             </div>
         </div>
     );

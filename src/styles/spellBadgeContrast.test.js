@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 /**
  * Spell-level badge contrast lock — WCAG AA text contrast for the four
  * CategoryBadge spell-level tones (cantrip / low / mid / high) rendered on
@@ -156,15 +157,10 @@ describe('spell-level badge contrast (WCAG AA ink-on-background lock)', () => {
         ).toBeGreaterThanOrEqual(4.5);
     });
 
-    it('keeps the four background tokens AND the base ink identical across all three theme faces', () => {
-        // Explicit sync lock for the three declaration blocks (:root,
-        // [data-theme="light"], body:not([data-theme]) media fallback).
-        // resolveToken throws via expect the moment any face diverges.
-        for (const tone of TONES) {
-            resolveToken(`--background-color-spell-level-${tone}`);
-        }
-        resolveToken('--color-text-inverse');
-    });
+    // Theme-face sync (the :root / [data-theme="light"] / media-fallback
+    // agreement lock) needs no separate test: every resolveToken call in the
+    // contrast tests above already asserts all three faces define the token
+    // and agree — a diverged face fails there first.
 
     it('keeps every tone hue-identifiable (cantrip gray-ish, low green-ish, mid amber-ish, high red-ish)', () => {
         // Semantic guard: darkening for contrast must not collapse the tiers
@@ -176,8 +172,11 @@ describe('spell-level badge contrast (WCAG AA ink-on-background lock)', () => {
         const [cr, cg, cb] = rgbOf(toneColors('cantrip').bg);
         const spread = Math.max(cr, cg, cb) - Math.min(cr, cg, cb);
         expect(spread, 'cantrip must stay a neutral gray (no dominant channel)').toBeLessThanOrEqual(20);
-        const [, lg, lb] = rgbOf(toneColors('low').bg);
-        expect(lg, 'low must stay green-ish (green dominant)').toBeGreaterThan(lb);
+        const [lr, lg, lb] = rgbOf(toneColors('low').bg);
+        expect(
+            lg,
+            'low must stay green-ish (green dominant over red and blue, not teal)'
+        ).toBeGreaterThan(Math.max(lr, lb));
         const [mr, mg, mb] = rgbOf(toneColors('mid').bg);
         expect(mr, 'mid must stay amber-ish (red ≥ green)').toBeGreaterThanOrEqual(mg);
         expect(mg, 'mid must stay amber-ish (green > blue)').toBeGreaterThan(mb);
@@ -216,19 +215,15 @@ describe('card-header ink overrides never re-steal badge ink', () => {
         return offenders;
     };
 
-    it('index.css header-color rules exclude .category-badge', () => {
-        const offenders = badgeInkStealers(indexCss, 'index.css');
+    it.each([
+        ['index.css', indexCss],
+        ['print.css', printCss]
+    ])('%s card-header color rules exclude .category-badge', (file, css) => {
+        const offenders = badgeInkStealers(css, file);
         expect(
             offenders,
-            'card-header rules would override badge ink again — add :not(.category-badge)'
-        ).toEqual([]);
-    });
-
-    it('print.css header-color rules exclude .category-badge', () => {
-        const offenders = badgeInkStealers(printCss, 'print.css');
-        expect(
-            offenders,
-            'print card-header rules would force black badge ink — add :not(.category-badge)'
+            `${file} card-header rules would re-steal badge ink (screen: header ` +
+                'color, print: forced black) — add :not(.category-badge) to span-matchable parts'
         ).toEqual([]);
     });
 });

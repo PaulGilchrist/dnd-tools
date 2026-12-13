@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import ProficiencyBonus from './ProficiencyBonus';
@@ -8,19 +9,9 @@ describe('ProficiencyBonus', () => {
         expect(container.firstChild).toBeNull();
     });
 
-    it('displays proficiency bonus', () => {
-        render(<ProficiencyBonus prof_bonus={2} />);
+    it.each([2, 3, 4])('displays proficiency bonus of %i', (bonus) => {
+        render(<ProficiencyBonus prof_bonus={bonus} />);
         expect(screen.getByText(/Proficiency Bonus/)).toBeInTheDocument();
-        expect(screen.getByText(/2/)).toBeInTheDocument();
-    });
-
-    it('displays proficiency bonus of 3', () => {
-        render(<ProficiencyBonus prof_bonus={3} />);
-        expect(screen.getByText(/3/)).toBeInTheDocument();
-    });
-
-    it('displays proficiency bonus of 4', () => {
-        render(<ProficiencyBonus prof_bonus={4} />);
-        expect(screen.getByText(/4/)).toBeInTheDocument();
+        expect(screen.getByText(new RegExp(`${bonus}`))).toBeInTheDocument();
     });
 });

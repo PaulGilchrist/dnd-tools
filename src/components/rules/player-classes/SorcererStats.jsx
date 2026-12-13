@@ -2,10 +2,6 @@ function SorcererStats({ class_specific }) {
     if (!class_specific) return null;
 
     const renderSpellSlots = () => {
-        if (!class_specific.creating_spell_slots || class_specific.creating_spell_slots.length === 0) {
-            return null;
-        }
-
         return class_specific.creating_spell_slots.map((spellSlot) => (
             <span key={spellSlot.spell_slot_level}>
                 &nbsp;&nbsp;&nbsp;&nbsp;Level {spellSlot.spell_slot_level} Point Cost = {spellSlot.sorcery_point_cost}<br />

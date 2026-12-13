@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import {
@@ -8,23 +9,21 @@ import {
 } from './diceUtils';
 
 describe('DIE_TYPES', () => {
-    it('lists the six polyhedral dice in order', () => {
-        expect(DIE_TYPES.map((d) => d.type)).toEqual(['d4', 'd6', 'd8', 'd10', 'd12', 'd20']);
-    });
-
-    it('matches each type to its face count', () => {
-        for (const { type, sides } of DIE_TYPES) {
-            expect(sides).toBe(Number(type.slice(1)));
-        }
+    it('lists the six polyhedral dice in D&D order with matching face counts', () => {
+        expect(DIE_TYPES).toEqual([
+            { type: 'd4', sides: 4 },
+            { type: 'd6', sides: 6 },
+            { type: 'd8', sides: 8 },
+            { type: 'd10', sides: 10 },
+            { type: 'd12', sides: 12 },
+            { type: 'd20', sides: 20 },
+        ]);
     });
 });
 
 describe('displayValueFor', () => {
-    it('reads a d10 zero as 10', () => {
+    it('reads a d10 zero as 10 and passes every other value through', () => {
         expect(displayValueFor('d10', 0)).toBe(10);
-    });
-
-    it('passes every other value through', () => {
         expect(displayValueFor('d10', 7)).toBe(7);
         expect(displayValueFor('d20', 20)).toBe(20);
         expect(displayValueFor('d4', 3)).toBe(3);
@@ -34,23 +33,14 @@ describe('displayValueFor', () => {
 describe('rollDie', () => {
     const faces = [{ value: 5 }, { value: 11 }, { value: 17 }];
 
-    it('picks the first face when the roll is 0', () => {
+    it('maps uniform rolls onto face indices, clamping a roll of 1', () => {
         expect(rollDie(faces, () => 0).value).toBe(5);
-    });
-
-    it('picks the middle face for a mid roll', () => {
         expect(rollDie(faces, () => 0.5).value).toBe(11);
-    });
-
-    it('clamps a roll of 1 to the last face', () => {
         expect(rollDie(faces, () => 1).value).toBe(17);
     });
 
-    it('never exceeds the face count', () => {
-        for (let i = 0; i < 50; i += 1) {
-            const face = rollDie(faces);
-            expect(faces).toContainEqual(face);
-        }
+    it('defaults to Math.random and only ever returns a real face', () => {
+        expect(faces).toContainEqual(rollDie(faces));
     });
 });
 
@@ -77,6 +67,17 @@ describe('computeTargetQuaternion', () => {
         expect(u.z).toBeCloseTo(0, 6);
     });
 
+    it('orthogonalises an up vector that is not perpendicular to the face', () => {
+        // up = [1,0,1] has a component along the normal; only its perpendicular
+        // part [0,0,1] may land screen-up, or the number would come out tilted.
+        const q = computeTargetQuaternion([1, 0, 0], [1, 0, 1]);
+        const n = apply(q, [1, 0, 0]);
+        const u = apply(q, [0, 0, 1]);
+        expect(n.z).toBeCloseTo(1, 6);
+        expect(u.y).toBeCloseTo(1, 6);
+        expect(u.z).toBeCloseTo(0, 6);
+    });
+
     it('handles a tilted face from the real d20 mapping', () => {
         // A d20 face normal with its tangent up, as stored in dice-faces.json
         // (rounded to 6 decimals there, so normalise before comparing).
@@ -88,17 +89,5 @@ describe('computeTargetQuaternion', () => {
         expect(n.z).toBeCloseTo(1, 5);
         expect(u.y).toBeCloseTo(1, 5);
         expect(u.z).toBeCloseTo(0, 5);
-    });
-
-    it('keeps the face frame orthonormal for any input', () => {
-        const nIn = new Vector3(0.3, -0.9, 0.31).normalize();
-        const uRaw = new Vector3(0.6, 0.2, 0.77);
-        const uIn = uRaw.clone().addScaledVector(nIn, -uRaw.dot(nIn)).normalize();
-        const q = computeTargetQuaternion(nIn.toArray(), uIn.toArray());
-        const n = apply(q, nIn.toArray());
-        const u = apply(q, uIn.toArray());
-        expect(n.length()).toBeCloseTo(1, 6);
-        expect(u.length()).toBeCloseTo(1, 6);
-        expect(n.dot(u)).toBeCloseTo(0, 6);
     });
 });

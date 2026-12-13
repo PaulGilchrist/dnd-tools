@@ -1,82 +1,70 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import MagicItemStats from './MagicItemStats';
 
+// StatLine puts an &nbsp; between each label and its value; normalise so assertions read naturally.
+const textOf = (container) => container.textContent.replace(/\u00a0/g, ' ');
+
 describe('MagicItemStats', () => {
-    it('renders nothing when the item carries no stats', () => {
-        const { container } = render(<MagicItemStats magicItem={{ name: 'Bead of Force' }} />);
+    it.each([
+        ['null', null],
+        ['an item with no stats', { name: 'Bead of Force' }],
+        ['an empty exhaustion block', { exhaustion: {} }],
+    ])('renders no stat text for %s', (_label, magicItem) => {
+        const { container } = render(<MagicItemStats magicItem={magicItem} />);
         expect(container.textContent).toBe('');
     });
 
-    it('renders nothing for null', () => {
-        const { container } = render(<MagicItemStats magicItem={null} />);
-        expect(container.firstChild).toBeNull();
+    it('renders labeled armor class, hit point, darkvision, alignment and language lines', () => {
+        const { container } = render(
+            <MagicItemStats
+                magicItem={{
+                    armorClass: 20,
+                    hitPoints: 200,
+                    darkvision: 60,
+                    alignment: 'Neutral Evil',
+                    itemLanguages: ['Dwarvish'],
+                }}
+            />
+        );
+        const text = textOf(container);
+        expect(text).toContain('Armor Class: 20');
+        expect(text).toContain('Hit Points: 200');
+        expect(text).toContain('Darkvision: 60 ft.');
+        expect(text).toContain('Alignment: Neutral Evil');
+        expect(text).toContain('Languages: Dwarvish');
     });
 
-    // Apparatus of Kwalish
-    it('renders armor class and hit points', () => {
-        render(<MagicItemStats magicItem={{ armorClass: 20, hitPoints: 200 }} />);
-        expect(screen.getByText('20')).toBeInTheDocument();
-        expect(screen.getByText('200')).toBeInTheDocument();
+    it('passes prose hit-point and darkvision values through verbatim', () => {
+        // Berserker Axe's hit_points is prose; a numeric darkvision would have been suffixed "ft.".
+        const { container } = render(
+            <MagicItemStats
+                magicItem={{ hitPoints: 'increases by 1 per level', darkvision: 'see the invisible' }}
+            />
+        );
+        const text = textOf(container);
+        expect(text).toContain('Hit Points: increases by 1 per level');
+        expect(text).toContain('Darkvision: see the invisible');
     });
 
-    // Berserker Axe: hit_points is prose, not a number.
-    it('passes a prose hit-point value through', () => {
-        render(<MagicItemStats magicItem={{ hitPoints: 'increases by 1 per level' }} />);
-        expect(screen.getByText('increases by 1 per level')).toBeInTheDocument();
-    });
-
-    it('suffixes a numeric darkvision with feet', () => {
-        render(<MagicItemStats magicItem={{ darkvision: 60 }} />);
-        expect(screen.getByText('60 ft.')).toBeInTheDocument();
-    });
-
-    it('passes a prose darkvision through', () => {
-        render(<MagicItemStats magicItem={{ darkvision: 'see the invisible' }} />);
-        expect(screen.getByText('see the invisible')).toBeInTheDocument();
-    });
-
-    it('renders alignment and languages', () => {
-        render(<MagicItemStats magicItem={{ alignment: 'Neutral Evil', itemLanguages: ['Dwarvish'] }} />);
-        expect(screen.getByText('Neutral Evil')).toBeInTheDocument();
-        expect(screen.getByText('Dwarvish')).toBeInTheDocument();
-    });
-
-    describe('exhaustion', () => {
+    it.each([
         // Sword of Sharpness carries levels only; Ring of X-Ray Vision carries a condition too.
-        it('singularises one level', () => {
-            render(<MagicItemStats magicItem={{ exhaustion: { levels: 1 } }} />);
-            expect(screen.getByText('1 level')).toBeInTheDocument();
-        });
-
-        it('pluralises more than one', () => {
-            render(<MagicItemStats magicItem={{ exhaustion: { levels: 2 } }} />);
-            expect(screen.getByText('2 levels')).toBeInTheDocument();
-        });
-
-        it('appends the condition', () => {
-            render(
-                <MagicItemStats
-                    magicItem={{ exhaustion: { levels: 1, condition: 'DC 15 Constitution saving throw' } }}
-                />
-            );
-            expect(screen.getByText('1 level — DC 15 Constitution saving throw')).toBeInTheDocument();
-        });
-
-        it('renders a condition with no level count', () => {
-            render(<MagicItemStats magicItem={{ exhaustion: { condition: 'rolled twice' } }} />);
-            expect(screen.getByText('rolled twice')).toBeInTheDocument();
-        });
-
-        it('renders nothing for an empty block', () => {
-            const { container } = render(<MagicItemStats magicItem={{ exhaustion: {} }} />);
-            expect(container.textContent).toBe('');
-        });
+        [{ levels: 1 }, 'Exhaustion: 1 level'],
+        [{ levels: 2 }, 'Exhaustion: 2 levels'],
+        [
+            { levels: 1, condition: 'DC 15 Constitution saving throw' },
+            'Exhaustion: 1 level — DC 15 Constitution saving throw',
+        ],
+        [{ condition: 'rolled twice' }, 'Exhaustion: rolled twice'],
+    ])('renders exhaustion %j as "%s"', (exhaustion, expected) => {
+        const { container } = render(<MagicItemStats magicItem={{ exhaustion }} />);
+        expect(textOf(container)).toContain(expected);
     });
 
     it('does not render a zero hit point total as nothing', () => {
         // 0 is a real value for a destroyed construct; a falsy check would hide it.
-        render(<MagicItemStats magicItem={{ hitPoints: 0 }} />);
-        expect(screen.getByText('0')).toBeInTheDocument();
+        const { container } = render(<MagicItemStats magicItem={{ hitPoints: 0 }} />);
+        expect(textOf(container)).toContain('Hit Points: 0');
     });
 });

@@ -13,7 +13,11 @@ function AbilityScore({ abilityScore, expand, onExpand }) {
     };
 
     const toggleDetails = () => {
-        onExpand(!isExpanded);
+        // Optional-call guard (run1#69): onExpand is a parent notification and
+        // may be omitted — an unguarded call threw TypeError on header click.
+        // Fully controlled card (isExpanded = expand prop, rules-lane family),
+        // so a prop-less click is a silent no-op — expansion stays parent-driven.
+        onExpand?.(!isExpanded);
     };
 
     if (!abilityScore) {

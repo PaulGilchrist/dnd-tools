@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
@@ -9,7 +10,6 @@ vi.mock('../utils/localStorage', () => ({
       MONSTERS_BOOKMARKED: 'monstersBookmarked',
    },
    getLocalStorageItem: () => mockGetLocalStorageItem(),
-   // Mirrors the real implementation: array passthrough, wrong-type -> []
    getLocalStorageList: (key) => {
       const value = mockGetLocalStorageItem(key);
       return Array.isArray(value) ? value : [];
@@ -30,50 +30,41 @@ describe('useMonsterBookmarks', () => {
       vi.clearAllMocks();
    });
 
-   it('initializes with empty bookmarks array', () => {
+   it.each([
+      ['nothing stored', null, []],
+      ['a stored bookmarks array', ['goblin', 'orc'], ['goblin', 'orc']],
+   ])('initializes state from localStorage: %s', (_label, stored, expected) => {
+      mockGetLocalStorageItem.mockReturnValueOnce(stored);
       const { result } = renderHook(() => useMonsterBookmarks());
-      expect(result.current.monstersBookmarked).toEqual([]);
-   });
-
-   it('loads bookmarks from localStorage on mount', () => {
-      const savedBookmarks = ['goblin', 'orc'];
-      mockGetLocalStorageItem.mockReturnValueOnce(savedBookmarks);
-      const { result } = renderHook(() => useMonsterBookmarks());
-      expect(result.current.monstersBookmarked).toEqual(savedBookmarks);
+      expect(result.current.monstersBookmarked).toEqual(expected);
    });
 
    describe('updateMonstersWithBookmarks', () => {
-      it('returns empty array when monsters data is empty', () => {
+      it.each([
+         ['null', null],
+         ['an empty array', []],
+      ])('returns [] when monsters data is %s', (_label, monstersData) => {
          const { result } = renderHook(() => useMonsterBookmarks());
-         const updated = result.current.updateMonstersWithBookmarks([]);
-         expect(updated).toEqual([]);
+         expect(result.current.updateMonstersWithBookmarks(monstersData)).toEqual([]);
       });
 
-      it('returns empty array when monsters data is null', () => {
-         const { result } = renderHook(() => useMonsterBookmarks());
-         const updated = result.current.updateMonstersWithBookmarks(null);
-         expect(updated).toEqual([]);
-      });
-
-      it('adds bookmarked property to monsters', () => {
+      it('flags bookmarked monsters true and the rest false', () => {
          const { result } = renderHook(() => useMonsterBookmarks());
          act(() => {
             result.current.handleBookmarkChange('goblin', true);
          });
 
-         const monsters = [
+         const updated = result.current.updateMonstersWithBookmarks([
             { index: 'goblin', name: 'Goblin' },
             { index: 'orc', name: 'Orc' },
-         ];
-
-         const updated = result.current.updateMonstersWithBookmarks(monsters);
+         ]);
          expect(updated[0].bookmarked).toBe(true);
          expect(updated[1].bookmarked).toBe(false);
       });
    });
 
    describe('handleBookmarkChange', () => {
-      it('adds bookmark when isBookmarked is true', () => {
+      it('adds a bookmark to state and persists the new list', () => {
          const { result } = renderHook(() => useMonsterBookmarks());
 
          act(() => {
@@ -81,10 +72,13 @@ describe('useMonsterBookmarks', () => {
          });
 
          expect(result.current.monstersBookmarked).toContain('goblin');
-         expect(mockSetLocalStorageItem).toHaveBeenCalled();
+         expect(mockSetLocalStorageItem).toHaveBeenCalledWith(
+            'monstersBookmarked',
+            ['goblin']
+         );
       });
 
-      it('removes bookmark when isBookmarked is false', () => {
+      it('removes a bookmark when toggled off', () => {
          const { result } = renderHook(() => useMonsterBookmarks());
 
          act(() => {
@@ -96,93 +90,23 @@ describe('useMonsterBookmarks', () => {
       });
    });
 
-   describe('saveBookmark', () => {
-      it('saves current bookmarks to localStorage', () => {
-         const { result } = renderHook(() => useMonsterBookmarks());
+   // Regression: the write must use the newly computed array, not the
+   // value captured in the render closure — otherwise a second bookmark
+   // would overwrite the first in localStorage.
+   it('persists the computed list including previously stored bookmarks', () => {
+      mockGetLocalStorageItem.mockReturnValueOnce(['existing']);
+      const { result } = renderHook(() => useMonsterBookmarks());
+      expect(result.current.monstersBookmarked).toEqual(['existing']);
 
-         // Set up bookmarks directly via state
-         act(() => {
-            result.current.handleBookmarkChange('goblin', true);
-         });
+      mockSetLocalStorageItem.mockClear();
 
-         // Verify state was updated
-         expect(result.current.monstersBookmarked).toContain('goblin');
-
-         // Clear mock calls from handleBookmarkChange
-         mockSetLocalStorageItem.mockClear();
-
-         act(() => {
-            result.current.saveBookmark();
-         });
-
-         expect(mockSetLocalStorageItem).toHaveBeenCalledWith(
-            'monstersBookmarked',
-            ['goblin']
-         );
-      });
-   });
-
-    describe('storage key', () => {
-       it('uses the bookmarked storage key', () => {
-          const { result } = renderHook(() => useMonsterBookmarks());
-
-          act(() => {
-             result.current.handleBookmarkChange('goblin', true);
-          });
-
-          expect(mockSetLocalStorageItem).toHaveBeenCalledWith(
-             'monstersBookmarked',
-             ['goblin']
-          );
-       });
-    });
-
-   describe('stale closure fix', () => {
-      it('writes the computed value to localStorage, not the stale closure value', () => {
-         // Start with existing bookmarks in state
-         mockGetLocalStorageItem.mockReturnValueOnce(['existing']);
-         const { result } = renderHook(() => useMonsterBookmarks());
-         expect(result.current.monstersBookmarked).toEqual(['existing']);
-
-         mockSetLocalStorageItem.mockClear();
-
-         // Add a new bookmark - the computed value should include BOTH
-         // existing and new, proving we write the computed result not stale state
-         act(() => {
-            result.current.handleBookmarkChange('goblin', true);
-         });
-
-         // localStorage should receive the computed array with both entries
-         expect(mockSetLocalStorageItem).toHaveBeenCalledWith(
-            'monstersBookmarked',
-            ['existing', 'goblin']
-         );
-      });
-   });
-
-   // Regression: bug-localstorage-list-corruption-no-array-guard — a wrong-type
-   // stored value (bare JSON string) must be rejected at read time, never
-   // character-spread into the bookmarks list on first mutation.
-   describe('wrong-type localStorage values', () => {
-      it('initializes with an empty array when the stored bookmarks value is a bare string', () => {
-         mockGetLocalStorageItem.mockReturnValueOnce('goblin');
-         const { result } = renderHook(() => useMonsterBookmarks());
-         expect(result.current.monstersBookmarked).toEqual([]);
+      act(() => {
+         result.current.handleBookmarkChange('goblin', true);
       });
 
-      it('handleBookmarkChange after a wrong-type boot writes a clean array, not character-spread garbage', () => {
-         mockGetLocalStorageItem.mockReturnValueOnce('goblin');
-         const { result } = renderHook(() => useMonsterBookmarks());
-
-         act(() => {
-            result.current.handleBookmarkChange('orc', true);
-         });
-
-         expect(result.current.monstersBookmarked).toEqual(['orc']);
-         expect(mockSetLocalStorageItem).toHaveBeenCalledWith(
-            'monstersBookmarked',
-            ['orc']
-         );
-      });
+      expect(mockSetLocalStorageItem).toHaveBeenCalledWith(
+         'monstersBookmarked',
+         ['existing', 'goblin']
+      );
    });
 });

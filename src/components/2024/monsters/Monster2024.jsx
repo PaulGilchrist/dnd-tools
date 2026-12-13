@@ -14,19 +14,18 @@ function Monster2024({ cardType = 'outer', expand, monster, onExpand, onBookmark
         return null;
     }
 
-        // Normalize the 2024 monster data for the common component
+    // Normalize the 2024 monster data for the common component
     const normalizedMonster = normalizeMonster2024(monster);
 
     return (
-            <MonsterCard
-               cardType={cardType}
-               expand={expand}
-               monster={normalizedMonster}
-               onExpand={onExpand}
-               onBookmarkChange={onBookmarkChange}
-               version="2024"
-            />
-        );
+        <MonsterCard
+            cardType={cardType}
+            expand={expand}
+            monster={normalizedMonster}
+            onExpand={onExpand}
+            onBookmarkChange={onBookmarkChange}
+        />
+    );
 }
 
 export default Monster2024;

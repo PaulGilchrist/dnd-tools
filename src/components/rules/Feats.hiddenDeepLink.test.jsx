@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -8,6 +9,12 @@ import { MemoryRouter } from 'react-router-dom';
 // The REAL Feat2024/Feat/Feat2024Filter components render here (they are
 // self-contained), so the .card/.active/id + filter-select assertions test
 // the shipped contracts, not mocks.
+//
+// NOT re-covered here (sibling ownership): the notice component itself
+// (common/DeepLinkHiddenNotice.test.jsx), the hook contract
+// (hooks/useHiddenDeepLinkTarget.test.js), the zero-match empty state without
+// a deep link (Feats.emptyState.test.jsx), and the 5e version-gated notice
+// wiring (Feats.test.jsx).
 
 const useVersionedDataState = { data: [], loading: false };
 const useRuleVersionState = { ruleVersion: '2024', setRuleVersion: vi.fn() };
@@ -65,7 +72,6 @@ vi.mock('../../context/RuleVersionContext', () => ({
 
 const localStorageModule = await import('../../utils/localStorage');
 const { scrollIntoView } = await import('../../data/utils');
-const { fetchAndCache } = await import('../../data/dataServiceCore');
 
 import Feats from './Feats';
 
@@ -138,27 +144,20 @@ describe('Feats — deep-link hidden by filters notice', () => {
         expect(screen.getByTestId('deep-link-reveal')).toBeInTheDocument();
     });
 
-    it('renders the empty state for a zero-match filter with no deep-link target (suppression is notice-conditional)', () => {
-        localStorageModule.__getMockStore().featFilter2024 = { ...DEFAULT_FEAT_FILTER, name: 'zzqx' };
-
-        renderLane();
-
-        expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
-        expect(screen.getByText('No feats match your filters')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /reset filters/i })).toBeInTheDocument();
-    });
-
-    it('no notice + expands + scrolls when the target passes the filter (clean-filter control)', async () => {
-        renderLane('?index=alert');
+    it('no notice + expands + scrolls when the target passes the filter; also none for a ?index= absent from the data', async () => {
+        // "Hidden" requires BOTH existence and exclusion (useHiddenDeepLinkTarget
+        // contract, asserted here at the lane-wiring level): a target that
+        // passes the DEFAULT filter must not false-positive the notice.
+        const { unmount } = renderLane('?index=alert');
 
         expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
         expect(document.querySelector('.card.active')?.id).toBe('alert');
         await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('alert'));
-    });
 
-    it('renders no notice for a ?index= that matches no feat', () => {
+        // A dirty filter + a ?index= matching no feat: the target is absent,
+        // not hidden — no notice, no expansion, no false reset affordance.
+        unmount();
         localStorageModule.__getMockStore().featFilter2024 = ORIGIN_FEAT_FILTER;
-
         renderLane('?index=nonexistent');
 
         expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
@@ -203,28 +202,19 @@ describe('Feats — deep-link hidden by filters notice', () => {
         expect(localStorageModule.__getMockStore().featFilter2024).toEqual(DEFAULT_FEAT_FILTER);
     });
 
-    it('5e: flat list with no filter form — the hidden notice never fires, in-version target expands', async () => {
+    it('5e: flat list with no filter form — in-version target expands and the hidden notice never fires', async () => {
         useRuleVersionState.ruleVersion = '5e';
         useVersionedDataState.data = FEATS_5E;
 
         renderLane('?index=actor');
 
-        // No filter form under 5e — there is nothing that could hide a target
+        // No filter form under 5e — showFeat passes everything through, so the
+        // hidden-target hook stays inert and nothing can hide the target. (The
+        // version-gated notice for a target absent from the 5e dataset is
+        // covered in Feats.test.jsx — structurally mutually exclusive with
+        // this notice, which can only fire for targets PRESENT in the data.)
         expect(document.querySelector('select[name="type"]')).toBeNull();
         expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
         expect(document.querySelector('.card.active')?.id).toBe('actor');
-    });
-
-    it('5e: a version-gated target renders the gated notice — never the hidden-filter notice', async () => {
-        useRuleVersionState.ruleVersion = '5e';
-        useVersionedDataState.data = FEATS_5E;
-        // The sibling lookup finds boon-of-fate in the 2024 dataset
-        fetchAndCache.mockImplementation((key) =>
-            Promise.resolve(key === 'feats2024' ? [FEATS_2024[0]] : []));
-
-        renderLane('?index=boon-of-fate');
-
-        expect(await screen.findByTestId('version-gated-content-notice')).toHaveTextContent('Boon Of Fate');
-        expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
     });
 });

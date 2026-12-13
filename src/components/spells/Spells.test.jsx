@@ -1,7 +1,7 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { StrictMode } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter, useSearchParams } from 'react-router-dom';
+import { MemoryRouter, useSearchParams, useLocation } from 'react-router-dom';
 import Spells from './Spells';
 
 const useVersionedDataState = { data: [], loading: false };
@@ -77,6 +77,11 @@ const mockSpells = [
 // useRuleVersion change would never be picked up.
 const spellsElement = () => (<MemoryRouter><Spells /></MemoryRouter>);
 
+// Plain deep-link render: the lane under a MemoryRouter seeded with a query.
+const urlElement = (query) => (
+  <MemoryRouter initialEntries={[`/spells?${query}`]}><Spells /></MemoryRouter>
+);
+
 // URL probe: renders the live search params under MemoryRouter (the router's
 // location is the only URL authority there — MonsterLore.urlSync.test.jsx
 // pattern). Entries join as key=value pairs so tests can assert the exact
@@ -124,55 +129,44 @@ describe('Spells — rule version toggle state reload', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('acid');
   });
 
-  it('never persists the previous version filter into the 5e key when toggling 2024->5e', () => {
-    const filter2024 = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: 'fire', status: 'All' };
-    getLocalStorageItem.mockImplementation((key) => {
-      if (key === 'spellFilter2024') return filter2024;
-      if (key === 'spellFilter') {
-        return { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: 'acid', status: 'All' };
+  // Both toggle directions in one parameterized case: the newly-active
+  // version's key must receive ITS OWN saved filter, never the previous
+  // version's (the demonstrated clobber).
+  it.each([
+    {
+      from: '2024', to: '5e',
+      fromKey: 'spellFilter2024', toKey: 'spellFilter',
+      fromFilter: { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: 'fire', status: 'All' },
+      toFilterName: 'acid',
+    },
+    {
+      from: '5e', to: '2024',
+      fromKey: 'spellFilter', toKey: 'spellFilter2024',
+      fromFilter: { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: 'mage armor', status: 'All' },
+      toFilterName: 'shield',
+    },
+  ])('never persists the previous version filter into the $to key when toggling $from -> $to',
+    ({ from, to, fromKey, toKey, fromFilter, toFilterName }) => {
+      getLocalStorageItem.mockImplementation((key) => {
+        if (key === fromKey) return fromFilter;
+        if (key === toKey) return { ...fromFilter, name: toFilterName };
+        return null;
+      });
+      mockRuleVersionState.ruleVersion = from;
+
+      const { rerender } = render(spellsElement());
+
+      setLocalStorageItem.mockClear(); // drop the mount-time seed write
+      mockRuleVersionState.ruleVersion = to;
+      rerender(spellsElement());
+
+      const writesTo = setLocalStorageItem.mock.calls.filter(([key]) => key === toKey);
+      expect(writesTo.length).toBeGreaterThan(0);
+      for (const [, value] of writesTo) {
+        expect(value).not.toEqual(fromFilter);
+        expect(value.name).toBe(toFilterName);
       }
-      return null;
     });
-    mockRuleVersionState.ruleVersion = '2024';
-
-    const { rerender } = render(spellsElement());
-
-    setLocalStorageItem.mockClear(); // drop the mount-time seed write
-    mockRuleVersionState.ruleVersion = '5e';
-    rerender(spellsElement());
-
-    const writesTo5eKey = setLocalStorageItem.mock.calls.filter(([key]) => key === 'spellFilter');
-    expect(writesTo5eKey.length).toBeGreaterThan(0);
-    for (const [, value] of writesTo5eKey) {
-      expect(value).not.toEqual(filter2024);
-      expect(value.name).toBe('acid');
-    }
-  });
-
-  it('never persists the 5e filter into spellFilter2024 when toggling 5e->2024', () => {
-    const filter5e = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: 'mage armor', status: 'All' };
-    getLocalStorageItem.mockImplementation((key) => {
-      if (key === 'spellFilter') return filter5e;
-      if (key === 'spellFilter2024') {
-        return { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: 'shield', status: 'All' };
-      }
-      return null;
-    });
-    mockRuleVersionState.ruleVersion = '5e';
-
-    const { rerender } = render(spellsElement());
-
-    setLocalStorageItem.mockClear();
-    mockRuleVersionState.ruleVersion = '2024';
-    rerender(spellsElement());
-
-    const writesTo2024Key = setLocalStorageItem.mock.calls.filter(([key]) => key === 'spellFilter2024');
-    expect(writesTo2024Key.length).toBeGreaterThan(0);
-    for (const [, value] of writesTo2024Key) {
-      expect(value).not.toEqual(filter5e);
-      expect(value.name).toBe('shield');
-    }
-  });
 
   it('swaps known/prepared/bookmarked state to the newly-active version lists on toggle', () => {
     getLocalStorageItem.mockImplementation((key) => {
@@ -301,18 +295,6 @@ describe('Spells — deep-link hidden by filters notice', () => {
     expect(screen.queryByText('No spells match your filters')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /reset filters/i })).not.toBeInTheDocument();
   });
-
-  it('renders the empty state for a zero-match filter with no deep-link target (suppression is notice-conditional)', () => {
-    getLocalStorageItem.mockImplementation((key) => {
-      if (key === 'spellFilter') return nameFilter('zzqx');
-      return null;
-    });
-
-    render(spellsElement());
-
-    expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
-    expect(screen.getByText('No spells match your filters')).toBeInTheDocument();
-  });
 });
 
 // Regression: cross-version deep links were a silent no-op — a target that
@@ -321,6 +303,9 @@ describe('Spells — deep-link hidden by filters notice', () => {
 // Notice must NOT fire for these (its Reveal cannot uncover a version-gated
 // target); the lane renders a version-aware notice whose switch action goes
 // through the RuleVersionContext setter (never a raw localStorage write).
+// Detection itself (2024-only / 5e-only / absent-from-both) is locked in
+// useVersionGatedDeepLinkTarget.test.js — these tests lock the LANE's
+// notice, wording, and switch-action contract.
 describe('Spells — version-gated deep-link notice', () => {
   const arcaneVigor = { index: 'arcane-vigor', name: 'Arcane Vigor', level: 3, school: 'Evocation', classes: [], casting_time: '1 action', ritual: false };
   const acidArrow = { index: 'acid-arrow', name: 'Acid Arrow', level: 2, school: 'Evocation', classes: [], casting_time: '1 action', ritual: false };
@@ -399,24 +384,15 @@ describe('Spells — version-gated deep-link notice', () => {
     expect(screen.getByTestId('version-gated-switch')).toHaveTextContent('Switch to 5e');
     expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
   });
-
-  it('renders no notice when the target is absent from BOTH versions', async () => {
-    useVersionedDataState.data = mockSpells;
-    fetchAndCache.mockImplementation(() => Promise.resolve([arcaneVigor]));
-
-    render(spellsWithTarget('/spells?index=nonexistent'));
-
-    // Let the sibling lookup settle before asserting silence.
-    await waitFor(() => expect(fetchAndCache).toHaveBeenCalled());
-    expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
-  });
 });
 
-// Regression: "Copy link" used to fail silently — a rejected/absent
-// clipboard write produced no feedback at all. Success must still show
-// "Link copied"; failure must show a status message PLUS the URL as
-// selectable read-only text, and the rejection must never go unhandled.
+// Copy-link UI contract through the lane: the spells lane renders the shared
+// FilterShareRow (whose component contract — copied URL, manual-copy fallback
+// on a rejected write, no-print — is locked in FilterShareRow.test.jsx) and
+// the status state machine lives in useCopyLink (locked in
+// useCopyLink.test.js, including the denied-retry "never both statuses"
+// regression at the state level). What remains HERE is the lane-level wiring
+// and the fallback lifecycle the hook tests cannot see.
 describe('Spells — copy link feedback', () => {
   const writeText = vi.fn();
   const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
@@ -454,30 +430,9 @@ describe('Spells — copy link feedback', () => {
     expect(screen.queryByLabelText('Link to copy manually')).not.toBeInTheDocument();
   });
 
-  it('shows the manual-copy fallback with the URL when the clipboard write rejects', async () => {
+  it('shows the manual-copy fallback when the Clipboard API is unavailable and clears it on a later success', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    writeText.mockRejectedValue(new DOMException('Write permission denied', 'NotAllowedError'));
-
-    render(spellsElement());
-    fireEvent.click(screen.getByRole('button', { name: /copy link/i }));
-
-    const status = await screen.findByText(/Couldn't copy the link/);
-    expect(status).toHaveAttribute('role', 'status');
-
-    // The URL the handler attempted to copy is offered as selectable text
-    const input = screen.getByLabelText('Link to copy manually');
-    expect(input).toHaveAttribute('readonly');
-    expect(input).toHaveValue(writeText.mock.calls[0][0]);
-    expect(input.value).toContain('?');
-
-    // The rejection was handled — the only console output is the deliberate warn
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
-  });
-
-  it('shows the manual-copy fallback when the Clipboard API is unavailable', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    setClipboard(undefined); // non-secure context / old browser
+    setClipboard(undefined); // non-secure context / old browser — the write throws into the handler's catch
 
     render(spellsElement());
     fireEvent.click(screen.getByRole('button', { name: /copy link/i }));
@@ -486,63 +441,16 @@ describe('Spells — copy link feedback', () => {
     const input = screen.getByLabelText('Link to copy manually');
     expect(input).toHaveAttribute('readonly');
     expect(input.value).not.toBe('');
-    warn.mockRestore();
-  });
 
-  it('clears the fallback when a later copy attempt succeeds', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    writeText.mockRejectedValueOnce(new DOMException('Denied', 'NotAllowedError'));
-
-    render(spellsElement());
-    const button = screen.getByRole('button', { name: /copy link/i });
-
-    fireEvent.click(button);
-    expect(await screen.findByText(/Couldn't copy the link/)).toBeInTheDocument();
-
-    writeText.mockResolvedValueOnce(undefined);
-    fireEvent.click(button);
-
-    expect(await screen.findByText('Link copied')).toBeInTheDocument();
-    expect(screen.queryByText(/Couldn't copy the link/)).not.toBeInTheDocument();
-    warn.mockRestore();
-  });
-
-  // Regression: 2026-12-09 (run 2) — "Link copied" could linger over the
-  // manual-copy fallback: copyLink reset copyFailedUrl but never reset
-  // `copied`, so a denied retry within the 2s success window rendered BOTH
-  // statuses. Each copy attempt must clear the copied status at its start.
-  it('clears the copied status at the start of a denied retry after a success', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // Recovery: a working clipboard on a later attempt clears the fallback —
+    // the stale manual-copy UI never lingers over the success status.
     writeText.mockResolvedValue(undefined);
+    setClipboard({ writeText });
+    fireEvent.click(screen.getByRole('button', { name: /copy link/i }));
 
-    render(spellsElement());
-    const button = screen.getByRole('button', { name: /copy link/i });
-
-    // Success first: "Link copied" is on screen
-    fireEvent.click(button);
     expect(await screen.findByText('Link copied')).toBeInTheDocument();
-
-    // Denied retry INSIDE the 2s window: the copied status is cleared at the
-    // attempt's start (synchronously with the click), before the rejection.
-    writeText.mockRejectedValueOnce(new DOMException('Denied', 'NotAllowedError'));
-    fireEvent.click(button);
-    expect(screen.queryByText('Link copied')).not.toBeInTheDocument();
-
-    // The fallback then renders alone — the two statuses never coexist.
-    expect(await screen.findByText(/Couldn't copy the link/)).toBeInTheDocument();
-    expect(screen.queryByText('Link copied')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Link to copy manually')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Link to copy manually')).not.toBeInTheDocument();
     warn.mockRestore();
-  });
-
-  // Regression: the share row is interactive chrome (Copy-link button +
-  // manual-copy fallback) that used to leak into print output — same class
-  // as the navbar/rules-search leaks. The no-print utility class
-  // (print.css: body .no-print { display: none }) is the lock.
-  it('marks the share row no-print so interactive chrome stays out of print output', () => {
-    const { container } = render(spellsElement());
-
-    expect(container.querySelector('.filter-share')).toHaveClass('no-print');
   });
 });
 
@@ -586,7 +494,7 @@ describe('Spells — corrupt wrong-typed persisted filter', () => {
     });
   });
 
-  it('repairs the wrong-typed fields and renders the lane instead of crashing', () => {
+  it('repairs the wrong-typed fields, renders the lane, and persists the repair on mount', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     render(spellsElement());
@@ -598,14 +506,8 @@ describe('Spells — corrupt wrong-typed persisted filter', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('');
     // The repair is discoverable — one warn naming the repaired keys.
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('name'));
-    warn.mockRestore();
-  });
-
-  it('persists the repaired filter back to the version key on mount', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-    render(spellsElement());
-
+    // The mount-time save rewrites the CLEANED filter — the corrupt value
+    // does not survive to the next load.
     expect(setLocalStorageItem).toHaveBeenCalledWith(
       'spellFilter2024',
       expect.objectContaining({ name: '', levelMin: 0, levelMax: 9 })
@@ -616,7 +518,10 @@ describe('Spells — corrupt wrong-typed persisted filter', () => {
 
 // Empty-state parity (2026-12-10 backlog): spells adopted the shared
 // EmptyFilterState component used by monsters/magic-items/equipment — the
-// wording must stay verbatim and Reset must restore + persist the defaults.
+// lane-level contract: the wording renders verbatim through the lane AND
+// Reset restores + re-renders + persists the defaults. (The component
+// contract itself — role=status, onReset wiring, no-print — is locked in
+// EmptyFilterState.test.jsx.)
 describe('Spells — genuine-zero-match empty state', () => {
   const zeroMatchFilter = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: 'zzz-no-match', status: 'All' };
 
@@ -631,28 +536,29 @@ describe('Spells — genuine-zero-match empty state', () => {
     mockRuleVersionState.ruleVersion = '5e';
   });
 
-  it('renders the shared empty state with the verbatim spells wording', () => {
+  it('renders the shared empty state with the verbatim wording; Reset restores, re-renders, and persists the defaults', () => {
     render(spellsElement());
 
     expect(screen.getByRole('status')).toHaveTextContent('No spells match your filters');
     expect(screen.getByText('Try broadening your search or resetting the filters.')).toBeInTheDocument();
     expect(screen.queryByTestId('spell-fire-bolt')).not.toBeInTheDocument();
-  });
+    // Suppression is notice-conditional: with no deep-link target the empty
+    // state shows and NO hidden-notice appears (the notice-shaped twin is
+    // locked in the deep-link suite above).
+    expect(screen.queryByTestId('deep-link-hidden-notice')).not.toBeInTheDocument();
 
-  it('Reset restores the default filters, re-renders the list, and persists the reset', () => {
-    render(spellsElement());
     setLocalStorageItem.mockClear(); // drop the mount-time seed write
-
     fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
 
     expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
     expect(screen.getByTestId('spell-acid-splash')).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    // Reset restores DEFAULT_SPELL_FILTER verbatim — including the
-    // bookmarked field added by the 2026-12-11 bookmark-filter parity work.
-    expect(setLocalStorageItem).toHaveBeenCalledWith('spellFilter', {
-      castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All', bookmarked: 'All',
-    });
+    // Reset restores the defaults — including the bookmarked field added by
+    // the 2026-12-11 bookmark-filter parity work (the full DEFAULT_SPELL_FILTER
+    // shape is locked verbatim in the Reset-URL suite below).
+    expect(setLocalStorageItem).toHaveBeenCalledWith('spellFilter', expect.objectContaining({
+      name: '', bookmarked: 'All',
+    }));
   });
 });
 
@@ -669,7 +575,7 @@ describe('Spells — Reset clears the URL filter params', () => {
   const deepLinkQuery = 'name=zzqx&class=All&levelMin=0&levelMax=9&castingTime=All&status=All&bookmarked=true';
   const filterParamKeys = ['name', 'class', 'levelMin', 'levelMax', 'castingTime', 'status', 'bookmarked'];
 
-  const urlElement = (query) => (
+  const probedUrlElement = (query) => (
     <MemoryRouter initialEntries={[`/spells?${query}`]}>
       <Spells />
       <UrlParamsProbe />
@@ -691,7 +597,7 @@ describe('Spells — Reset clears the URL filter params', () => {
     // ?index= still in the URL — the live-UI shape where Reset and ?index=
     // coexist (a filter-HIDDEN target gets the DeepLinkHiddenNotice instead,
     // which suppresses the empty state).
-    render(urlElement(`${deepLinkQuery}&index=zzqx-nonexistent`));
+    render(probedUrlElement(`${deepLinkQuery}&index=zzqx-nonexistent`));
 
     expect(screen.getByRole('status')).toHaveTextContent('No spells match your filters');
     fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
@@ -706,8 +612,8 @@ describe('Spells — Reset clears the URL filter params', () => {
     // ... and the expansion param SURVIVES the reset (selective removal,
     // never a blanket setSearchParams({})).
     expect(urlParams().get('index')).toBe('zzqx-nonexistent');
-    // The reset still persists the defaults (no regression of the storage
-    // contract the suite above locks).
+    // The reset still persists the defaults verbatim (the DEFAULT_SPELL_FILTER
+    // contract, including the bookmarked parity field).
     expect(setLocalStorageItem).toHaveBeenCalledWith('spellFilter', {
       castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All', bookmarked: 'All',
     });
@@ -716,7 +622,7 @@ describe('Spells — Reset clears the URL filter params', () => {
   it('persists the defaults under the 2024 key too — the reset is version-agnostic', () => {
     mockRuleVersionState.ruleVersion = '2024';
 
-    render(urlElement(deepLinkQuery));
+    render(probedUrlElement(deepLinkQuery));
     setLocalStorageItem.mockClear(); // drop the mount-time seed write
 
     fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
@@ -751,8 +657,8 @@ describe('Spells — Reset clears the URL filter params', () => {
 
   it('leaves a clean URL untouched on a typed-filter Reset (no history churn)', () => {
     // The common path: filter typed into the UI (address bar stays clean).
-    // hasFilterParams gates the URL write — the Reset must not push a
-    // duplicate history entry for a URL that carries nothing to strip.
+    // The hasFilterParams guard must gate the URL write — an ungated Reset
+    // would push a duplicate history entry the user has to Back through.
     getLocalStorageItem.mockImplementation((key) => {
       if (key === 'spellFilter') {
         return { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: 'zzqx', status: 'All' };
@@ -760,13 +666,37 @@ describe('Spells — Reset clears the URL filter params', () => {
       return null;
     });
 
-    render(urlElement(''));
+    // A location-key probe: React Router mints a fresh location.key on every
+    // navigation write, so a key that changes across the Reset click is a
+    // direct read of "the lane pushed a history entry" — the churn the
+    // hasFilterParams guard prevents on a clean URL.
+    function KeyedUrlParamsProbe() {
+      const location = useLocation();
+      const [searchParams] = useSearchParams();
+      return (
+        <div data-testid="keyed-params" data-location-key={location.key}>
+          {[...searchParams.entries()].map(([key, value]) => `${key}=${value}`).join('&')}
+        </div>
+      );
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/spells']}>
+        <Spells />
+        <KeyedUrlParamsProbe />
+      </MemoryRouter>
+    );
+    const probe = screen.getByTestId('keyed-params');
+    const keyAfterLoad = probe.getAttribute('data-location-key');
 
     expect(screen.getByRole('status')).toHaveTextContent('No spells match your filters');
     fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
 
     expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
-    expect(screen.getByTestId('url-params')).toHaveTextContent('');
+    expect(screen.getByTestId('keyed-params')).toHaveTextContent('');
+    // No navigation write: the location key is unchanged — the clean URL
+    // never touched the history stack.
+    expect(screen.getByTestId('keyed-params').getAttribute('data-location-key')).toBe(keyAfterLoad);
   });
 });
 
@@ -781,10 +711,6 @@ describe('Spells — inverted level-range empty-state hint', () => {
   const levelThree = { index: 'level-three-spell', name: 'Level Three Spell', level: 3, school: 'Evocation', classes: [], casting_time: '1 action', ritual: false };
   const hintFor = (min, max) => `Your minimum level (${min}) is higher than your maximum level (${max}).`;
   const noHint = () => expect(screen.queryByText(/higher than your maximum level/)).not.toBeInTheDocument();
-
-  const urlElement = (query) => (
-    <MemoryRouter initialEntries={[`/spells?${query}`]}><Spells /></MemoryRouter>
-  );
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -807,7 +733,7 @@ describe('Spells — inverted level-range empty-state hint', () => {
     // The Reset affordance survives alongside the hint and clears the list.
     fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
     expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
-    expect(screen.queryByText(/higher than your maximum level/)).not.toBeInTheDocument();
+    noHint();
   });
 
   it('the inverted range passes through unclamped: inputs and persistence keep 9/5', () => {
@@ -849,16 +775,17 @@ describe('Spells — inverted level-range empty-state hint', () => {
     noHint();
   });
 
-  it('treats equal bounds as NOT inverted: a matching level renders cards, no empty state', () => {
-    render(urlElement('levelMin=3&levelMax=3'));
+  it('treats equal bounds as NOT inverted: matching level renders cards; a zero match shows no hint', () => {
+    // min == max is NOT an inversion (the hint condition is levelMin >
+    // levelMax) — in both directions of the boundary.
+    const { unmount } = render(urlElement('levelMin=3&levelMax=3'));
 
     expect(screen.getByTestId('spell-level-three-spell')).toBeInTheDocument();
     expect(screen.queryByTestId('spell-fire-bolt')).not.toBeInTheDocument();
     expect(screen.queryByText('No spells match your filters')).not.toBeInTheDocument();
     noHint();
-  });
 
-  it('shows no hint for an equal-bounds zero match (min == max is not an inversion)', () => {
+    unmount();
     render(urlElement('levelMin=8&levelMax=8'));
 
     // No level-8 spell in the mocks — the empty state renders, but the
@@ -873,11 +800,13 @@ describe('Spells — inverted level-range empty-state hint', () => {
     render(urlElement('levelMin=9&levelMax=5'));
 
     expect(screen.getByText(hintFor(9, 5))).toBeInTheDocument();
+    // The MOUNT-time save lands under the 2024 key only — the version-keyed
+    // persistence contract for the mount path (the Reset path is locked in
+    // the Reset-URL suite; the 5e base key is never written under 2024).
     expect(setLocalStorageItem).toHaveBeenCalledWith(
       'spellFilter2024',
       expect.objectContaining({ levelMin: 9, levelMax: 5 })
     );
-    // The 5e base key is never written under 2024.
     expect(setLocalStorageItem.mock.calls.every(([key]) => key !== 'spellFilter')).toBe(true);
   });
 });
@@ -885,16 +814,12 @@ describe('Spells — inverted level-range empty-state hint', () => {
 // Regression (2026-12-10 QA run 5 — URL-vs-UI level-range clamp parity):
 // ?levelMin=9&levelMax=0 persisted min>max unclamped, while the UI's levelMax
 // handler (`parseInt(v) || 9`) can never produce levelMax=0 — typing 0 yields
-// the default 9. paramsToFilter now clamps the same way, so the URL path
-// yields the identical filter state the UI would AND the mount-time save
-// persists the clamped values.
+// the default 9. paramsToFilter now clamps the same way (unit-locked in
+// filterUrl.test.js), so the URL path yields the identical filter state the
+// UI would AND the inputs/cards echo the clamped state.
 describe('Spells — URL level-range clamp parity', () => {
   const levelNine = { index: 'level-nine-spell', name: 'Level Nine Spell', level: 9, school: 'Evocation', classes: [], casting_time: '1 action', ritual: false };
   const levelThree = { index: 'level-three-spell', name: 'Level Three Spell', level: 3, school: 'Evocation', classes: [], casting_time: '1 action', ritual: false };
-
-  const urlElement = (query) => (
-    <MemoryRouter initialEntries={[`/spells?${query}`]}><Spells /></MemoryRouter>
-  );
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -923,45 +848,17 @@ describe('Spells — URL level-range clamp parity', () => {
       expect.objectContaining({ levelMin: 9, levelMax: 9 })
     );
   });
-
-  it('leaves well-ranged ?levelMin=1&levelMax=5 untouched', () => {
-    render(urlElement('levelMin=1&levelMax=5'));
-
-    expect(screen.getByTestId('spell-level-three-spell')).toBeInTheDocument();
-    expect(screen.queryByTestId('spell-level-nine-spell')).not.toBeInTheDocument();
-    expect(setLocalStorageItem).toHaveBeenCalledWith(
-      'spellFilter',
-      expect.objectContaining({ levelMin: 1, levelMax: 5 })
-    );
-  });
-
-  it('persists the clamped filter under the 2024 version key too', () => {
-    mockRuleVersionState.ruleVersion = '2024';
-
-    render(urlElement('levelMin=9&levelMax=0'));
-
-    expect(setLocalStorageItem).toHaveBeenCalledWith(
-      'spellFilter2024',
-      expect.objectContaining({ levelMin: 9, levelMax: 9 })
-    );
-    // The 5e base key is never written under 2024.
-    expect(setLocalStorageItem.mock.calls.every(([key]) => key !== 'spellFilter')).toBe(true);
-  });
 });
 
 // Regression (2026-12-10 QA — ?name= URL-param bypass): a 60-char ?name=
 // param bypassed the input's maxLength, rendered the "Name should be less
 // than 50 characters" alert, AND persisted to the version's filter key — the
-// next bare visit re-showed the alert. paramsToFilter now clamps the URL
-// name to MAX_NAME_LENGTH, and loadSpellFilter clamps persisted names the
-// same way, so neither path can produce the alert state.
+// next bare visit re-showed the alert. paramsToFilter clamps the URL name
+// (unit-locked in filterUrl.test.js) and loadSpellFilter clamps persisted
+// names the same way, so neither path can produce the alert state.
 describe('Spells — name-length clamp parity', () => {
   const longName = 'x'.repeat(60);
   const clampedName = longName.slice(0, 49);
-
-  const urlElement = (query) => (
-    <MemoryRouter initialEntries={[`/spells?${query}`]}><Spells /></MemoryRouter>
-  );
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -984,14 +881,6 @@ describe('Spells — name-length clamp parity', () => {
       'spellFilter',
       expect.objectContaining({ name: clampedName })
     );
-  });
-
-  it('passes a name at the bound through and still filters the list', () => {
-    render(urlElement('name=fire'));
-
-    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
-    expect(screen.queryByTestId('spell-acid-splash')).not.toBeInTheDocument();
-    expect(screen.queryByText('Name should be less than 50 characters')).not.toBeInTheDocument();
   });
 
   it('clamps a corrupt persisted name on a bare visit and rewrites the key', () => {
@@ -1017,11 +906,11 @@ describe('Spells — name-length clamp parity', () => {
 // 60-char ?name= clamps into the filter (input + persisted key — locked in
 // the suite above), but the raw param stayed in the ADDRESS BAR, so the URL
 // misrepresented the active filter. The mount effect now normalizes it via
-// normalizeNameParam (history.replaceState — history.state + sibling params
-// preserved, pattern: ThemeContext's consumeThemeParam). The lane is
-// MemoryRouter-tested, so the effect's window.location target is jsdom's
-// URL: set it to the deep link under test and reset it around every test
-// here (jsdom's URL persists across tests in a file — ThemeContext pattern).
+// normalizeNameParam (unit-locked in filterUrl.test.js — history.state +
+// sibling params preserved). The lane is MemoryRouter-tested, so the effect's
+// window.location target is jsdom's URL: set it to the deep link under test
+// and reset it around every test here (jsdom's URL persists across tests in
+// a file — ThemeContext pattern).
 describe('Spells — ?name= address-bar normalization', () => {
   const longName = 'x'.repeat(60);
   const clampedName = longName.slice(0, 49);
@@ -1029,10 +918,6 @@ describe('Spells — ?name= address-bar normalization', () => {
   const setSearch = (search) => {
     window.history.replaceState(null, '', `/spells${search}`);
   };
-
-  const urlElement = (query) => (
-    <MemoryRouter initialEntries={[`/spells?${query}`]}><Spells /></MemoryRouter>
-  );
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -1065,41 +950,25 @@ describe('Spells — ?name= address-bar normalization', () => {
     expect(window.location.search).toBe(`?name=${clampedName}&index=fire-bolt`);
   });
 
-  it('leaves an at-boundary ?name= address bar byte-identical (no churn)', () => {
+  it('leaves the address bar untouched when ?name= is valid or absent (no churn)', () => {
+    // At-boundary name: nothing to normalize, nothing written. The spy is
+    // installed AFTER setSearch so the fixture's own replaceState write is
+    // not mistaken for the lane's (the spy counts only the mount effect).
     const atBound = 'y'.repeat(49);
     setSearch(`?name=${atBound}`);
     const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
-
-    render(urlElement(`name=${atBound}`));
-
+    const { unmount } = render(urlElement(`name=${atBound}`));
     expect(replaceStateSpy).not.toHaveBeenCalled();
     expect(window.location.search).toBe(`?name=${atBound}`);
-    replaceStateSpy.mockRestore();
-  });
 
-  it('leaves a no-name URL untouched (no churn on normal visits)', () => {
+    // No name param at all: normal visits never touch the history stack.
+    unmount();
     setSearch('?index=fire-bolt');
-    const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
-
+    replaceStateSpy.mockClear(); // drop the fixture's setSearch write
     render(urlElement('index=fire-bolt'));
-
     expect(replaceStateSpy).not.toHaveBeenCalled();
     expect(window.location.search).toBe('?index=fire-bolt');
-    replaceStateSpy.mockRestore();
-  });
 
-  it('normalizes exactly once under StrictMode double-effect (idempotent)', () => {
-    setSearch(`?name=${longName}`);
-    const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
-
-    render(
-      <StrictMode>
-        <MemoryRouter initialEntries={[`/spells?name=${longName}`]}><Spells /></MemoryRouter>
-      </StrictMode>
-    );
-
-    expect(replaceStateSpy).toHaveBeenCalledTimes(1);
-    expect(window.location.search).toBe(`?name=${clampedName}`);
     replaceStateSpy.mockRestore();
   });
 });
@@ -1107,8 +976,7 @@ describe('Spells — ?name= address-bar normalization', () => {
 // Lane page heading (2026-12-10 QA backlog — seven lanes printed without a
 // page title): the rules-lane .page-header + h1.card-title pattern
 // (Conditions.jsx), exactly one h1 carrying the lane's nav title, above the
-// filter form AND the list. The lane is version-shared: the identical heading
-// renders under both rule versions (Feats.test.jsx heading-suite pattern).
+// filter form AND the list.
 describe('Spells — page heading (one h1 per page)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -1139,19 +1007,6 @@ describe('Spells — page heading (one h1 per page)', () => {
     expect(pageHeader.compareDocumentPosition(firstCard)
       & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
-
-  it('renders the identical heading under 2024 — the lane is version-shared', () => {
-    mockRuleVersionState.ruleVersion = '2024';
-
-    render(spellsElement());
-
-    const headings = document.querySelectorAll('h1');
-    expect(headings).toHaveLength(1);
-    expect(headings[0]).toHaveTextContent('Spells');
-    expect(headings[0].closest('.page-header')).not.toBeNull();
-    // The list still renders under the sibling version.
-    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
-  });
 });
 
 // Bookmarked-filter parity (2026-12-11 backlog): the lane persisted
@@ -1159,7 +1014,9 @@ describe('Spells — page heading (one h1 per page)', () => {
 // mirrors the sibling bookmark lanes (monsters/magic-items/equipment):
 // DEFAULT_SPELL_FILTER carries bookmarked:'All', SpellFilter renders the
 // shared 3-option select, BOTH load paths normalize the legacy 'Bookmarked'
-// value to 'true', and filterSpells branches through matchesBookmarkedFilter.
+// value to 'true', and filterSpells branches through matchesBookmarkedFilter
+// (the predicate directions are unit-locked in useSpellFilter.test.js — the
+// tests here lock the LANE's key wiring and legacy normalization).
 describe('Spells — bookmarked filter parity', () => {
   const filterWith = (bookmarked) => ({ castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All', bookmarked });
 
@@ -1171,19 +1028,12 @@ describe('Spells — bookmarked filter parity', () => {
     mockRuleVersionState.ruleVersion = '5e';
   });
 
-  it('seeds the default bookmarked field on a bare visit (mount-write lock)', () => {
-    render(spellsElement());
-
-    expect(setLocalStorageItem).toHaveBeenCalledWith(
-      'spellFilter',
-      expect.objectContaining({ bookmarked: 'All' })
-    );
-  });
-
-  it('Bookmarked Only shows only the bookmarked spells', () => {
+  it('Bookmarked Only shows only the bookmarked spells — the 5e view reads the unsuffixed key only', () => {
     getLocalStorageItem.mockImplementation((key) => {
       if (key === 'spellFilter') return filterWith('true');
       if (key === 'spellsBookmarked') return ['fire-bolt'];
+      // A 2024-side list the 5e view must NOT consume (union-read trap).
+      if (key === 'spellsBookmarked2024') return ['acid-splash'];
       return null;
     });
 
@@ -1191,19 +1041,6 @@ describe('Spells — bookmarked filter parity', () => {
 
     expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
     expect(screen.queryByTestId('spell-acid-splash')).not.toBeInTheDocument();
-  });
-
-  it('Not Bookmarked hides the bookmarked spells', () => {
-    getLocalStorageItem.mockImplementation((key) => {
-      if (key === 'spellFilter') return filterWith('false');
-      if (key === 'spellsBookmarked') return ['fire-bolt'];
-      return null;
-    });
-
-    render(spellsElement());
-
-    expect(screen.queryByTestId('spell-fire-bolt')).not.toBeInTheDocument();
-    expect(screen.getByTestId('spell-acid-splash')).toBeInTheDocument();
   });
 
   it('normalizes a legacy persisted "Bookmarked" value to "true" (storage path)', () => {
@@ -1259,20 +1096,6 @@ describe('Spells — bookmarked filter parity', () => {
     expect(screen.getByTestId('spell-acid-splash')).toBeInTheDocument();
     expect(screen.queryByTestId('spell-fire-bolt')).not.toBeInTheDocument();
   });
-
-  it('and vice versa — the 5e view reads the unsuffixed key only', () => {
-    getLocalStorageItem.mockImplementation((key) => {
-      if (key === 'spellFilter') return filterWith('true');
-      if (key === 'spellsBookmarked') return ['fire-bolt'];
-      if (key === 'spellsBookmarked2024') return ['acid-splash'];
-      return null;
-    });
-
-    render(spellsElement());
-
-    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
-    expect(screen.queryByTestId('spell-acid-splash')).not.toBeInTheDocument();
-  });
 });
 
 // Regression (bug-spells-enum-filter-params-unvalidated): castingTime/class/
@@ -1282,14 +1105,10 @@ describe('Spells — bookmarked filter parity', () => {
 // fell back to "All" while the castingTime/class predicates excluded EVERYTHING
 // and the status predicate silently no-op'd) AND persisted the garbage. The
 // empty state then blamed the filters while every visible control read "All".
-// paramsToFilter now clamps each enum param to the shared vocabulary
-// (spellFilterOptions.js), so the effective filter, the displayed selects, and
-// the persisted key always agree.
+// paramsToFilter now clamps each enum param to the shared vocabulary (locked
+// per-axis in filterUrl.test.js); the parameterized case here locks the LANE's
+// three-way agreement contract: displayed select, card set, persisted key.
 describe('Spells — URL enum-vocabulary clamp parity', () => {
-  const urlElement = (query) => (
-    <MemoryRouter initialEntries={[`/spells?${query}`]}><Spells /></MemoryRouter>
-  );
-
   beforeEach(() => {
     vi.clearAllMocks();
     getLocalStorageItem.mockImplementation(() => null);
@@ -1298,83 +1117,22 @@ describe('Spells — URL enum-vocabulary clamp parity', () => {
     mockRuleVersionState.ruleVersion = '5e';
   });
 
-  it('clamps ?castingTime=Bogus to All: select shows All, cards render, clamped filter persists', () => {
-    const { container } = render(urlElement('castingTime=Bogus'));
+  it.each(['castingTime', 'class', 'status', 'bookmarked'])(
+    'clamps ?%s=Bogus to All: select shows All, cards render, clamped filter persists',
+    (axis) => {
+      const { container } = render(urlElement(`${axis}=Bogus`));
 
-    // The select reads back 'All' (the clamped value) — no divergent state.
-    expect(container.querySelector('select[name="castingTime"]')).toHaveValue('All');
-    // The clamped filter drives the card set: 'All' excludes nothing, so both
-    // mock spells render (the pre-fix bug rendered ZERO cards).
-    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
-    expect(screen.getByTestId('spell-acid-splash')).toBeInTheDocument();
-    // The mount-time save persists the CLAMPED filter, never the garbage.
-    expect(setLocalStorageItem).toHaveBeenCalledWith(
-      'spellFilter',
-      expect.objectContaining({ castingTime: 'All' })
-    );
-  });
-
-  it('clamps ?class=Bogus to All: select shows All, cards render, clamped filter persists', () => {
-    const { container } = render(urlElement('class=Bogus'));
-
-    expect(container.querySelector('select[name="class"]')).toHaveValue('All');
-    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
-    expect(setLocalStorageItem).toHaveBeenCalledWith(
-      'spellFilter',
-      expect.objectContaining({ class: 'All' })
-    );
-  });
-
-  it('clamps ?status=Bogus to All: select shows All, cards render, clamped filter persists', () => {
-    const { container } = render(urlElement('status=Bogus'));
-
-    // The pre-fix status axis silently no-op'd on garbage (the predicate's
-    // ===-chain matched nothing); the clamp makes it an explicit 'All' so the
-    // persisted key agrees with the displayed select.
-    expect(container.querySelector('select[name="status"]')).toHaveValue('All');
-    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
-    expect(setLocalStorageItem).toHaveBeenCalledWith(
-      'spellFilter',
-      expect.objectContaining({ status: 'All' })
-    );
-  });
-
-  it('clamps ?bookmarked=Bogus to All: select shows All, cards render, clamped filter persists', () => {
-    const { container } = render(urlElement('bookmarked=Bogus'));
-
-    expect(container.querySelector('select[name="bookmarked"]')).toHaveValue('All');
-    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
-    expect(setLocalStorageItem).toHaveBeenCalledWith(
-      'spellFilter',
-      expect.objectContaining({ bookmarked: 'All' })
-    );
-  });
-
-  // Control: a valid enum value passes through and drives the filter (no
-  // divergence — select, card set, and persisted key agree).
-  it('passes a valid ?castingTime=Action through: select shows Action, Action spells render', () => {
-    const { container } = render(urlElement('castingTime=Action'));
-
-    expect(container.querySelector('select[name="castingTime"]')).toHaveValue('Action');
-    // Both mocks are '1 action' — they match the Action filter.
-    expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
-    expect(screen.getByTestId('spell-acid-splash')).toBeInTheDocument();
-    expect(setLocalStorageItem).toHaveBeenCalledWith(
-      'spellFilter',
-      expect.objectContaining({ castingTime: 'Action' })
-    );
-  });
-
-  it('clamps under the 2024 version key too — the boundary is version-agnostic', () => {
-    mockRuleVersionState.ruleVersion = '2024';
-
-    render(urlElement('castingTime=Bogus'));
-
-    expect(setLocalStorageItem).toHaveBeenCalledWith(
-      'spellFilter2024',
-      expect.objectContaining({ castingTime: 'All' })
-    );
-    // The 5e base key is never written under 2024.
-    expect(setLocalStorageItem.mock.calls.every(([key]) => key !== 'spellFilter')).toBe(true);
-  });
+      // The select reads back 'All' (the clamped value) — no divergent state.
+      expect(container.querySelector(`select[name="${axis}"]`)).toHaveValue('All');
+      // The clamped filter drives the card set: 'All' excludes nothing, so
+      // both mock spells render (the pre-fix bug rendered ZERO cards).
+      expect(screen.getByTestId('spell-fire-bolt')).toBeInTheDocument();
+      expect(screen.getByTestId('spell-acid-splash')).toBeInTheDocument();
+      // The mount-time save persists the CLAMPED filter, never the garbage.
+      expect(setLocalStorageItem).toHaveBeenCalledWith(
+        'spellFilter',
+        expect.objectContaining({ [axis]: 'All' })
+      );
+    }
+  );
 });

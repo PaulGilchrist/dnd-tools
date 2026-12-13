@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -17,6 +18,7 @@ vi.mock('../../data/utils', () => ({
 }));
 
 // The page renders Only5eContentNotice, which reads the rule version from context.
+// The notice itself is asserted in FightingStyles.test.jsx — not re-tested here.
 const mockRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
 
 vi.mock('../../context/RuleVersionContext', () => ({
@@ -54,22 +56,20 @@ describe('FightingStyles — ?index= deep-link scroll', () => {
     });
 
     // normaliseIndexParam (= slugify) discipline — the races/maneuvers/backgrounds
-    // lanes' case+space tolerance must hold here too.
+    // lanes' case+space tolerance must hold here too (integration-level pin; the
+    // util itself is unit-tested in utils/slug.test.js).
     it('normalizes case + spaces in ?index= (normaliseIndexParam discipline)', () => {
         renderWithRouter('/rules/fighting-styles?index=Great%20Weapon%20Fighting');
         expect(scrollIntoView).toHaveBeenCalledWith('great-weapon-fighting');
     });
 
-    it('does not scroll or throw for a dead ?index= (silent no-op)', () => {
-        renderWithRouter('/rules/fighting-styles?index=zzqx-nonexistent');
-        expect(scrollIntoView).not.toHaveBeenCalled();
-        // The lane still renders normally — the dead param changes nothing.
-        expect(screen.getByText('Archery')).toBeInTheDocument();
-        expect(screen.getAllByText(/Superior Technique/)).toHaveLength(1);
-    });
-
-    it('does not scroll on a bare load (no ?index=)', () => {
-        renderWithRouter();
+    // The effect gates on a resolvable target: no param, or a garbage param, is
+    // a silent no-op — and the lane still renders normally either way.
+    it.each([
+        ['a bare load (no ?index=)', '/rules/fighting-styles'],
+        ['an unresolvable ?index=', '/rules/fighting-styles?index=zzqx-nonexistent'],
+    ])('does not scroll on %s', (_label, path) => {
+        renderWithRouter(path);
         expect(scrollIntoView).not.toHaveBeenCalled();
         expect(screen.getByText('Archery')).toBeInTheDocument();
     });
@@ -82,12 +82,12 @@ describe('FightingStyles — ?index= deep-link scroll', () => {
         expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
-    // Version-agnostic: fighting-styles renders under BOTH rule versions (5e content
-    // with Only5eContentNotice under 2024) — the deep-link scroll must fire either way.
+    // Version-agnostic: fighting-styles renders under BOTH rule versions — the
+    // deep-link scroll must fire under 2024 too (the notice render is covered in
+    // FightingStyles.test.jsx).
     it('scrolls under the 2024 rule version too (version-agnostic effect)', () => {
         mockRuleVersionState.ruleVersion = '2024';
         renderWithRouter('/rules/fighting-styles?index=superior-technique');
-        expect(screen.getByTestId('only-5e-content-notice')).toBeInTheDocument();
         expect(scrollIntoView).toHaveBeenCalledWith('superior-technique');
     });
 });

@@ -12,7 +12,9 @@ import MagicItemStats from './MagicItemStats';
  * Works with normalized magic item data from both 5e and 2024 versions
  * @param {object} magicItem - The normalized magic item data object
  * @param {boolean} expand - Whether the card should be initially expanded
- * @param {function} onExpand - Callback when expand/collapse is toggled
+ * @param {function} [onExpand] - Optional callback when expand/collapse is toggled
+ *   (F8 class guard 2026-12-13: a header click with the prop omitted is a local
+ *   toggle only — the parent notification is skipped, never thrown)
  * @param {function} onBookmarkChange - Callback when bookmark status changes
  * @param {object} sectionRenderers - Optional 2024-specific section renderers
  */
@@ -29,7 +31,12 @@ function MagicItemCard({ magicItem, expand, onExpand, onBookmarkChange, sectionR
 
     const toggleDetails = () => {
         setIsExpanded(!isExpanded);
-        onExpand(!isExpanded);
+        // Optional-call guard (F8 class, 2026-12-13 wave 1; MonsterCard run1#44 /
+        // AbilityScore run1#69 precedent): onExpand is a parent notification and
+        // may be omitted — an unguarded call threw TypeError on header click.
+        // Semi-controlled card (useState + prop-sync effect), so the local toggle
+        // still flips isExpanded; a prop-less click just doesn't notify the parent.
+        onExpand?.(!isExpanded);
        };
 
     const handleCheckboxChange = (e) => {

@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import DiceRoller from './DiceRoller';
@@ -27,33 +28,32 @@ describe('DiceRoller', () => {
         }
     });
 
-    it('starts with no die on screen', () => {
+    it('shows the clicked die on the stage, wired to the audio instance', async () => {
         render(<DiceRoller />);
+        // Nothing is on screen until the first roll.
         expect(screen.queryByTestId('dice-stage')).toBeNull();
-    });
 
-    it('shows the stage when a die type is clicked', async () => {
-        render(<DiceRoller />);
         fireEvent.click(screen.getByRole('button', { name: 'Roll a d20' }));
         const stage = await screen.findByTestId('dice-stage');
         expect(stage.dataset.die).toBe('d20');
+        // The stage receives the app-lifetime DiceAudio so rolls make sound.
+        expect(stage.dataset.hasAudio).toBe('true');
     });
 
-    it('marks the active die button as pressed', async () => {
+    it('swaps the die on the stage and moves the pressed state', async () => {
         render(<DiceRoller />);
-        const btn = screen.getByRole('button', { name: 'Roll a d8' });
-        fireEvent.click(btn);
-        await screen.findByTestId('dice-stage');
-        expect(btn.getAttribute('aria-pressed')).toBe('true');
-    });
+        const d6 = screen.getByRole('button', { name: 'Roll a d6' });
+        fireEvent.click(d6);
+        let stage = await screen.findByTestId('dice-stage');
+        expect(stage.dataset.die).toBe('d6');
+        expect(d6.getAttribute('aria-pressed')).toBe('true');
 
-    it('swaps the die when another type is clicked', async () => {
-        render(<DiceRoller />);
-        fireEvent.click(screen.getByRole('button', { name: 'Roll a d6' }));
-        await screen.findByTestId('dice-stage');
-        fireEvent.click(screen.getByRole('button', { name: 'Roll a d12' }));
-        const stage = await screen.findByTestId('dice-stage');
+        const d12 = screen.getByRole('button', { name: 'Roll a d12' });
+        fireEvent.click(d12);
+        stage = await screen.findByTestId('dice-stage');
         expect(stage.dataset.die).toBe('d12');
+        expect(d12.getAttribute('aria-pressed')).toBe('true');
+        expect(d6.getAttribute('aria-pressed')).toBe('false');
     });
 
     it('dismisses the die from the stage', async () => {
@@ -64,25 +64,17 @@ describe('DiceRoller', () => {
         expect(screen.queryByTestId('dice-stage')).toBeNull();
     });
 
-    it('hands the audio instance to the stage', async () => {
-        render(<DiceRoller />);
-        fireEvent.click(screen.getByRole('button', { name: 'Roll a d6' }));
-        const stage = await screen.findByTestId('dice-stage');
-        expect(stage.dataset.hasAudio).toBe('true');
-    });
-
     describe('sound toggle', () => {
-        it('renders on by default', () => {
-            render(<DiceRoller />);
-            const btn = screen.getByRole('button', { name: 'Dice sounds' });
-            expect(btn.getAttribute('aria-pressed')).toBe('true');
-        });
-
-        it('starts off when the saved preference is off', () => {
-            localStorage.setItem('diceSoundEnabled', 'false');
+        it.each([
+            ['no saved preference', null, 'true'],
+            ['a saved off preference', 'false', 'false'],
+        ])('starts %s → aria-pressed "%s"', (_label, saved, pressed) => {
+            if (saved !== null) {
+                localStorage.setItem('diceSoundEnabled', saved);
+            }
             render(<DiceRoller />);
             expect(screen.getByRole('button', { name: 'Dice sounds' })
-                .getAttribute('aria-pressed')).toBe('false');
+                .getAttribute('aria-pressed')).toBe(pressed);
         });
 
         it('toggles the preference and persists it both ways', () => {

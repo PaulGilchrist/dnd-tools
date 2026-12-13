@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -39,6 +40,12 @@ describe('MonsterLore — data fetch failure', () => {
         }
     });
 
+    const failAllFetches = () => {
+        useMonstersState.error = new Error('The operation was aborted.');
+        useMonsterTypesState.error = new Error('The operation was aborted.');
+        useMonsterSubtypesState.error = new Error('The operation was aborted.');
+    };
+
     const renderWithRouter = (component) =>
         render(
             <RuleVersionProvider>
@@ -46,16 +53,18 @@ describe('MonsterLore — data fetch failure', () => {
             </RuleVersionProvider>
         );
 
-    it('renders a distinct error state when the data fetch fails', () => {
-        useMonstersState.error = new Error('The operation was aborted.');
-        useMonsterTypesState.error = new Error('The operation was aborted.');
-        useMonsterSubtypesState.error = new Error('The operation was aborted.');
+    it('replaces the silent empty lane with a distinct error state and retry', () => {
+        failAllFetches();
 
         renderWithRouter(<MonsterLore />);
 
+        // Pre-fix: the "Monster Lore" heading rendered with zero groups and
+        // no feedback. The error state replaces the lane entirely.
+        expect(screen.queryByRole('heading', { name: 'Monster Lore' })).not.toBeInTheDocument();
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('Could not load monster lore');
         expect(alert).toHaveTextContent('Check your connection and try again.');
+        expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
     });
 
     // A failure of ANY single dataset is a lane-level failure — the grouped
@@ -68,52 +77,33 @@ describe('MonsterLore — data fetch failure', () => {
         expect(screen.getByRole('alert')).toHaveTextContent('Could not load monster lore');
     });
 
-    it('does NOT render the silent empty lane on a fetch failure', () => {
-        useMonstersState.error = new Error('The operation was aborted.');
-        useMonsterTypesState.error = new Error('The operation was aborted.');
-        useMonsterSubtypesState.error = new Error('The operation was aborted.');
+    it('Try again re-runs all three retries and is excluded from print', () => {
+        failAllFetches();
 
         renderWithRouter(<MonsterLore />);
 
-        // Pre-fix: the "Monster Lore" heading rendered with zero groups and
-        // no feedback. The error state replaces the lane.
-        expect(screen.queryByRole('heading', { name: 'Monster Lore' })).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
-    });
-
-    it('Try again re-runs all three data retries', () => {
-        useMonstersState.error = new Error('The operation was aborted.');
-        useMonsterTypesState.error = new Error('The operation was aborted.');
-        useMonsterSubtypesState.error = new Error('The operation was aborted.');
-
-        renderWithRouter(<MonsterLore />);
-
-        fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+        const button = screen.getByRole('button', { name: /try again/i });
+        fireEvent.click(button);
         expect(useMonstersState.retry).toHaveBeenCalledTimes(1);
         expect(useMonsterTypesState.retry).toHaveBeenCalledTimes(1);
         expect(useMonsterSubtypesState.retry).toHaveBeenCalledTimes(1);
+
+        // Regression: bug-print-state-notice-buttons-leak — .state-message
+        // sits OUTSIDE any .card, so print.css's .card-scoped hide rules
+        // never reach it; the no-print utility class is the lock.
+        expect(button).toHaveClass('no-print');
     });
 
-    // The error early return sits AFTER the loading branch — a loading render
-    // (including the post-retry refetch) must never show the error state.
-    it('does NOT render the error state during loading', () => {
+    // The loading branch sits BEFORE the error early return — a loading render
+    // (including a post-retry refetch that still carries the stale error) must
+    // never flash the error state.
+    it('renders loading, not the error state, while a refetch is in flight', () => {
+        failAllFetches();
         useMonstersState.loading = true;
 
         renderWithRouter(<MonsterLore />);
 
         expect(screen.getByText('Loading monster lore...')).toBeInTheDocument();
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    });
-
-    // Regression: bug-print-state-notice-buttons-leak — the error-state button
-    // renders inside .state-message OUTSIDE any .card, so print.css's
-    // .card-scoped hide rules never reached it. The no-print utility class is
-    // the lock; the message text still prints.
-    it('marks the "Try again" button no-print so it stays out of print output', () => {
-        useMonstersState.error = new Error('The operation was aborted.');
-
-        renderWithRouter(<MonsterLore />);
-
-        expect(screen.getByRole('button', { name: /try again/i })).toHaveClass('no-print');
     });
 });

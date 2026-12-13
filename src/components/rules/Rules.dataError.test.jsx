@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -31,7 +32,7 @@ describe('GeneralRules — data fetch failure', () => {
     const renderWithRouter = (component) =>
         render(<MemoryRouter>{component}</MemoryRouter>);
 
-    it('renders a distinct error state when the data fetch fails', () => {
+    it('replaces the lane with an error alert instead of the misleading empty message', () => {
         useRulesState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<GeneralRules />);
@@ -39,13 +40,6 @@ describe('GeneralRules — data fetch failure', () => {
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('Could not load rules');
         expect(alert).toHaveTextContent('Check your connection and try again.');
-    });
-
-    it('does NOT render the misleading empty message or lane chrome on a fetch failure', () => {
-        useRulesState.error = new Error('The operation was aborted.');
-
-        renderWithRouter(<GeneralRules />);
-
         // Pre-fix: the page header + RulesSearch rendered with rules=null,
         // showing "No rules found." — absence blamed for a network failure.
         expect(screen.queryByText(/No rules found/i)).not.toBeInTheDocument();
@@ -64,8 +58,11 @@ describe('GeneralRules — data fetch failure', () => {
 
     // The error early return sits AFTER the loading branch — a loading render
     // (including the post-retry refetch) must never show the error state.
+    // Error is set alongside loading to actually pin the branch order: with
+    // error=null the test would pass even if the error check moved first.
     it('does NOT render the error state during loading', () => {
         useRulesState.loading = true;
+        useRulesState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<GeneralRules />);
 

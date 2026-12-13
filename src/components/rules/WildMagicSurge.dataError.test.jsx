@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -36,7 +37,7 @@ describe('WildMagicSurge — data fetch failure', () => {
     const renderWithRouter = (component) =>
         render(<MemoryRouter>{component}</MemoryRouter>);
 
-    it('renders a distinct error state when the data fetch fails', () => {
+    it('renders a distinct error state — not the empty message or the surge table — when the data fetch fails', () => {
         useWildMagicSurgeState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<WildMagicSurge />);
@@ -44,16 +45,10 @@ describe('WildMagicSurge — data fetch failure', () => {
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('Could not load wild magic surges');
         expect(alert).toHaveTextContent('Check your connection and try again.');
-    });
-
-    it('does NOT render the misleading empty message or the surge table on a fetch failure', () => {
-        useWildMagicSurgeState.error = new Error('The operation was aborted.');
-
-        renderWithRouter(<WildMagicSurge />);
-
+        expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
+        // Regression: the failure must not be blamed on absence.
         expect(screen.queryByText(/No wild magic surges found/i)).not.toBeInTheDocument();
         expect(screen.queryByText('Surge Table')).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
     });
 
     it('Try again triggers the data retry', () => {
@@ -66,9 +61,12 @@ describe('WildMagicSurge — data fetch failure', () => {
     });
 
     // The error early return sits AFTER the loading branch — a loading render
-    // (including the post-retry refetch) must never show the error state.
-    it('does NOT render the error state during loading', () => {
+    // (including the post-retry refetch, which re-renders while the previous
+    // error is still held) must never show the error state. Setting both flags
+    // is what actually pins the branch order.
+    it('loading takes precedence over a held error (post-retry refetch)', () => {
         useWildMagicSurgeState.loading = true;
+        useWildMagicSurgeState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<WildMagicSurge />);
 

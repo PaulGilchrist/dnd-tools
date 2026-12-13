@@ -91,16 +91,23 @@ function PlayerClassSubclasses({ playerClass, shownLevel, shownSubclass, onShowS
                                     still renders rather than being silently dropped (plan 01, B6). */}
                                 {subclass.features && subclass.features.length > 0 && (
                                     <div>
-                                        {subclass.features.map((feature) => (
-                                            <div key={feature.name}>
-                                                <ClassFeatureItem feature={feature} />
-                                                {feature.prerequisites && feature.prerequisites.length > 0 && (
-                                                    <div>
-                                                        <b>Prerequisites:</b>&nbsp;{getPrerequisites(feature.prerequisites)}<br />
-                                                    </div>
-                                                )}
-                                            </div>
-                                        ))}
+                                        {subclass.features.map((feature) => {
+                                            // Gate on the JOINED text, not the array length: getPrerequisites
+                                            // maps level-type prereqs to '' (classUtils), so a non-empty array
+                                            // can still join to '' — a length-only gate would dangle the label.
+                                            // (Twin of the PlayerClassFeatures gate — keep them identical.)
+                                            const prereqText = feature.prerequisites?.length ? getPrerequisites(feature.prerequisites) : '';
+                                            return (
+                                                <div key={feature.name}>
+                                                    <ClassFeatureItem feature={feature} />
+                                                    {prereqText && (
+                                                        <div>
+                                                            <b>Prerequisites:</b>&nbsp;{prereqText}<br />
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
                                     </div>
                                 )}
                                 {/* Subclass Features by Level */}

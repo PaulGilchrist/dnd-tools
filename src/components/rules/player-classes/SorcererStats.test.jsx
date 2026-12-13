@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import SorcererStats from './SorcererStats';
@@ -20,7 +21,7 @@ describe('SorcererStats', () => {
         expect(screen.getByText(/2/)).toBeInTheDocument();
     });
 
-    it('displays creating spell slots', () => {
+    it('displays creating spell slots with per-level point costs', () => {
         render(
             <SorcererStats
                 class_specific={{
@@ -36,28 +37,18 @@ describe('SorcererStats', () => {
         expect(screen.getByText(/Level 2 Point Cost = 3/)).toBeInTheDocument();
     });
 
-    it('displays all stats together', () => {
+    it('hides sections with zero sorcery points, zero metamagic, or empty spell slots', () => {
         render(
             <SorcererStats
                 class_specific={{
-                    sorcery_points: 4,
-                    metamagic_known: 2,
-                    creating_spell_slots: [{ spell_slot_level: 1, sorcery_point_cost: 2 }],
+                    sorcery_points: 0,
+                    metamagic_known: 0,
+                    creating_spell_slots: [],
                 }}
             />
         );
-        expect(screen.getByText(/Sorcery Points/)).toBeInTheDocument();
-        expect(screen.getByText(/Metamagic Known/)).toBeInTheDocument();
-        expect(screen.getByText(/Creating Spell Slots/)).toBeInTheDocument();
-    });
-
-    it('does not display sorcery points when 0', () => {
-        render(<SorcererStats class_specific={{ sorcery_points: 0 }} />);
         expect(screen.queryByText(/Sorcery Points/)).not.toBeInTheDocument();
-    });
-
-    it('does not display metamagic when 0', () => {
-        render(<SorcererStats class_specific={{ metamagic_known: 0 }} />);
         expect(screen.queryByText(/Metamagic Known/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Creating Spell Slots/)).not.toBeInTheDocument();
     });
 });

@@ -50,7 +50,6 @@ function Feats2024({ level }) {
     const generalFeats = [4, 8, 12, 16].filter(f => level >= f).length;
     if (generalFeats > 0) parts.push(`${generalFeats} General`);
     if (level >= 19) parts.push('1 Epic Boon');
-    if (parts.length === 0) return null;
     return <div><b>Feats:</b>&nbsp;{parts.join(', ')}<br /></div>;
 }
 
@@ -122,9 +121,11 @@ function ClassSpecificInfo({ level }) {
     if (!level || !level.class_specific) return null;
     return <ClassInfo source={level.class_specific} config={classSpecificConfig} />;
 }
-// ChannelDivinity: conditional suffix (use vs uses) — kept standalone
+// ChannelDivinity: conditional suffix (use vs uses) — kept standalone.
+// Zero is hidden per the zero-hiding convention (utils/fieldRenderers.js shouldRender): real data
+// carries channel_divinity: 0 for cleric lvl 1 and paladin lvl 1-2, meaning "not yet gained".
 function ChannelDivinity({ level }) {
-    if (level?.channel_divinity === undefined || level?.channel_divinity === null) return null;
+    if (!level?.channel_divinity) return null;
     return (
         <div>
             <b>Channel Divinity:</b>&nbsp;{level.channel_divinity} use{level.channel_divinity !== 1 ? 's' : ''}<br />

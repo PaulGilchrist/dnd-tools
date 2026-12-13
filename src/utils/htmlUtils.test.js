@@ -1,71 +1,49 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import { renderHtmlContent } from './htmlUtils';
 
 describe('renderHtmlContent', () => {
-   it('returns empty object for null input', () => {
-      expect(renderHtmlContent(null)).toEqual({ __html: '' });
+   it.each([null, undefined, 123, ''])(
+      'returns an empty __html object for non-renderable input %p',
+      (input) => {
+         expect(renderHtmlContent(input)).toEqual({ __html: '' });
+      }
+   );
+
+   it('passes plain text through for dangerouslySetInnerHTML', () => {
+      expect(renderHtmlContent('Hello')).toEqual({ __html: 'Hello' });
    });
 
-   it('returns empty object for undefined input', () => {
-      expect(renderHtmlContent(undefined)).toEqual({ __html: '' });
+   it.each([
+      ['<b>Bold</b>', ['<b>', 'Bold']],
+      ['<i>Italic</i>', ['<i>', 'Italic']],
+      ['<p>Paragraph</p>', ['<p>', 'Paragraph']],
+      ['<ul><li>Item</li></ul>', ['<ul>', '<li>', 'Item']],
+      [
+         '<table><tr><th>Header</th></tr><tr><td>Data</td></tr></table>',
+         ['<table>', '<th>', '<td>'],
+      ],
+   ])('preserves allowed markup: %s', (input, expectedTokens) => {
+      const { __html } = renderHtmlContent(input);
+      expectedTokens.forEach((token) => {
+         expect(__html).toContain(token);
+      });
    });
 
-   it('returns empty object for non-string input', () => {
-      expect(renderHtmlContent(123)).toEqual({ __html: '' });
+   it('preserves links with href', () => {
+      const { __html } = renderHtmlContent('<a href="https://example.com">Link</a>');
+      expect(__html).toContain('href="https://example.com"');
+      expect(__html).toContain('Link');
    });
 
-   it('returns empty object for empty string', () => {
-      expect(renderHtmlContent('')).toEqual({ __html: '' });
-   });
-
-   it('sanitizes script tags', () => {
-      const result = renderHtmlContent('<script>alert("xss")</script>Hello');
-      expect(result.__html).not.toContain('<script>');
-      expect(result.__html).not.toContain('alert');
-   });
-
-   it('allows bold tags', () => {
-      const result = renderHtmlContent('<b>Bold text</b>');
-      expect(result.__html).toContain('<b>');
-      expect(result.__html).toContain('Bold text');
-   });
-
-   it('allows italic tags', () => {
-      const result = renderHtmlContent('<i>Italic text</i>');
-      expect(result.__html).toContain('<i>');
-   });
-
-   it('allows paragraph tags', () => {
-      const result = renderHtmlContent('<p>Paragraph</p>');
-      expect(result.__html).toContain('<p>');
-   });
-
-   it('allows list tags', () => {
-      const result = renderHtmlContent('<ul><li>Item</li></ul>');
-      expect(result.__html).toContain('<ul>');
-      expect(result.__html).toContain('<li>');
-   });
-
-   it('allows links with href', () => {
-      const result = renderHtmlContent('<a href="https://example.com">Link</a>');
-      expect(result.__html).toContain('<a');
-      expect(result.__html).toContain('href="https://example.com"');
-   });
-
-   it('strips event handlers', () => {
-      const result = renderHtmlContent('<div onclick="alert(1)">Click</div>');
-      expect(result.__html).not.toContain('onclick');
-   });
-
-   it('returns object with __html property', () => {
-      const result = renderHtmlContent('Hello');
-      expect(result).toHaveProperty('__html');
-   });
-
-   it('preserves table elements', () => {
-      const result = renderHtmlContent('<table><tr><th>Header</th></tr><tr><td>Data</td></tr></table>');
-      expect(result.__html).toContain('<table>');
-      expect(result.__html).toContain('<th>');
-      expect(result.__html).toContain('<td>');
+   it.each([
+      ['<script>alert("xss")</script>Hello', ['<script>', 'alert']],
+      ['<div onclick="alert(1)">Click</div>', ['onclick']],
+      ['<img src="x" onerror="alert(1)">', ['<img', 'onerror']],
+   ])('strips dangerous markup from: %s', (input, forbiddenTokens) => {
+      const { __html } = renderHtmlContent(input);
+      forbiddenTokens.forEach((token) => {
+         expect(__html).not.toContain(token);
+      });
    });
 });

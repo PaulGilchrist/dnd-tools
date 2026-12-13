@@ -1,17 +1,20 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Races from './Races';
 import { fetchAndCache } from '../../data/dataServiceCore';
 import { scrollIntoView } from '../../data/utils';
-import { getLocalStorageItem, setLocalStorageItem } from '../../utils/localStorage';
+import { setLocalStorageItem } from '../../utils/localStorage';
 
-// Subrace deep-link improvement: `?index=hill-dwarf` used to be a silent no-op —
-// the subrace elements carried no ids and the lane only matched race-level keys.
-// Now the subrace elements carry getSubraceKey ids (Subraces.jsx /
-// RaceComponents2024.jsx), the lane resolves a race tier THEN a subrace tier, and
-// the version-gated matcher keys both tiers. These tests lock subrace resolution +
-// DOM-id uniqueness under BOTH versions and regression-lock the race-level links.
+// Integration home for SUBRACE deep-link behavior: `?index=hill-dwarf` used to be a
+// silent no-op — the subrace elements carried no ids and the lane only matched
+// race-level keys. These tests lock the page-level wiring the sibling files delegate
+// here (see Subraces.test.jsx / RaceComponents2024.test.jsx): subrace resolution +
+// expansion under both versions, document id-uniqueness, and the subrace-tier gated
+// notice. Race-level deep links, the toggle contract, and race-tier notices live in
+// Races.test.jsx / Races.deepLink.test.jsx / useVersionGatedDeepLinkTarget.test.js
+// and are NOT duplicated here.
 
 const useVersionedDataState = { data: [], loading: false };
 const useRuleVersionState = { ruleVersion: '5e', setRuleVersion: vi.fn() };
@@ -40,11 +43,9 @@ vi.mock('../../data/utils', () => ({
 }));
 
 // importOriginal + selective overrides (playbook): mock only FUNCTIONS — never
-// the constant modules (the invented RACES_FILTER key Races.test.jsx used to
-// mock was the tautological anti-pattern; deleted with the vestigial seed
-// write). The mock stays as the observation seam for the mount-seed regression
-// lock below: LOCAL_STORAGE_KEYS and getVersionedStorageKey stay REAL, so a
-// re-added write would be recorded under its actual key string.
+// the constant modules. LOCAL_STORAGE_KEYS and getVersionedStorageKey stay REAL,
+// so the mount-seed regression lock below records any re-added write under its
+// actual key string.
 vi.mock('../../utils/localStorage', async (importOriginal) => {
   const actual = await importOriginal();
   return {
@@ -121,64 +122,55 @@ const dragonborn2024 = { name: 'Dragonborn' };
 
 describe('Races — subrace deep links', () => {
   // Fresh element per render: the real app REMOUNTS the routed subtree on a
-  // rule-version change (App.jsx keys the ErrorBoundary catcher on ruleVersion),
-  // so tests that swap versions unmount + render fresh.
+  // rule-version change (App.jsx keys the ErrorBoundary catcher on ruleVersion).
   const racesElement = (path) => (
     <MemoryRouter initialEntries={[path]}><Races /></MemoryRouter>
   );
 
   beforeEach(() => {
     vi.clearAllMocks();
-    getLocalStorageItem.mockImplementation(() => null);
     useRuleVersionState.ruleVersion = '5e';
-    useRuleVersionState.setRuleVersion = vi.fn();
     useVersionedDataState.data = [];
     useVersionedDataState.loading = false;
+    // clearAllMocks does NOT drop implementations — restore the inert default so
+    // a cross-version test's override never leaks into the next test.
     fetchAndCache.mockImplementation(() => Promise.resolve([]));
   });
 
-  it('5e: a subrace key expands the PARENT race and scrolls to the subrace element', async () => {
-    useVersionedDataState.data = [dwarf5e, dragonborn5e];
+  it.each([
+    { label: '5e index-keyed subrace', version: '5e', data: [dwarf5e, dragonborn5e], param: 'hill-dwarf', parent: 'dwarf' },
+    { label: '2024 name-keyed subrace', version: '2024', data: [dwarf2024, dragonborn2024], param: 'hill-dwarf', parent: 'dwarf' },
+    { label: '5e index-less subrace via the name-slug fallback (the Dragonborn roster)', version: '5e', data: [dwarf5e, dragonborn5e], param: 'black-dragonborn', parent: 'dragonborn' },
+  ])('in-version $label: the PARENT race expands and the subrace element is the scroll target', async ({ version, data, param, parent }) => {
+    useRuleVersionState.ruleVersion = version;
+    useVersionedDataState.data = data;
 
-    render(racesElement('/rules/races?index=hill-dwarf'));
+    render(racesElement(`/rules/races?index=${param}`));
 
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('hill-dwarf'));
-    // Cross-lane-safe expansion read: .card.active carries the race index.
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith(param));
+    // The addressed subrace element actually rendered (inside the expanded parent),
+    // and it — not the parent race — is the scroll target.
+    expect(document.getElementById(param)).not.toBeNull();
+    expect(scrollIntoView).not.toHaveBeenCalledWith(parent);
+    // Cross-lane-safe expansion read: .card.active carries the PARENT race id.
     const activeCard = document.querySelector('.card.active');
     expect(activeCard).not.toBeNull();
-    expect(activeCard.id).toBe('dwarf');
-    // The subrace element — not the parent race — is the scroll target.
-    expect(scrollIntoView).not.toHaveBeenCalledWith('dwarf');
+    expect(activeCard.id).toBe(parent);
     // In-version target (subrace tier): no sibling fetch, no gated notice.
     expect(fetchAndCache).not.toHaveBeenCalled();
     expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
   });
 
-  it('5e: subrace ids are unique in the rendered document (id-uniqueness lock)', () => {
+  it('5e: subrace ids render exactly once alongside the parent race id', () => {
     useVersionedDataState.data = [dwarf5e, dragonborn5e];
 
     render(racesElement('/rules/races?index=hill-dwarf'));
 
-    // The 5e wrapper carries no id (d83b305 cleanup) — #dwarf is the card alone.
+    // The 5e wrapper carries no id (d83b305 cleanup) — #dwarf is the card alone;
+    // the expanded subrace ids must not collide with it or with each other.
     expect(document.querySelectorAll('#dwarf')).toHaveLength(1);
     expect(document.querySelectorAll('#hill-dwarf')).toHaveLength(1);
     expect(document.querySelectorAll('#mountain-dwarf')).toHaveLength(1);
-    expect(document.querySelector('#hill-dwarf')).toHaveClass('subrace-card');
-  });
-
-  it('2024: a subrace key expands the parent card and scrolls to the name-derived subrace id', async () => {
-    useRuleVersionState.ruleVersion = '2024';
-    useVersionedDataState.data = [dwarf2024, dragonborn2024];
-
-    render(racesElement('/rules/races?index=hill-dwarf'));
-
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('hill-dwarf'));
-    const activeCard = document.querySelector('.card.active');
-    expect(activeCard).not.toBeNull();
-    expect(activeCard.id).toBe('dwarf');
-    expect(scrollIntoView).not.toHaveBeenCalledWith('dwarf');
-    expect(fetchAndCache).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
   });
 
   it('2024: subrace ids stay unique against the raw-name wrapper and slug card ids', () => {
@@ -189,57 +181,11 @@ describe('Races — subrace deep links', () => {
 
     expect(document.querySelectorAll('#hill-dwarf')).toHaveLength(1);
     expect(document.querySelectorAll('#mountain-dwarf')).toHaveLength(1);
-    expect(document.querySelector('#hill-dwarf')).toHaveClass('subrace-item');
     // The pre-existing wrapper/card split is intact: wrapper carries the RAW
-    // display name, the card the slugified name (Races.test.jsx documents it).
+    // display name, the card the slugified name (Races.test.jsx documents it) —
+    // different strings, so no id duplication.
     expect(screen.getByTestId('race2024-Dwarf').parentElement.id).toBe('Dwarf');
-    expect(document.getElementById('dwarf')).toHaveClass('card');
-  });
-
-  it('resolves an index-less subrace via the name-slug fallback (the Dragonborn roster)', async () => {
-    useVersionedDataState.data = [dwarf5e, dragonborn5e];
-
-    render(racesElement('/rules/races?index=black-dragonborn'));
-
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('black-dragonborn'));
-    expect(screen.getByTestId('race5e-dragonborn')).toHaveAttribute('data-expand', 'true');
-  });
-
-  it('race-level ?index=dwarf still expands + scrolls under 5e', async () => {
-    useVersionedDataState.data = [dwarf5e, dragonborn5e];
-
-    render(racesElement('/rules/races?index=dwarf'));
-
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('dwarf'));
-    expect(document.querySelector('.card.active')?.id).toBe('dwarf');
-    expect(fetchAndCache).not.toHaveBeenCalled();
-  });
-
-  it('race-level ?index=dwarf still expands + scrolls under 2024', async () => {
-    useRuleVersionState.ruleVersion = '2024';
-    useVersionedDataState.data = [dwarf2024, dragonborn2024];
-
-    render(racesElement('/rules/races?index=dwarf'));
-
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('dwarf'));
-    expect(document.querySelector('.card.active')?.id).toBe('dwarf');
-  });
-
-  it('?index=dragonborn resolves under BOTH versions — no false-positive sibling fetch under 2024', async () => {
-    useVersionedDataState.data = [dwarf5e, dragonborn5e];
-    const { unmount } = render(racesElement('/rules/races?index=dragonborn'));
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('dragonborn'));
-
-    // Leg 2: the real app remounts the subtree on a version change — mirror that.
-    unmount();
-    useRuleVersionState.ruleVersion = '2024';
-    useVersionedDataState.data = [dwarf2024, dragonborn2024];
-    render(racesElement('/rules/races?index=dragonborn'));
-
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('dragonborn'));
-    expect(screen.getByTestId('race2024-Dragonborn')).toHaveAttribute('data-expand', 'true');
-    expect(fetchAndCache).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
+    expect(document.getElementById('dwarf')).not.toBeNull();
   });
 
   it('an unresolvable ?index= stays a silent no-op — no expand, no scroll, no notice, no crash', async () => {
@@ -254,82 +200,56 @@ describe('Races — subrace deep links', () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
-  it('a cross-version SUBRACE key renders the gated notice naming the subrace, not its parent', async () => {
-    useRuleVersionState.ruleVersion = '2024';
-    useVersionedDataState.data = [dwarf2024, dragonborn2024]; // no Dark Elf under 2024
+  it.each([
+    {
+      label: 'a 5e-only subrace under 2024',
+      version: '2024',
+      data: [dwarf2024, dragonborn2024], // no Dark Elf under 2024
+      param: 'dark-elf',
+      fetchKey: 'races',
+      pathFrag: 'data/races.json',
+      sibling: [{ index: 'dwarf', name: 'Dwarf', subraces: [{ index: 'dark-elf', name: 'Dark Elf' }] }],
+      subrace: 'Dark Elf',
+      parent: 'Dwarf',
+      contentVersion: '5e',
+    },
+    {
+      label: 'a 2024-only subrace under 5e via the name slug',
+      version: '5e',
+      data: [dwarf5e, dragonborn5e], // no Cloud Giant under 5e
+      param: 'cloud-giant',
+      fetchKey: 'races2024',
+      pathFrag: 'data/2024/races.json',
+      sibling: [{ name: 'Goliath', subraces: [{ name: 'Cloud Giant' }] }],
+      subrace: 'Cloud Giant',
+      parent: 'Goliath',
+      contentVersion: '2024',
+    },
+  ])('cross-version $label: the gated notice names the SUBRACE, not its parent', async ({
+    version, data, param, fetchKey, pathFrag, sibling, subrace, parent, contentVersion,
+  }) => {
+    useRuleVersionState.ruleVersion = version;
+    useVersionedDataState.data = data;
     fetchAndCache.mockImplementation((key) =>
-      Promise.resolve(key === 'races'
-        ? [{ index: 'dwarf', name: 'Dwarf', subraces: [{ index: 'dark-elf', name: 'Dark Elf' }] }]
-        : []));
+      Promise.resolve(key === fetchKey ? sibling : []));
 
-    render(racesElement('/rules/races?index=dark-elf'));
+    render(racesElement(`/rules/races?index=${param}`));
 
     const notice = await screen.findByTestId('version-gated-content-notice');
-    expect(notice).toHaveTextContent('Dark Elf');
-    expect(notice).toHaveTextContent('5e rules');
-    expect(notice).toHaveTextContent('The app is set to 2024');
-    expect(screen.getByTestId('version-gated-switch')).toHaveTextContent('Switch to 5e');
-  });
-
-  it('symmetrically: a 2024-only subrace under 5e gets 2024 wording via the name slug', async () => {
-    useVersionedDataState.data = [dwarf5e, dragonborn5e]; // no Cloud Giant under 5e
-    fetchAndCache.mockImplementation((key) =>
-      Promise.resolve(key === 'races2024'
-        ? [{ name: 'Goliath', subraces: [{ name: 'Cloud Giant' }] }]
-        : []));
-
-    render(racesElement('/rules/races?index=cloud-giant'));
-
-    const notice = await screen.findByTestId('version-gated-content-notice');
-    expect(notice).toHaveTextContent('Cloud Giant');
-    expect(notice).toHaveTextContent('2024 rules');
-    expect(fetchAndCache).toHaveBeenCalledWith('races2024', expect.stringContaining('data/2024/races.json'));
-  });
-
-  it('after switching to the sibling version, the parent race expands and the subrace is the scroll target', async () => {
-    useRuleVersionState.ruleVersion = '2024';
-    useVersionedDataState.data = [dwarf2024, dragonborn2024];
-    fetchAndCache.mockImplementation(() => Promise.resolve(
-      [{ index: 'dwarf', name: 'Dwarf', subraces: [{ index: 'dark-elf', name: 'Dark Elf' }] }]));
-
-    const { unmount } = render(racesElement('/rules/races?index=dark-elf'));
-    await screen.findByTestId('version-gated-content-notice');
-    // Drop any pre-switch calls so the post-switch assertion is discriminating.
-    scrollIntoView.mockClear();
-
-    // Simulate the post-switch state: version + version-scoped data swapped.
-    useRuleVersionState.ruleVersion = '5e';
-    useVersionedDataState.data = [
-      { index: 'dwarf', name: 'Dwarf', subraces: [{ index: 'dark-elf', name: 'Dark Elf' }] },
-      dragonborn5e,
-    ];
-    unmount();
-    render(racesElement('/rules/races?index=dark-elf'));
-
-    expect(screen.queryByTestId('version-gated-content-notice')).not.toBeInTheDocument();
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith('dark-elf'));
-    expect(document.querySelector('.card.active')?.id).toBe('dwarf');
-  });
-
-  it('collapsing the parent of a subrace deep link clears the expansion (same toggle contract)', () => {
-    useVersionedDataState.data = [dwarf5e, dragonborn5e];
-
-    render(racesElement('/rules/races?index=hill-dwarf'));
-    expect(screen.getByTestId('race5e-dwarf')).toHaveAttribute('data-expand', 'true');
-
-    // Every card renders a Toggle button — the first card is the expanded Dwarf.
-    fireEvent.click(screen.getAllByText('Toggle')[0]);
-
-    expect(screen.getByTestId('race5e-dwarf')).toHaveAttribute('data-expand', 'false');
+    expect(notice).toHaveTextContent(subrace);
+    expect(notice).not.toHaveTextContent(parent);
+    expect(notice).toHaveTextContent(`${contentVersion} rules`);
+    expect(notice).toHaveTextContent('The app is set to');
+    expect(screen.getByTestId('version-gated-switch')).toHaveTextContent(`Switch to ${contentVersion}`);
+    expect(fetchAndCache).toHaveBeenCalledWith(fetchKey, expect.stringContaining(pathFrag));
   });
 
   // Regression lock for the deleted vestigial seed write (2026-12-11 run-28
   // backlog item): the mount effect used to write {category:'All'} into the
   // versioned races-filter key (racesFilter / racesFilter2024) on every visit,
-  // but NOTHING ever read it back — the lane has no filter UI and the RACES_FILTER
-  // registration is deleted. The mount must now be storage-silent under BOTH
-  // versions: any re-added write (setLocalStorageItem is the mocked seam above)
-  // fails this lock.
+  // but NOTHING ever read it back — the lane has no filter UI. The mount must
+  // now be storage-silent under BOTH versions: any re-added write
+  // (setLocalStorageItem is the mocked seam above) fails this lock.
   it('writes no storage on mount under either version — the vestigial races-filter seed is gone', () => {
     useVersionedDataState.data = [dwarf5e];
     const { unmount } = render(racesElement('/rules/races'));

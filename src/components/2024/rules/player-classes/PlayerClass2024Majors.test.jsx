@@ -1,7 +1,11 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import PlayerClass2024Majors from './PlayerClass2024Majors';
 
+// scrollIntoView's gating behaviour (skip on cold deep-link mount, fire on user-initiated
+// change) is covered end-to-end in PlayerClasses.urlSync.test.jsx; here it only needs to
+// exist so effects don't throw in jsdom.
 vi.mock('../../../../data/utils', () => ({
     scrollIntoView: vi.fn(),
 }));
@@ -36,10 +40,13 @@ describe('PlayerClass2024Majors', () => {
         vi.clearAllMocks();
     });
 
-    it('returns null when playerClass has no majors', () => {
+    it.each([
+        ['missing majors', {}],
+        ['empty majors array', { majors: [] }],
+    ])('returns null when the playerClass has %s', (_label, playerClass) => {
         const { container } = render(
             <PlayerClass2024Majors
-                playerClass={{}}
+                playerClass={playerClass}
                 shownMajor=""
                 onShowMajor={onShowMajor}
                 majorFeatures={[]}
@@ -48,19 +55,7 @@ describe('PlayerClass2024Majors', () => {
         expect(container.firstChild).toBeNull();
     });
 
-    it('returns null when majors array is empty', () => {
-        const { container } = render(
-            <PlayerClass2024Majors
-                playerClass={{ majors: [] }}
-                shownMajor=""
-                onShowMajor={onShowMajor}
-                majorFeatures={[]}
-            />
-        );
-        expect(container.firstChild).toBeNull();
-    });
-
-    it('displays major options heading', () => {
+    it('renders the Major Options heading and every major with its subtitle', () => {
         render(
             <PlayerClass2024Majors
                 playerClass={mockPlayerClass}
@@ -70,37 +65,15 @@ describe('PlayerClass2024Majors', () => {
             />
         );
         expect(screen.getByText('Major Options')).toBeInTheDocument();
-    });
-
-    it('displays all majors', () => {
-        render(
-            <PlayerClass2024Majors
-                playerClass={mockPlayerClass}
-                shownMajor=""
-                onShowMajor={onShowMajor}
-                majorFeatures={[]}
-            />
-        );
         expect(screen.getByText('Path of the Berserker')).toBeInTheDocument();
         expect(screen.getByText('Path of the Totem Warrior')).toBeInTheDocument();
-    });
-
-    it('displays major subtitle', () => {
-        render(
-            <PlayerClass2024Majors
-                playerClass={mockPlayerClass}
-                shownMajor=""
-                onShowMajor={onShowMajor}
-                majorFeatures={[]}
-            />
-        );
         expect(screen.getByText('Berserker')).toBeInTheDocument();
         expect(screen.getByText('Totem Warrior')).toBeInTheDocument();
     });
 
     // The component is controlled by `shownMajor` (issue S2): clicking notifies the parent, and the
     // parent decides what is expanded. These tests assert the contract, not internal state.
-    it('displays major description when it is the shown major', () => {
+    it('shows the description and level-3 feature of the shown major', () => {
         render(
             <PlayerClass2024Majors
                 playerClass={mockPlayerClass}
@@ -110,17 +83,6 @@ describe('PlayerClass2024Majors', () => {
             />
         );
         expect(screen.getByText(/A furious warrior/)).toBeInTheDocument();
-    });
-
-    it('displays major features when it is the shown major', () => {
-        render(
-            <PlayerClass2024Majors
-                playerClass={mockPlayerClass}
-                shownMajor="Path of the Berserker"
-                shownLevel={3}
-                onShowMajor={onShowMajor}
-            />
-        );
         expect(screen.getByText(/Frenzy/)).toBeInTheDocument();
     });
 
@@ -137,21 +99,18 @@ describe('PlayerClass2024Majors', () => {
         expect(screen.queryByText(/Frenzy/)).not.toBeInTheDocument();
     });
 
-    it('calls onShowMajor with the major name when a closed major is clicked', () => {
-        render(
+    it('toggles by reporting the clicked major name, or an empty string when collapsing', () => {
+        const { rerender } = render(
             <PlayerClass2024Majors
                 playerClass={mockPlayerClass}
                 shownMajor=""
                 onShowMajor={onShowMajor}
             />
         );
-        const header = screen.getByText('Path of the Berserker').closest('.card-header');
-        header.click();
+        screen.getByText('Path of the Berserker').closest('.card-header').click();
         expect(onShowMajor).toHaveBeenCalledWith('Path of the Berserker');
-    });
 
-    it('calls onShowMajor with an empty string when the shown major is clicked', () => {
-        render(
+        rerender(
             <PlayerClass2024Majors
                 playerClass={mockPlayerClass}
                 shownMajor="Path of the Berserker"
@@ -159,12 +118,11 @@ describe('PlayerClass2024Majors', () => {
                 onShowMajor={onShowMajor}
             />
         );
-        const header = screen.getByText('Path of the Berserker').closest('.card-header');
-        header.click();
+        screen.getByText('Path of the Berserker').closest('.card-header').click();
         expect(onShowMajor).toHaveBeenCalledWith('');
     });
 
-    it('renders bonus proficiencies, skill proficiencies and hit points per level', () => {
+    it('renders bonus proficiencies, skill proficiencies, hit points, choices and spellcasting ability', () => {
         render(
             <PlayerClass2024Majors
                 playerClass={{
@@ -184,17 +142,13 @@ describe('PlayerClass2024Majors', () => {
                 onShowMajor={onShowMajor}
             />
         );
-        // NB the label/value separator is `&nbsp;` (U+00A0), so assert on the halves separately.
-        expect(document.body.textContent).toContain('Bonus Proficiencies:');
-        expect(document.body.textContent).toContain('Medium Armor, Shields');
-        expect(document.body.textContent).toContain('Bonus Skill Proficiencies:');
-        expect(document.body.textContent).toContain('3');
-        expect(document.body.textContent).toContain('Hit Points per Level:');
-        expect(document.body.textContent).toContain('+1');
-        expect(document.body.textContent).toContain('Skill Proficiencies:');
-        expect(document.body.textContent).toContain('Choose 1 from Skill: Deception, Skill: Performance');
-        expect(document.body.textContent).toContain('Spellcasting Ability:');
-        expect(document.body.textContent).toContain('Charisma');
+        // NB the label/value separator is `&nbsp;` (U+00A0), so pair label with value.
+        const text = document.body.textContent;
+        expect(text).toContain('Bonus Proficiencies:\u00a0Medium Armor, Shields');
+        expect(text).toContain('Bonus Skill Proficiencies:\u00a03');
+        expect(text).toContain('Hit Points per Level:\u00a0+1');
+        expect(text).toContain('Choose 1 from Skill: Deception, Skill: Performance');
+        expect(text).toContain('Spellcasting Ability:\u00a0Charisma');
     });
 
     it('renders the wild magic surge table', () => {
@@ -221,7 +175,7 @@ describe('PlayerClass2024Majors', () => {
         expect(document.body.textContent).toContain('2-4');
     });
 
-    it('groups Circle of the Land spells by land type', () => {
+    it('groups subclass spells by land type', () => {
         render(
             <PlayerClass2024Majors
                 playerClass={{
@@ -247,8 +201,8 @@ describe('PlayerClass2024Majors', () => {
     });
 });
 
-describe('PlayerClass2024Majors — all-zero spellcasting (Q3)', () => {
-    it('renders nothing for an all-zero spellcasting block', () => {
+describe('PlayerClass2024Majors — spellcasting data', () => {
+    it('renders nothing for an all-zero spellcasting block (Q3) but keeps other fields', () => {
         render(
             <PlayerClass2024Majors
                 playerClass={{
@@ -324,10 +278,9 @@ describe('PlayerClass2024Majors — all-zero spellcasting (Q3)', () => {
 });
 
 // The repo-wide expanded-card convention is `.card.active` — App.css `.card.active>.card-header`
-// paints the expanded header, and spells/races/monsters/locations/class cards all toggle it with
-// expansion. The major accordion is CONTROLLED by `shownMajor` (issue S2), so the class rides the
-// prop: expanded → the card root carries `card` AND `active`; collapse/swap → removed/exactly-one
-// (the MonsterLore accordion-single-expansion assertion pattern).
+// paints the expanded header. The major accordion is CONTROLLED by `shownMajor` (issue S2), so the
+// class rides the prop: exactly one card is active while expanded, none when collapsed, and a swap
+// moves .active to the newly shown major.
 describe('PlayerClass2024Majors — .active expansion convention', () => {
     const accordionClass = {
         majors: [
@@ -337,25 +290,7 @@ describe('PlayerClass2024Majors — .active expansion convention', () => {
     };
     const noop = vi.fn();
 
-    it('the expanded major card carries both card and active classes', () => {
-        const { container } = render(
-            <PlayerClass2024Majors
-                playerClass={accordionClass}
-                shownMajor="Path of the Berserker"
-                shownLevel={3}
-                onShowMajor={noop}
-            />
-        );
-        const activeCard = container.querySelector('.card.major-card.active');
-        expect(activeCard).toBeInTheDocument();
-        expect(activeCard).toHaveClass('card', 'major-card', 'active');
-        expect(activeCard.id).toBe('major-Path of the Berserker');
-        expect(container.querySelectorAll('.major-card.active')).toHaveLength(1);
-        // The collapsed sibling stays without .active.
-        expect(container.querySelectorAll('.card.major-card')).toHaveLength(2);
-    });
-
-    it('collapse removes the active class', () => {
+    it('tracks exactly one active card across expand, collapse and swap', () => {
         const { container, rerender } = render(
             <PlayerClass2024Majors
                 playerClass={accordionClass}
@@ -364,53 +299,30 @@ describe('PlayerClass2024Majors — .active expansion convention', () => {
                 onShowMajor={noop}
             />
         );
+        expect(container.querySelector('.card.major-card.active')).toHaveClass(
+            'card', 'major-card', 'active'
+        );
+        expect(container.querySelector('.major-card.active').id).toBe('major-Path of the Berserker');
         expect(container.querySelectorAll('.major-card.active')).toHaveLength(1);
+        expect(container.querySelectorAll('.card.major-card')).toHaveLength(2);
 
         rerender(
-            <PlayerClass2024Majors
-                playerClass={accordionClass}
-                shownMajor=""
-                shownLevel={3}
-                onShowMajor={noop}
-            />
+            <PlayerClass2024Majors playerClass={accordionClass} shownMajor="" shownLevel={3} onShowMajor={noop} />
         );
         expect(container.querySelector('.major-card.active')).not.toBeInTheDocument();
-        // Both card roots still render, just unexpanded.
         expect(container.querySelectorAll('.card.major-card')).toHaveLength(2);
-    });
-
-    it('accordion swap leaves exactly one active card — the newly shown major', () => {
-        const { container, rerender } = render(
-            <PlayerClass2024Majors
-                playerClass={accordionClass}
-                shownMajor="Path of the Berserker"
-                shownLevel={3}
-                onShowMajor={noop}
-            />
-        );
-        expect(container.querySelectorAll('.major-card.active')).toHaveLength(1);
 
         rerender(
-            <PlayerClass2024Majors
-                playerClass={accordionClass}
-                shownMajor="Path of the Totem Warrior"
-                shownLevel={3}
-                onShowMajor={noop}
-            />
+            <PlayerClass2024Majors playerClass={accordionClass} shownMajor="Path of the Totem Warrior" shownLevel={3} onShowMajor={noop} />
         );
         const activeCards = container.querySelectorAll('.major-card.active');
         expect(activeCards).toHaveLength(1);
         expect(activeCards[0].id).toBe('major-Path of the Totem Warrior');
-        expect(activeCards[0]).toHaveClass('card', 'major-card', 'active');
     });
 });
 
-// The ▼/▶ accordion glyph is a screen-only state indicator: an expanded 2024 class card
-// used to print static arrows (classes-2024-sorcerer-major-lvl3.pdf p4/p5, run-33 audit)
-// while every other lane prints zero glyphs. The no-print utility class
-// (print.css: body .no-print { display: none }) is the lock — it outranks the
-// .major-toggle-icon rule in Trait.css without !important. Locked in BOTH expansion
-// states: the glyph renders in either state, so both must stay out of print output.
+// The ▼/▶ accordion glyph is a screen-only state indicator: print.css hides body .no-print, and
+// the glyph must stay out of print output in BOTH expansion states (2026-12-11 print-chrome pass).
 describe('PlayerClass2024Majors — print chrome (no-print)', () => {
     const accordionClass = {
         majors: [
@@ -418,37 +330,32 @@ describe('PlayerClass2024Majors — print chrome (no-print)', () => {
             { name: 'Path of the Totem Warrior', features: [], spells: [] },
         ],
     };
-    const noop = vi.fn();
 
-    it('marks the expanded major glyph no-print so ▼ stays out of print output', () => {
-        const { container } = render(
+    it('marks the expansion glyph no-print in both expanded and collapsed states', () => {
+        const { container, rerender } = render(
             <PlayerClass2024Majors
                 playerClass={accordionClass}
                 shownMajor="Path of the Berserker"
                 shownLevel={3}
-                onShowMajor={noop}
+                onShowMajor={vi.fn()}
             />
         );
-        const expandedIcon = container.querySelector('.major-toggle-icon');
-        expect(expandedIcon).toBeInTheDocument();
-        expect(expandedIcon).toHaveClass('toggle-icon', 'major-toggle-icon', 'no-print');
-        expect(expandedIcon.textContent).toBe('▼');
-    });
+        // Every card header carries a glyph; all must be hidden from print.
+        const expandedIcons = container.querySelectorAll('.major-toggle-icon');
+        expect(expandedIcons).toHaveLength(2);
+        expandedIcons.forEach((icon) => expect(icon).toHaveClass('no-print'));
 
-    it('marks the collapsed major glyph no-print so ▶ stays out of print output', () => {
-        const { container } = render(
+        // Collapsed: both cards show a glyph, both hidden from print.
+        rerender(
             <PlayerClass2024Majors
                 playerClass={accordionClass}
                 shownMajor=""
                 shownLevel={3}
-                onShowMajor={noop}
+                onShowMajor={vi.fn()}
             />
         );
         const collapsedIcons = container.querySelectorAll('.major-toggle-icon');
         expect(collapsedIcons).toHaveLength(2);
-        collapsedIcons.forEach((icon) => {
-            expect(icon).toHaveClass('no-print');
-            expect(icon.textContent).toBe('▶');
-        });
+        collapsedIcons.forEach((icon) => expect(icon).toHaveClass('no-print'));
     });
 });

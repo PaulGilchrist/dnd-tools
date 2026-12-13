@@ -30,7 +30,7 @@ function AdventuringGearDetails({ equipmentItem, getContents }) {
     return (
         <div>
             <b>Category:</b>&nbsp;{equipmentItem.gear_category}<br />
-            {equipmentItem.contents && (
+            {equipmentItem.contents && equipmentItem.contents.length > 0 && (
                 <div>
                     <b>Contents:</b>&nbsp;{getContents()}<br />
                 </div>
@@ -145,8 +145,16 @@ function VehicleDetails({ equipmentItem }) {
 function PropertyDetails({ equipmentItem }) {
     return (
         <div>
-            <b>Construction Time:</b>&nbsp;{equipmentItem.construction_time.quantity} {equipmentItem.construction_time.unit}<br />
-            <b>Maintenance Cost:</b>&nbsp;{equipmentItem.maintenance_cost.quantity} {equipmentItem.maintenance_cost.unit} {equipmentItem.maintenance_cost.interval}<br />
+            {equipmentItem.construction_time && (
+                <div>
+                    <b>Construction Time:</b>&nbsp;{equipmentItem.construction_time.quantity} {equipmentItem.construction_time.unit}<br />
+                </div>
+            )}
+            {equipmentItem.maintenance_cost && (
+                <div>
+                    <b>Maintenance Cost:</b>&nbsp;{equipmentItem.maintenance_cost.quantity} {equipmentItem.maintenance_cost.unit} {equipmentItem.maintenance_cost.interval}<br />
+                </div>
+            )}
             <b>Skilled Hirelings:</b>&nbsp;{equipmentItem.skilled_hirelings}<br />
             <b>Unskilled Hirelings:</b>&nbsp;{equipmentItem.untrained_hirelings}<br />
         </div>
@@ -216,7 +224,7 @@ function WeaponDetails({ equipmentItem, weaponRange, getProperties, ruleVersion 
 }
 
 function ItemDescription({ equipmentItem }) {
-    if (!equipmentItem.description) return null;
+    if (!equipmentItem.description?.length) return null;
     return (
         <div>
             <hr />
@@ -231,7 +239,7 @@ function ItemDescription({ equipmentItem }) {
 }
 
 function ItemSpecial({ equipmentItem }) {
-    if (!equipmentItem.special) return null;
+    if (!equipmentItem.special?.length) return null;
     return (
         <div>
             <hr />

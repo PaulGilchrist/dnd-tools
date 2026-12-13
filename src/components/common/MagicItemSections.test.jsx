@@ -1,511 +1,340 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import {
-   ChargeSystem,
-   SpellCasting,
-   Damage,
-   SavingThrows,
-   Bonuses,
-   AdvantageDisadvantage,
-   Conditions,
-   ResistancesImmunities,
-   Curse,
-   Sentience,
-   Duration,
-   ActionTypes,
-   Properties,
-   AttunementRequirements
+    ChargeSystem,
+    Damage,
+    SavingThrows,
+    Bonuses,
+    AdvantageDisadvantage,
+    Conditions,
+    ResistancesImmunities,
+    Curse,
+    Sentience,
+    Duration,
+    ActionTypes,
+    Properties,
+    AttunementRequirements
 } from './MagicItemSections';
 
 vi.mock('../../utils/htmlUtils', () => ({
-   renderHtmlContent: vi.fn((html) => ({ __html: html })),
+    renderHtmlContent: vi.fn((html) => ({ __html: html })),
 }));
 
-// Helper to strip HTML tags for text content assertions
 const stripHtml = (html) => html.replace(/<[^>]*>/g, '');
 
 describe('MagicItemSections', () => {
-   const createMagicItem = (overrides = {}) => ({
-      index: 'wand-of-fireball',
-      name: 'Wand of Fireball',
-                 ...overrides,
-                 });
-
-   describe('ChargeSystem', () => {
-      it('returns null when chargeSystem is not provided', () => {
-         const magicItem = createMagicItem();
-         const { container } = render(<ChargeSystem magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('displays total charges', () => {
-         const magicItem = createMagicItem({
-            chargeSystem: { total_charges: 10 }
-               });
-         render(<ChargeSystem magicItem={magicItem} />);
-         expect(screen.getByText(/Has 10 charges/)).toBeInTheDocument();
-            });
-
-      it('displays regain type', () => {
-         const magicItem = createMagicItem({
-            chargeSystem: { regain_type: '2d8 charges at dawn' }
-               });
-         render(<ChargeSystem magicItem={magicItem} />);
-         expect(screen.getByText(/Regains 2d8 charges at dawn/)).toBeInTheDocument();
-            });
-
-      it('displays regain formula', () => {
-         const magicItem = createMagicItem({
-            chargeSystem: { regain_formula: '2d8' }
-               });
-         render(<ChargeSystem magicItem={magicItem} />);
-         expect(screen.getByText(/2d8/)).toBeInTheDocument();
-            });
-
-      it('displays destroy on exhaust warning', () => {
-         const magicItem = createMagicItem({
-            chargeSystem: { destroy_on_exhaust: true }
-               });
-         render(<ChargeSystem magicItem={magicItem} />);
-         expect(screen.getByText(/Destroyed when last charge expended/)).toBeInTheDocument();
-            });
-
-      it('displays recovery on exhaust info', () => {
-         const magicItem = createMagicItem({
-            chargeSystem: { recovery_on_exhaust: true }
-               });
-         render(<ChargeSystem magicItem={magicItem} />);
-         expect(screen.getByText(/Chance to recover charges/)).toBeInTheDocument();
-            });
-
-      it('displays all charge system properties', () => {
-         const magicItem = createMagicItem({
-            chargeSystem: {
-               total_charges: 10,
-               regain_type: '2d8 charges',
-               regain_formula: '2d8',
-               destroy_on_exhaust: true
-                   }
-                 });
-         render(<ChargeSystem magicItem={magicItem} />);
-         expect(screen.getByText(/Charge System:/)).toBeInTheDocument();
-     });
-      });
-
-   describe('SpellCasting', () => {
-      it('returns null when spellCasting is not provided', () => {
-         const magicItem = createMagicItem();
-         const { container } = render(<SpellCasting magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('displays save DC', () => {
-         const magicItem = createMagicItem({
-            spellCasting: { save_dc: 13 }
-            });
-         const { container } = render(<SpellCasting magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Save DC: 13');
-              });
-
-      it('displays attack bonus', () => {
-         const magicItem = createMagicItem({
-            spellCasting: { attack_bonus: 5 }
-            });
-         const { container } = render(<SpellCasting magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Spell Attack Bonus: 5');
-              });
-
-      it('displays spells list', () => {
-         const magicItem = createMagicItem({
-            spellCasting: {
-               spells: [
-                    { name: 'Fireball', level: 3, charge_cost: 3 }
-                      ]
-                   }
-                 });
-         const { container } = render(<SpellCasting magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Fireball');
-              });
-
-      it('handles singular charge cost', () => {
-         const magicItem = createMagicItem({
-            spellCasting: {
-               spells: [
-                    { name: 'Burning Hands', level: 2, charge_cost: 1 }
-                      ]
-                   }
-                 });
-         const { container } = render(<SpellCasting magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('1 charge');
-              });
-
-      it('handles plural charge cost', () => {
-         const magicItem = createMagicItem({
-            spellCasting: {
-               spells: [
-                    { name: 'Fireball', level: 3, charge_cost: 3 }
-                      ]
-                   }
-                 });
-         const { container } = render(<SpellCasting magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('3 charges');
-     });
-      });
-
-   describe('Damage', () => {
-      it('returns null when damage is not provided', () => {
-         const magicItem = createMagicItem();
-         const { container } = render(<Damage magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('displays damage dice and type', () => {
-         const magicItem = createMagicItem({
-            damage: { damage_dice: '2d8', damage_type: 'fire' }
-            });
-         const { container } = render(<Damage magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Damage: 2d8 fire');
-              });
-
-      it('displays extra damage', () => {
-         const magicItem = createMagicItem({
-            damage: { extra_damage: '1d6 force' }
-   });
-         const { container } = render(<Damage magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Extra Damage: 1d6 force');
-              });
-      });
-
-   describe('SavingThrows', () => {
-      it('returns null when savingThrows is not provided', () => {
-         const magicItem = createMagicItem();
-         const { container } = render(<SavingThrows magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('returns null when savingThrows is empty', () => {
-         const magicItem = createMagicItem({ savingThrows: [] });
-         const { container } = render(<SavingThrows magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('displays saving throws', () => {
-         const magicItem = createMagicItem({
-            savingThrows: [
-                  { dc: 13, ability: 'Dexterity', effect_on_fail: '10 fire damage' }
-                   ]
-                 });
-         const { container } = render(<SavingThrows magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('DC 13 Dexterity');
-         expect(stripHtml(container.innerHTML)).toContain('10 fire damage');
-              });
-
-      it('displays effect on success', () => {
-         const magicItem = createMagicItem({
-            savingThrows: [
-                  { dc: 13, ability: 'Dexterity', effect_on_fail: '10 fire damage', effect_on_success: 'half damage' }
-                   ]
-                 });
-         const { container } = render(<SavingThrows magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('half damage');
-              });
-      });
-
-   describe('Bonuses', () => {
-      it('returns null when bonuses is not provided', () => {
-         const magicItem = createMagicItem();
-         const { container } = render(<Bonuses magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('displays attack bonus', () => {
-         const magicItem = createMagicItem({
-            bonuses: { attack_bonus: 3 }
-            });
-         const { container } = render(<Bonuses magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Attack Bonus: +3');
-              });
-
-      it('displays damage bonus', () => {
-         const magicItem = createMagicItem({
-            bonuses: { damage_bonus: 3 }
-            });
-         const { container } = render(<Bonuses magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Damage Bonus: +3');
-              });
-
-      it('displays AC bonus', () => {
-         const magicItem = createMagicItem({
-            bonuses: { ac_bonus: 1 }
-            });
-         const { container } = render(<Bonuses magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('AC Bonus: +1');
-              });
-
-      it('displays saving throw bonus', () => {
-         const magicItem = createMagicItem({
-            bonuses: { saving_throw_bonus: 2 }
-            });
-         const { container } = render(<Bonuses magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Saving Throw Bonus: +2');
-              });
-
-      it('displays ability check bonus', () => {
-         const magicItem = createMagicItem({
-            bonuses: { ability_check_bonus: 2 }
-            });
-         const { container } = render(<Bonuses magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Ability Check Bonus: +2');
-              });
-
-      it('displays ability score increase', () => {
-         const magicItem = createMagicItem({
-            bonuses: {
-               ability_score_increase: { amount: 1, ability: 'Strength', maximum: 20 }
-                   }
-                 });
-         const { container } = render(<Bonuses magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Ability Score Increase: +1 to Strength');
-         expect(stripHtml(container.innerHTML)).toContain('max 20');
-              });
-      });
-
-   describe('AdvantageDisadvantage', () => {
-      it('returns null when advantageDisadvantage is not provided', () => {
-         const magicItem = createMagicItem();
-         const { container } = render(<AdvantageDisadvantage magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('displays advantage on', () => {
-         const magicItem = createMagicItem({
-            advantageDisadvantage: { advantage_on: ['Stealth checks', 'Perception checks'] }
-            });
-         const { container } = render(<AdvantageDisadvantage magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Advantage on:');
-              });
-
-      it('displays disadvantage on', () => {
-         const magicItem = createMagicItem({
-            advantageDisadvantage: { disadvantage_on: ['Charisma checks'] }
-            });
-         const { container } = render(<AdvantageDisadvantage magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Disadvantage on:');
-              });
-
-      it('returns null when both lists are empty', () => {
-         const magicItem = createMagicItem({
-            advantageDisadvantage: { advantage_on: [], disadvantage_on: [] }
-               });
-         const { container } = render(<AdvantageDisadvantage magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-     });
-      });
-
-   describe('Conditions', () => {
-      it('returns null when conditions is not provided', () => {
-         const magicItem = createMagicItem();
-         const { container } = render(<Conditions magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('returns null when conditions is empty', () => {
-         const magicItem = createMagicItem({ conditions: [] });
-         const { container } = render(<Conditions magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('displays conditions', () => {
-         const magicItem = createMagicItem({ conditions: ['Poisoned', 'Blinded'] });
-         render(<Conditions magicItem={magicItem} />);
-         expect(screen.getByText(/Conditions:/)).toBeInTheDocument();
-         expect(screen.getByText(/Poisoned, Blinded/)).toBeInTheDocument();
-     });
-      });
-
-   describe('ResistancesImmunities', () => {
-      it('returns null when neither resistances nor immunities are provided', () => {
-         const magicItem = createMagicItem();
-         const { container } = render(<ResistancesImmunities magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('displays resistances', () => {
-         const magicItem = createMagicItem({ resistances: ['fire', 'cold'] });
-         const { container } = render(<ResistancesImmunities magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Resistances:');
-         expect(stripHtml(container.innerHTML)).toContain('fire, cold');
-              });
-
-      it('displays immunities', () => {
-         const magicItem = createMagicItem({ immunities: ['poison'] });
-         const { container } = render(<ResistancesImmunities magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Immunities:');
-         expect(stripHtml(container.innerHTML)).toContain('poison');
-              });
-      });
-
-   describe('Curse', () => {
-      it('returns null when curse is not provided', () => {
-         const magicItem = createMagicItem();
-         const { container } = render(<Curse magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('displays curse description', () => {
-         const magicItem = createMagicItem({
-            curse: { description: 'Cannot remove the item' }
-               });
-         render(<Curse magicItem={magicItem} />);
-         expect(screen.getByText(/Curse:/)).toBeInTheDocument();
-         expect(screen.getByText(/Cannot remove the item/)).toBeInTheDocument();
-            });
-
-      it('displays curse removal info', () => {
-         const magicItem = createMagicItem({
-            curse: { description: 'Cursed', removal: 'Wish spell' }
-               });
-         render(<Curse magicItem={magicItem} />);
-         expect(screen.getByText(/Removal: Wish spell/)).toBeInTheDocument();
-     });
-      });
-
-   describe('Sentience', () => {
-      it('returns null when sentience is not provided', () => {
-         const magicItem = createMagicItem();
-         const { container } = render(<Sentience magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('displays sentience properties', () => {
-         const magicItem = createMagicItem({
-            sentience: {
-               alignment: 'Chaotic Good',
-               intelligence: 10,
-               wisdom: 12,
-               charisma: 14,
-               languages: ['Common', 'Elvish'],
-               personality: 'Friendly',
-               purpose: 'Protect its owner',
-               communication: 'Telepathy'
-                   }
-                 });
-         const { container } = render(<Sentience magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Alignment: Chaotic Good');
-         expect(stripHtml(container.innerHTML)).toContain('Intelligence: 10');
-         expect(stripHtml(container.innerHTML)).toContain('Wisdom: 12');
-         expect(stripHtml(container.innerHTML)).toContain('Charisma: 14');
-              });
-      });
-
-   describe('Duration', () => {
-      it('returns null when duration is not provided', () => {
-         const magicItem = createMagicItem();
-         const { container } = render(<Duration magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('displays duration', () => {
-         const magicItem = createMagicItem({ duration: '1 hour' });
-         const { container } = render(<Duration magicItem={magicItem} />);
-         expect(stripHtml(container.innerHTML)).toContain('Duration:');
-         expect(stripHtml(container.innerHTML)).toContain('1 hour');
-              });
-      });
-
-   describe('ActionTypes', () => {
-      it('returns null when actionTypes is not provided', () => {
-         const magicItem = createMagicItem();
-         const { container } = render(<ActionTypes magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('returns null when actionTypes is empty', () => {
-         const magicItem = createMagicItem({ actionTypes: [] });
-         const { container } = render(<ActionTypes magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('displays action types', () => {
-         const magicItem = createMagicItem({ actionTypes: ['Action', 'Bonus Action'] });
-         render(<ActionTypes magicItem={magicItem} />);
-         expect(screen.getByText(/Action Types:/)).toBeInTheDocument();
-         expect(screen.getByText(/Action, Bonus Action/)).toBeInTheDocument();
-     });
-      });
-
-   describe('Properties', () => {
-      it('returns null when properties is not provided', () => {
-         const magicItem = createMagicItem();
-         const { container } = render(<Properties magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('returns null when properties is empty', () => {
-         const magicItem = createMagicItem({ properties: [] });
-         const { container } = render(<Properties magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('displays properties', () => {
-         const magicItem = createMagicItem({ properties: ['Ranged', 'Loading'] });
-         render(<Properties magicItem={magicItem} />);
-         expect(screen.getByText(/Properties:/)).toBeInTheDocument();
-         expect(screen.getByText(/Ranged, Loading/)).toBeInTheDocument();
-     });
-      });
-
-   describe('AttunementRequirements', () => {
-      it('returns null when attunementRequirements is not provided', () => {
-         const magicItem = createMagicItem();
-         const { container } = render(<AttunementRequirements magicItem={magicItem} />);
-         expect(container.firstChild).toBeNull();
-            });
-
-      it('displays attunement requirements', () => {
-         const magicItem = createMagicItem({ attunementRequirements: 'Requires attunement by a wizard' });
-         render(<AttunementRequirements magicItem={magicItem} />);
-         expect(screen.getByText(/Attunement Requirement:/)).toBeInTheDocument();
-         expect(screen.getByText(/Requires attunement by a wizard/)).toBeInTheDocument();
+    // SpellCasting and Bonuses are re-exported here from MagicItemSpellcasting.jsx and
+    // MagicItemBonuses.jsx. SpellCasting is fully covered in MagicItemSpellcasting.test.jsx
+    // (and its weaker duplicates were removed from this file); only the basics the
+    // MagicItemBonuses.test.jsx header explicitly delegates here are kept below.
+    const createMagicItem = (overrides = {}) => ({
+        index: 'wand-of-fireball',
+        name: 'Wand of Fireball',
+        ...overrides,
     });
-      });
-});
 
-describe('MagicItemSections — plan 06 fixes', () => {
-   const createItem = (overrides = {}) => ({ index: 'x', name: 'X', ...overrides });
+    const textOf = (ui) => stripHtml(render(ui).container.innerHTML);
 
-   describe('SavingThrows', () => {
-      it('renders the skill alongside the ability', () => {
-         // Bag of Devouring: { ability: 'Strength', skill: 'Athletics' }
-         const { container } = render(
-            <SavingThrows magicItem={createItem({
-               savingThrows: [{ dc: 15, ability: 'Strength', skill: 'Athletics', effect_on_fail: '' }],
-            })} />
-         );
-         expect(stripHtml(container.innerHTML)).toContain('DC 15 Strength (Athletics)');
-      });
+    describe('ChargeSystem', () => {
+        it('renders nothing without a chargeSystem', () => {
+            const { container } = render(<ChargeSystem magicItem={createMagicItem()} />);
+            expect(container.firstChild).toBeNull();
+        });
 
-      // Scroll of Protection carries only an effect_on_success; the old code printed
-      // "DC 15 Charisma: undefined".
-      it('omits the fail clause when there is no effect_on_fail', () => {
-         const { container } = render(
-            <SavingThrows magicItem={createItem({
-               savingThrows: [{ dc: 15, ability: 'Charisma', effect_on_success: 'ceases to be affected' }],
-            })} />
-         );
-         const text = stripHtml(container.innerHTML);
-         expect(text).toContain('DC 15 Charisma');
-         expect(text).not.toContain('undefined');
-         expect(text).toContain('ceases to be affected');
-      });
-   });
+        it('renders every charge system field', () => {
+            const { container } = render(
+                <ChargeSystem magicItem={createMagicItem({
+                    chargeSystem: {
+                        total_charges: 10,
+                        regain_type: '2d8 charges at dawn',
+                        regain_formula: '2d8',
+                        destroy_on_exhaust: true,
+                        recovery_on_exhaust: true,
+                    },
+                })} />
+            );
+            const text = stripHtml(container.innerHTML);
+            expect(text).toContain('Charge System:');
+            expect(text).toContain('Has 10 charges');
+            expect(text).toContain('Regains 2d8 charges at dawn');
+            expect(text).toContain('(2d8)');
+            expect(text).toContain('Destroyed when last charge expended');
+            expect(text).toContain('Chance to recover charges');
+            // Exact rendered markup: the exhaust warnings are real styled spans, not escaped text.
+            expect(container.innerHTML).toBe(
+                '<div><b>Charge System:</b> Has 10 charges Regains 2d8 charges at dawn (2d8) '
+                + '<span class="text-danger">Destroyed when last charge expended</span> '
+                + '<span class="text-success">Chance to recover charges when last charge expended</span></div>'
+            );
+        });
 
-   describe('Sentience', () => {
-      it('renders darkvision', () => {
-         const { container } = render(
-            <Sentience magicItem={createItem({ sentience: { alignment: 'Chaotic Neutral', darkvision: 120 } })} />
-         );
-         expect(stripHtml(container.innerHTML)).toContain('Darkvision: 120 ft.');
-      });
-   });
+        it('renders the exhaust warnings as styled spans, not escaped markup', () => {
+            // Regression (run1#35): the <span class="text-danger"> / <span class="text-success">
+            // strings were pushed into a plain JSX child list, so React escaped them — users
+            // literally saw the markup and the text-danger / text-success styling never applied.
+            const { container } = render(
+                <ChargeSystem magicItem={createMagicItem({
+                    chargeSystem: { destroy_on_exhaust: true, recovery_on_exhaust: true },
+                })} />
+            );
+            expect(container.innerHTML).not.toContain('&lt;');
+            const danger = container.querySelector('.text-danger');
+            expect(danger).not.toBeNull();
+            expect(danger.textContent).toBe('Destroyed when last charge expended');
+            const success = container.querySelector('.text-success');
+            expect(success).not.toBeNull();
+            expect(success.textContent).toBe('Chance to recover charges when last charge expended');
+        });
+    });
+
+    describe('Damage', () => {
+        it('renders nothing without a damage block', () => {
+            const { container } = render(<Damage magicItem={createMagicItem()} />);
+            expect(container.firstChild).toBeNull();
+        });
+
+        it('renders damage dice, type and extra damage', () => {
+            const text = textOf(
+                <Damage magicItem={createMagicItem({
+                    damage: { damage_dice: '2d8', damage_type: 'fire', extra_damage: '1d6 force' },
+                })} />
+            );
+            expect(text).toContain('Damage: 2d8 fire');
+            expect(text).toContain('Extra Damage: 1d6 force');
+        });
+    });
+
+    describe('SavingThrows', () => {
+        it.each([
+            ['savingThrows is missing', {}],
+            ['savingThrows is empty', { savingThrows: [] }],
+        ])('renders nothing when %s', (_label, overrides) => {
+            const { container } = render(<SavingThrows magicItem={createMagicItem(overrides)} />);
+            expect(container.firstChild).toBeNull();
+        });
+
+        it('renders each entry with its ability, skill and effects', () => {
+            // Entry shapes seen in the data: Bag of Devouring carries a `skill` alongside
+            // `ability`; Scroll of Protection carries only an `effect_on_success` (the old
+            // code printed "DC 15 Charisma: undefined" when effect_on_fail was absent).
+            const text = textOf(
+                <SavingThrows magicItem={createMagicItem({
+                    savingThrows: [
+                        { dc: 13, ability: 'Dexterity', effect_on_fail: '10 fire damage' },
+                        { dc: 15, ability: 'Strength', skill: 'Athletics', effect_on_success: 'half damage' },
+                        { dc: 15, ability: 'Charisma', effect_on_success: 'ceases to be affected' },
+                    ],
+                })} />
+            );
+            expect(text).toContain('DC 13 Dexterity: 10 fire damage');
+            expect(text).toContain('DC 15 Strength (Athletics)');
+            expect(text).toContain('(Success: half damage)');
+            expect(text).toContain('DC 15 Charisma');
+            expect(text).toContain('ceases to be affected');
+            expect(text).not.toContain('undefined');
+        });
+    });
+
+    describe('Bonuses', () => {
+        it('renders nothing without a bonuses block', () => {
+            const { container } = render(<Bonuses magicItem={createMagicItem()} />);
+            expect(container.firstChild).toBeNull();
+        });
+
+        it.each([
+            ['attack_bonus', 3, 'Attack Bonus: +3'],
+            ['damage_bonus', 3, 'Damage Bonus: +3'],
+            ['ac_bonus', 1, 'AC Bonus: +1'],
+            ['saving_throw_bonus', 2, 'Saving Throw Bonus: +2'],
+            ['ability_check_bonus', 2, 'Ability Check Bonus: +2'],
+        ])('renders %s as "%s"', (field, value, expected) => {
+            const text = textOf(
+                <Bonuses magicItem={createMagicItem({ bonuses: { [field]: value } })} />
+            );
+            expect(text).toContain(expected);
+        });
+
+        it('renders an ability score increase with its maximum', () => {
+            const text = textOf(
+                <Bonuses magicItem={createMagicItem({
+                    bonuses: { ability_score_increase: { amount: 1, ability: 'Strength', maximum: 20 } },
+                })} />
+            );
+            expect(text).toContain('Ability Score Increase: +1 to Strength');
+            expect(text).toContain('max 20');
+        });
+    });
+
+    describe('AdvantageDisadvantage', () => {
+        it.each([
+            ['advantageDisadvantage is missing', {}],
+            ['both lists are empty', { advantageDisadvantage: { advantage_on: [], disadvantage_on: [] } }],
+        ])('renders nothing when %s', (_label, overrides) => {
+            const { container } = render(<AdvantageDisadvantage magicItem={createMagicItem(overrides)} />);
+            expect(container.firstChild).toBeNull();
+        });
+
+        it('renders advantage and disadvantage lists', () => {
+            const text = textOf(
+                <AdvantageDisadvantage magicItem={createMagicItem({
+                    advantageDisadvantage: {
+                        advantage_on: ['Stealth checks', 'Perception checks'],
+                        disadvantage_on: ['Charisma checks'],
+                    },
+                })} />
+            );
+            expect(text).toContain('Advantage on: Stealth checks, Perception checks');
+            expect(text).toContain('Disadvantage on: Charisma checks');
+        });
+    });
+
+    describe('Conditions', () => {
+        it.each([
+            ['conditions is missing', {}],
+            ['conditions is empty', { conditions: [] }],
+        ])('renders nothing when %s', (_label, overrides) => {
+            const { container } = render(<Conditions magicItem={createMagicItem(overrides)} />);
+            expect(container.firstChild).toBeNull();
+        });
+
+        it('renders the joined condition list', () => {
+            const text = textOf(
+                <Conditions magicItem={createMagicItem({ conditions: ['Poisoned', 'Blinded'] })} />
+            );
+            expect(text).toContain('Conditions: Poisoned, Blinded');
+        });
+    });
+
+    describe('ResistancesImmunities', () => {
+        it('renders nothing without resistances or immunities', () => {
+            const { container } = render(<ResistancesImmunities magicItem={createMagicItem()} />);
+            expect(container.firstChild).toBeNull();
+        });
+
+        it('renders resistances and immunities', () => {
+            const text = textOf(
+                <ResistancesImmunities magicItem={createMagicItem({
+                    resistances: ['fire', 'cold'],
+                    immunities: ['poison'],
+                })} />
+            );
+            expect(text).toContain('Resistances: fire, cold');
+            expect(text).toContain('Immunities: poison');
+        });
+    });
+
+    describe('Curse', () => {
+        it('renders nothing without a curse block', () => {
+            const { container } = render(<Curse magicItem={createMagicItem()} />);
+            expect(container.firstChild).toBeNull();
+        });
+
+        it('renders description and removal info', () => {
+            const text = textOf(
+                <Curse magicItem={createMagicItem({
+                    curse: { description: 'Cannot remove the item', removal: 'Wish spell' },
+                })} />
+            );
+            expect(text).toContain('Curse:');
+            expect(text).toContain('Cannot remove the item');
+            expect(text).toContain('Removal: Wish spell');
+        });
+    });
+
+    describe('Sentience', () => {
+        it('renders nothing without a sentience block', () => {
+            const { container } = render(<Sentience magicItem={createMagicItem()} />);
+            expect(container.firstChild).toBeNull();
+        });
+
+        it('renders every sentience field', () => {
+            const text = textOf(
+                <Sentience magicItem={createMagicItem({
+                    sentience: {
+                        alignment: 'Chaotic Good',
+                        intelligence: 10,
+                        wisdom: 12,
+                        charisma: 14,
+                        darkvision: 120,
+                        languages: ['Common', 'Elvish'],
+                        personality: 'Friendly',
+                        purpose: 'Protect its owner',
+                        communication: 'Telepathy',
+                    },
+                })} />
+            );
+            expect(text).toContain('Alignment: Chaotic Good');
+            expect(text).toContain('Intelligence: 10');
+            expect(text).toContain('Wisdom: 12');
+            expect(text).toContain('Charisma: 14');
+            expect(text).toContain('Darkvision: 120 ft.');
+            expect(text).toContain('Languages: Common, Elvish');
+            expect(text).toContain('Personality: Friendly');
+            expect(text).toContain('Purpose: Protect its owner');
+            expect(text).toContain('Communication: Telepathy');
+        });
+    });
+
+    describe('Duration', () => {
+        it('renders nothing without a duration', () => {
+            const { container } = render(<Duration magicItem={createMagicItem()} />);
+            expect(container.firstChild).toBeNull();
+        });
+
+        it('renders the duration', () => {
+            const text = textOf(<Duration magicItem={createMagicItem({ duration: '1 hour' })} />);
+            expect(text).toContain('Duration: 1 hour');
+        });
+    });
+
+    describe('ActionTypes', () => {
+        it.each([
+            ['actionTypes is missing', {}],
+            ['actionTypes is empty', { actionTypes: [] }],
+        ])('renders nothing when %s', (_label, overrides) => {
+            const { container } = render(<ActionTypes magicItem={createMagicItem(overrides)} />);
+            expect(container.firstChild).toBeNull();
+        });
+
+        it('renders the joined action type list', () => {
+            const text = textOf(
+                <ActionTypes magicItem={createMagicItem({ actionTypes: ['Action', 'Bonus Action'] })} />
+            );
+            expect(text).toContain('Action Types: Action, Bonus Action');
+        });
+    });
+
+    describe('Properties', () => {
+        it.each([
+            ['properties is missing', {}],
+            ['properties is empty', { properties: [] }],
+        ])('renders nothing when %s', (_label, overrides) => {
+            const { container } = render(<Properties magicItem={createMagicItem(overrides)} />);
+            expect(container.firstChild).toBeNull();
+        });
+
+        it('renders the joined property list', () => {
+            const text = textOf(
+                <Properties magicItem={createMagicItem({ properties: ['Ranged', 'Loading'] })} />
+            );
+            expect(text).toContain('Properties: Ranged, Loading');
+        });
+    });
+
+    describe('AttunementRequirements', () => {
+        it('renders nothing without attunement requirements', () => {
+            const { container } = render(<AttunementRequirements magicItem={createMagicItem()} />);
+            expect(container.firstChild).toBeNull();
+        });
+
+        it('renders the attunement requirement', () => {
+            const text = textOf(
+                <AttunementRequirements magicItem={createMagicItem({
+                    attunementRequirements: 'Requires attunement by a wizard',
+                })} />
+            );
+            expect(text).toContain('Attunement Requirement: Requires attunement by a wizard');
+        });
+    });
 });

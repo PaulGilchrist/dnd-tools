@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { useDataCache } from './dataServiceHooks';
@@ -60,22 +61,13 @@ describe('useDataCache', () => {
         expect(result.current.error).toBeNull();
 
         // ...and the bumped attempt counter re-runs the effect, genuinely
-        // refetching (fetchAndCache never caches a rejected result).
+        // refetching (fetchAndCache never caches a rejected result). Recovery
+        // here also proves the success branch: data set, loading cleared,
+        // error null — the same code path as a plain successful first fetch.
         await waitFor(() => expect(result.current.data).toEqual(recovered));
         expect(result.current.loading).toBe(false);
         expect(result.current.error).toBeNull();
         expect(fetchAndCache).toHaveBeenCalledTimes(2);
         expect(fetchAndCache).toHaveBeenLastCalledWith(KEY, URL);
-    });
-
-    it('keeps error null on a successful fetch', async () => {
-        const data = [{ index: 'goblin', name: 'Goblin' }];
-        fetchAndCache.mockResolvedValue(data);
-
-        const { result } = renderHook(() => useDataCache(KEY, URL));
-
-        await waitFor(() => expect(result.current.data).toEqual(data));
-        expect(result.current.loading).toBe(false);
-        expect(result.current.error).toBeNull();
     });
 });

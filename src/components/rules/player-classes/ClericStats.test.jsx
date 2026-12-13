@@ -1,45 +1,31 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import ClericStats from './ClericStats';
 
 describe('ClericStats', () => {
-    it('returns null when class_specific is not provided', () => {
-        const { container } = render(<ClericStats class_specific={null} />);
-        expect(container.firstChild).toBeNull();
+    it.each([
+        { label: 'class_specific is not provided', class_specific: undefined },
+        { label: 'class_specific is null', class_specific: null },
+    ])('renders nothing when $label', ({ class_specific }) => {
+        const { container } = render(<ClericStats class_specific={class_specific} />);
+        expect(container).toBeEmptyDOMElement();
     });
 
-    it('displays channel divinity charges', () => {
-        render(<ClericStats class_specific={{ channel_divinity_charges: 1 }} />);
-        expect(screen.getByText(/Channel Divinity Charges/)).toBeInTheDocument();
-        expect(screen.getByText(/1/)).toBeInTheDocument();
-    });
-
-    it('displays destroy undead CR', () => {
-        render(<ClericStats class_specific={{ destroy_undead_cr: 1 }} />);
-        expect(screen.getByText(/Destroy Undead CR/)).toBeInTheDocument();
-        expect(screen.getByText(/1/)).toBeInTheDocument();
-    });
-
-    it('displays both stats together', () => {
-        render(
+    it('displays both stats with their values', () => {
+        const { container } = render(
             <ClericStats
-                class_specific={{
-                    channel_divinity_charges: 2,
-                    destroy_undead_cr: 3,
-                }}
+                class_specific={{ channel_divinity_charges: 2, destroy_undead_cr: 3 }}
             />
         );
-        expect(screen.getByText(/Channel Divinity Charges/)).toBeInTheDocument();
-        expect(screen.getByText(/Destroy Undead CR/)).toBeInTheDocument();
+        expect(container.textContent).toMatch(/Channel Divinity Charges:\s*2/);
+        expect(container.textContent).toMatch(/Destroy Undead CR:\s*3/);
     });
 
-    it('does not display channel divinity when 0', () => {
-        render(<ClericStats class_specific={{ channel_divinity_charges: 0 }} />);
-        expect(screen.queryByText(/Channel Divinity Charges/)).not.toBeInTheDocument();
-    });
-
-    it('does not display destroy undead when 0', () => {
-        render(<ClericStats class_specific={{ destroy_undead_cr: 0 }} />);
-        expect(screen.queryByText(/Destroy Undead CR/)).not.toBeInTheDocument();
+    it('hides stats whose value is zero', () => {
+        const { container } = render(
+            <ClericStats class_specific={{ channel_divinity_charges: 0, destroy_undead_cr: 0 }} />
+        );
+        expect(container.textContent).not.toMatch(/Channel Divinity Charges|Destroy Undead CR/);
     });
 });

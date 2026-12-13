@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import {
     buildActionClauses,
@@ -11,29 +12,23 @@ import {
     formatUsage,
 } from './monsterActionFormat';
 
+// Unit coverage for both modules lives here on purpose — the MonsterActions / MonsterReactions /
+// UsageBadge component tests delegate value formatting and clause building to this file.
+
 describe('withRolledAverage', () => {
     // The convention is verified against the data: floor((count*(faces+1))/2) + modifier reproduces
     // the number in the parentheses in 1009 of the 1013 monster descriptions that carry a
     // damage_dice_primary.
-    it('averages a plain dice expression', () => {
-        expect(withRolledAverage('2d6')).toBe('7 (2d6)');
-        expect(withRolledAverage('1d4')).toBe('2 (1d4)');
-        expect(withRolledAverage('1d8')).toBe('4 (1d8)');
-    });
-
-    it('keeps an inline modifier and adds it to the average', () => {
-        expect(withRolledAverage('1d4 + 2')).toBe('4 (1d4 + 2)');
-        expect(withRolledAverage('4d12 + 9')).toBe('35 (4d12 + 9)');
-    });
-
-    it('applies a passed modifier when the expression has none', () => {
-        expect(withRolledAverage('3d4', 2)).toBe('9 (3d4 + 2)');
-        expect(withRolledAverage('1d8', -1)).toBe('3 (1d8 - 1)');
-    });
-
-    it('treats a zero or absent modifier as no modifier', () => {
-        expect(withRolledAverage('2d6', 0)).toBe('7 (2d6)');
-        expect(withRolledAverage('2d6', undefined)).toBe('7 (2d6)');
+    it.each([
+        { label: 'a plain dice expression', dice: '2d6', modifier: undefined, expected: '7 (2d6)' },
+        { label: 'a single die (implicit count of 1)', dice: '1d4', modifier: undefined, expected: '2 (1d4)' },
+        { label: 'an inline modifier, added to the average', dice: '1d4 + 2', modifier: undefined, expected: '4 (1d4 + 2)' },
+        { label: 'a larger inline modifier', dice: '4d12 + 9', modifier: undefined, expected: '35 (4d12 + 9)' },
+        { label: 'a passed modifier when the expression has none', dice: '3d4', modifier: 2, expected: '9 (3d4 + 2)' },
+        { label: 'a negative passed modifier', dice: '1d8', modifier: -1, expected: '3 (1d8 - 1)' },
+        { label: 'a zero modifier as no modifier', dice: '2d6', modifier: 0, expected: '7 (2d6)' },
+    ])('$label', ({ dice, modifier, expected }) => {
+        expect(withRolledAverage(dice, modifier)).toBe(expected);
     });
 
     it('returns the expression untouched when it is not NdN', () => {
@@ -44,11 +39,8 @@ describe('withRolledAverage', () => {
 });
 
 describe('isAlreadyDescribed', () => {
-    it('is true when the description contains the value', () => {
+    it('is true only when the description contains the value', () => {
         expect(isAlreadyDescribed('reach 5 ft. and more', '5 ft.')).toBe(true);
-    });
-
-    it('is false for a missing description or value', () => {
         expect(isAlreadyDescribed('', 'x')).toBe(false);
         expect(isAlreadyDescribed('some text', '')).toBe(false);
         expect(isAlreadyDescribed('some text', undefined)).toBe(false);
@@ -79,18 +71,14 @@ describe('formatUsage', () => {
         expect(formatUsage('2/Day')).toBe('2/Day');
     });
 
-    it('renders a recharge-on-roll object', () => {
-        expect(formatUsage({ type: 'recharge on roll', min_value: 5 })).toBe('Recharge 5-6');
-    });
-
-    it('renders a per-day object', () => {
-        expect(formatUsage({ type: 'per day', times: 3 })).toBe('3/Day');
-    });
-
-    // The data uses bare 'long' / 'short' tokens.
-    it('names the rest types when present', () => {
-        expect(formatUsage({ times: 1, rest_types: ['long'] })).toBe('1/Long');
-        expect(formatUsage({ times: 2, rest_types: ['long', 'short'] })).toBe('2/Long/Short');
+    // The data uses bare 'long' / 'short' rest tokens; asLabel turns them into printed labels.
+    it.each([
+        { label: 'a recharge-on-roll object', usage: { type: 'recharge on roll', min_value: 5 }, expected: 'Recharge 5-6' },
+        { label: 'a per-day object', usage: { type: 'per day', times: 3 }, expected: '3/Day' },
+        { label: 'a long-rest count', usage: { times: 1, rest_types: ['long'] }, expected: '1/Long' },
+        { label: 'a long/short rest count', usage: { times: 2, rest_types: ['long', 'short'] }, expected: '2/Long/Short' },
+    ])('renders $label', ({ usage, expected }) => {
+        expect(formatUsage(usage)).toBe(expected);
     });
 
     it('returns an empty string for nothing', () => {
@@ -105,14 +93,20 @@ describe('buildActionClauses', () => {
         expect(buildActionClauses('nope')).toEqual([]);
     });
 
-    it('builds an attack clause from bonus, reach and range', () => {
+    it('signs the attack bonus and joins bonus, reach and range', () => {
         const clauses = buildActionClauses({ attack_bonus: 4, reach: '5 ft.', range: '30/120 ft.' });
         expect(clauses[0]).toEqual({ key: 'attack', text: '+4 to hit, reach 5 ft., range 30/120 ft.' });
+        expect(buildActionClauses({ attack_bonus: -2 })[0].text).toBe('-2 to hit');
     });
 
-    it('signs a negative attack bonus', () => {
-        const clauses = buildActionClauses({ attack_bonus: -2 });
-        expect(clauses[0].text).toBe('-2 to hit');
+    // bug-monster-action-details-double-plus regression: the spell_attack_bonus clause used to
+    // prepend a literal '+' in front of its computed sign, rendering "++14" on 18 real monsters
+    // (Archlich, Ancient Gold Dragon...). Pins mirror the attack_bonus contrast test above.
+    it('signs the spell attack bonus exactly once', () => {
+        expect(buildActionClauses({ spell_attack_bonus: 9 }))
+            .toEqual([{ key: 'spell_attack_bonus', text: 'Spell attack: +9' }]);
+        expect(buildActionClauses({ spell_attack_bonus: -3 }))
+            .toEqual([{ key: 'spell_attack_bonus', text: 'Spell attack: -3' }]);
     });
 
     it('omits dc_success when it is "none"', () => {
@@ -130,9 +124,12 @@ describe('buildActionClauses', () => {
         expect(clauses.find((c) => c.key === 'recharge')).toBeUndefined();
     });
 
-    it('falls back to uses / maxUses when there is no usage object', () => {
+    it('falls back to uses / maxUses when usage formats to nothing', () => {
         expect(buildActionClauses({ uses: 2 })[0].text).toBe('Uses: 2');
         expect(buildActionClauses({ maxUses: 3 })[0].text).toBe('Uses: 3');
+        // A usage that renders to empty text must not swallow the machine count.
+        expect(buildActionClauses({ usage: '', uses: 2 })[0].text).toBe('Uses: 2');
+        expect(buildActionClauses({ usage: {}, uses: 2 })[0].text).toBe('Uses: 2');
     });
 
     // bug-monster-reactions-usage-sentinel regression: `usage` holds the human-readable printed
@@ -146,23 +143,15 @@ describe('buildActionClauses', () => {
         expect(clauses.find((c) => c.key === 'usage')).toBeUndefined();
     });
 
-    it('still renders uses when usage formats to nothing', () => {
-        expect(buildActionClauses({ usage: '', uses: 2 })[0].text).toBe('Uses: 2');
-        expect(buildActionClauses({ usage: {}, uses: 2 })[0].text).toBe('Uses: 2');
-    });
-
-    it('suppresses a clause the description already states', () => {
+    it('suppresses a described clause by default, and renders it when told not to', () => {
         const action = {
             description: 'Melee Weapon Attack: +4 to hit, reach 5 ft., one target.',
             attack_bonus: 4,
             reach: '5 ft.',
         };
         expect(buildActionClauses(action)).toEqual([]);
-    });
-
-    it('can be told not to suppress', () => {
-        const action = { description: 'reach 5 ft.', reach: '5 ft.' };
-        expect(buildActionClauses(action, { skipDescribed: false })).toHaveLength(1);
+        expect(buildActionClauses(action, { skipDescribed: false }))
+            .toEqual([{ key: 'attack', text: '+4 to hit, reach 5 ft.' }]);
     });
 });
 

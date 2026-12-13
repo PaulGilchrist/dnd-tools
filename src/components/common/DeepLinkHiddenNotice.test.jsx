@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import DeepLinkHiddenNotice from './DeepLinkHiddenNotice';
@@ -9,6 +10,9 @@ describe('DeepLinkHiddenNotice', () => {
         expect(notice).toBeInTheDocument();
         expect(notice).toHaveTextContent('Wall of Fire');
         expect(notice).toHaveTextContent('hidden by your current filters');
+        // The notice promises the consequence of revealing — lock it, since
+        // lanes only reset filters via this user-initiated action.
+        expect(notice).toHaveTextContent('Revealing resets them');
     });
 
     it('offers a reveal button that invokes onReveal', () => {

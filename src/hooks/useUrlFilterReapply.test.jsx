@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useUrlFilterReapply } from './useUrlFilterReapply';
@@ -51,28 +52,27 @@ describe('useUrlFilterReapply — shared Back/Forward URL-filter re-apply', () =
     });
 
     it('re-applies the loader-derived filter on a param-carrying URL, passing filterKey through', () => {
-        const { setFilter } = setup(new URLSearchParams('name=zzqx'));
+        const params = new URLSearchParams('name=zzqx');
+        const { setFilter } = setup(params);
 
         expect(setFilter).toHaveBeenCalledTimes(1);
-        expect(loadFilter).toHaveBeenCalledWith('qaFilter', expect.any(URLSearchParams));
+        expect(loadFilter).toHaveBeenCalledWith('qaFilter', params);
         expect(applyUpdater(setFilter, { name: 'stale', levelMax: 9 })).toEqual({ name: 'zzqx', levelMax: 9 });
     });
 
-    it('equality bail-out: an already-matching filter returns prev by identity (no state/storage churn)', () => {
+    // The bail-out compares field-wise with String(): an already-matching
+    // filter returns prev by identity (no state/storage churn on mount,
+    // StrictMode re-run, or re-apply-then-noop), and URL-derived numbers (9)
+    // equal storage-derived strings ('9') — a mount load must not re-set
+    // state just because the untrusted path produced a different JS type.
+    it('equality bail-out returns prev by identity, crossing numeric/string types', () => {
         const { setFilter } = setup(new URLSearchParams('name=zzqx'));
 
-        const prev = { name: 'zzqx', levelMax: 9 };
-        expect(applyUpdater(setFilter, prev)).toBe(prev);
-    });
+        const same = { name: 'zzqx', levelMax: 9 };
+        expect(applyUpdater(setFilter, same)).toBe(same);
 
-    // The String compare makes URL-derived numbers (9) equal storage-derived
-    // strings ('9') — a mount load must not re-set state just because the
-    // untrusted path produced a different JS type for the same value.
-    it('the bail-out compares field-wise with String(), crossing numeric/string types', () => {
-        const { setFilter } = setup(new URLSearchParams('name=zzqx'));
-
-        const prev = { name: 'zzqx', levelMax: '9' };
-        expect(applyUpdater(setFilter, prev)).toBe(prev);
+        const stringified = { name: 'zzqx', levelMax: '9' };
+        expect(applyUpdater(setFilter, stringified)).toBe(stringified);
     });
 
     it('re-runs on a location change — a new param-carrying searchParams re-derives (the Back vehicle)', () => {

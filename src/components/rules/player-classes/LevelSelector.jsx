@@ -1,13 +1,4 @@
-import { useEffect } from 'react';
-import { scrollIntoView } from '../../../data/utils';
-
 function LevelSelector({ playerClass, shownLevel, onShowLevel }) {
-    useEffect(() => {
-        if (shownLevel > 0) {
-            scrollIntoView(shownLevel);
-        }
-    }, [shownLevel]);
-
     if (!playerClass || !playerClass.class_levels) return null;
 
     return (

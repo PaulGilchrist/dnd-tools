@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -39,7 +40,10 @@ describe('Maneuvers2024 — data fetch failure', () => {
     const renderWithRouter = (component) =>
         render(<MemoryRouter>{component}</MemoryRouter>);
 
-    it('renders a distinct error state when the data fetch fails', () => {
+    // Regression (bug-data-fetch-error-state-remaining-lanes): the error state
+    // must win over the empty-data guard — a failed fetch shows the distinct
+    // error alert, never the misleading "No maneuvers found."
+    it('renders the distinct error state (not the empty message) when the data fetch fails', () => {
         use2024ManeuversState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<Maneuvers2024 />);
@@ -47,19 +51,12 @@ describe('Maneuvers2024 — data fetch failure', () => {
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('Could not load maneuvers');
         expect(alert).toHaveTextContent('Check your connection and try again.');
-    });
-
-    it('does NOT render the misleading empty message on a fetch failure', () => {
-        use2024ManeuversState.error = new Error('The operation was aborted.');
-
-        renderWithRouter(<Maneuvers2024 />);
-
         expect(screen.queryByText(/No maneuvers found/i)).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
     });
 
-    // The error check runs BEFORE the empty-data guard — but genuinely empty
-    // data (no error) must KEEP the "No maneuvers found." message.
+    // The inverse guard: with no error, genuinely empty data must KEEP the
+    // "No maneuvers found." message and never surface the error state.
     it('keeps the empty message for genuinely empty data (no error)', () => {
         use2024ManeuversState.data = [];
 
@@ -78,10 +75,12 @@ describe('Maneuvers2024 — data fetch failure', () => {
         expect(use2024ManeuversState.retry).toHaveBeenCalledTimes(1);
     });
 
-    // The error early return sits AFTER the loading branch — a loading render
-    // (including the post-retry refetch) must never show the error state.
+    // The error early return sits AFTER the loading branch — a refetch in
+    // flight (loading=true while the old error is still set, as post-retry)
+    // must show loading, never the error state.
     it('does NOT render the error state during loading', () => {
         use2024ManeuversState.loading = true;
+        use2024ManeuversState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<Maneuvers2024 />);
 

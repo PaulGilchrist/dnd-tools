@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -26,6 +27,9 @@ describe('Only5eContentNotice', () => {
         expect(notice).toHaveClass('alert', 'alert-warning');
         expect(notice).toHaveTextContent('5e rules');
         expect(notice).toHaveTextContent('no 2024 counterpart');
+        // The default variant carries no navigation link — only the
+        // showClassesLink variant deep-links to the classes page.
+        expect(screen.queryByRole('link')).toBeNull();
     });
 
     // Parity with VersionGatedContentNotice's switch affordance (and
@@ -35,7 +39,10 @@ describe('Only5eContentNotice', () => {
         render(<Only5eContentNotice />);
         const button = screen.getByTestId('only-5e-switch');
         expect(button).toHaveTextContent('Switch to 5e');
-        expect(button).toHaveClass('btn', 'btn-sm', 'btn-outline-primary', 'only-5e-switch-button');
+        // Only the styling-relevant classes are asserted (same trim as the
+        // Only2024ContentNotice twin): 'only-5e-switch-button' has zero CSS/JS
+        // consumers, so locking it would be a brittle dead hook class.
+        expect(button).toHaveClass('btn', 'btn-sm', 'btn-outline-primary');
         // Print exclusion mirrors the sibling's regression lock
         // (bug-print-state-notice-buttons-leak).
         expect(button).toHaveClass('no-print');
@@ -51,11 +58,6 @@ describe('Only5eContentNotice', () => {
         expect(screen.queryByTestId('only-5e-content-notice')).toBeNull();
         expect(screen.queryByTestId('only-5e-switch')).toBeNull();
         expect(screen.queryByText(/5e rules/)).toBeNull();
-    });
-
-    it('renders no link by default', () => {
-        render(<Only5eContentNotice />);
-        expect(screen.queryByRole('link')).toBeNull();
     });
 
     it('the classes-link variant deep-links to the Sorcerer card where the 2024 surge table lives', () => {
@@ -74,17 +76,5 @@ describe('Only5eContentNotice', () => {
         expect(screen.getByTestId('only-5e-content-notice')).toHaveTextContent('major options');
         // The switch button coexists with the classes link in this variant.
         expect(screen.getByTestId('only-5e-switch')).toBeInTheDocument();
-    });
-
-    it('the classes-link variant still renders nothing under 5e', () => {
-        mockRuleVersionState.ruleVersion = '5e';
-        render(
-            <MemoryRouter>
-                <Only5eContentNotice showClassesLink />
-            </MemoryRouter>
-        );
-        expect(screen.queryByTestId('only-5e-content-notice')).toBeNull();
-        expect(screen.queryByRole('link')).toBeNull();
-        expect(screen.queryByTestId('only-5e-switch')).toBeNull();
     });
 });

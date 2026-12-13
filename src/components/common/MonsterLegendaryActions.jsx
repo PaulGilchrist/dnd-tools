@@ -43,6 +43,12 @@ function parseLairUses(name) {
 /**
  * Common MonsterLegendaryActions component - Displays legendary actions
  * Works with normalized monster data from both 5e and 2024 versions
+ *
+ * Entries are normally normalized action objects, but a bare prose STRING is tolerated: the
+ * adapters pass non-objects through untouched (normalizeAction returns strings as-is), so a
+ * legacy string renders as its own text instead of collapsing to a bare ':' line — the same
+ * shape handling MonsterActions applies.
+ *
  * @param {object} monster - The normalized monster data object
  */
 function MonsterLegendaryActions({ monster }) {
@@ -69,7 +75,9 @@ function MonsterLegendaryActions({ monster }) {
             )}
             {actions.map((legendaryAction, index) => (
                 <div key={legendaryAction.name || `legendary-${index}`}>
-                    <b>{legendaryAction.name}:</b>&nbsp;
+                    <b>
+                        {typeof legendaryAction === 'string' ? legendaryAction : legendaryAction.name}:
+                    </b>&nbsp;
                     {legendaryAction.renderDescription && (
                         <span dangerouslySetInnerHTML={legendaryAction.renderDescription()} />
                     )}

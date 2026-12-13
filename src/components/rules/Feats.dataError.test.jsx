@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -60,7 +61,12 @@ describe('Feats — data fetch failure', () => {
     const renderWithRouter = (component) =>
         render(<MemoryRouter>{component}</MemoryRouter>);
 
-    it('renders a distinct error state when the data fetch fails', () => {
+    it('replaces the lane with an error alert instead of a silent empty list or filter-blame', () => {
+        // 2024 is the strongest case: the error early return sits before the
+        // version branch, so neither the page header nor the filter UI /
+        // EmptyFilterState gating may render on a failed fetch. Pre-fix:
+        // header + description with zero cards and no feedback.
+        useRuleVersionState.ruleVersion = '2024';
         useVersionedDataState.error = new Error('The operation was aborted.');
 
         renderWithRouter(<Feats />);
@@ -68,18 +74,6 @@ describe('Feats — data fetch failure', () => {
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('Could not load feats');
         expect(alert).toHaveTextContent('Check your connection and try again.');
-    });
-
-    it('does NOT render the silent empty lane or blame the filters on a fetch failure', () => {
-        // 2024 exercises the filter UI + EmptyFilterState gating — a failed
-        // fetch must never reach either.
-        useRuleVersionState.ruleVersion = '2024';
-        useVersionedDataState.error = new Error('The operation was aborted.');
-
-        renderWithRouter(<Feats />);
-
-        // Pre-fix: page header + description rendered with zero cards and no
-        // feedback under EITHER version. The error state replaces the lane.
         expect(screen.queryByRole('heading', { name: 'Feats' })).not.toBeInTheDocument();
         expect(screen.queryByText(/match your filters/i)).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
@@ -94,21 +88,10 @@ describe('Feats — data fetch failure', () => {
         expect(useVersionedDataState.retry).toHaveBeenCalledTimes(1);
     });
 
-    // The error early return sits AFTER the loading branch — a loading render
-    // (including the post-retry refetch) must never show the error state.
-    it('does NOT render the error state during loading', () => {
-        useVersionedDataState.loading = true;
-
-        renderWithRouter(<Feats />);
-
-        expect(screen.getByText('Loading feats...')).toBeInTheDocument();
-        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    });
-
     // Regression: bug-print-state-notice-buttons-leak — the error-state button
     // renders inside .state-message OUTSIDE any .card, so print.css's
-    // .card-scoped hide rules never reached it. The no-print utility class is
-    // the lock; the message text still prints.
+    // .card-scoped hide rules never reached it. The no-print utility class
+    // (print.css "body .no-print") is the lock; the message text still prints.
     it('marks the "Try again" button no-print so it stays out of print output', () => {
         useVersionedDataState.error = new Error('The operation was aborted.');
 

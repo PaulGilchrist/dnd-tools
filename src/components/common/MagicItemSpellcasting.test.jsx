@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import SpellCasting from './MagicItemSpellcasting';
@@ -15,14 +16,11 @@ describe('MagicItemSpellcasting', () => {
         return textOf(container);
     };
 
-    it('renders nothing without a spell_casting block', () => {
-        const { container } = render(<SpellCasting magicItem={{}} />);
-        expect(container.firstChild).toBeNull();
-    });
-
-    it('renders nothing for a block with no readable fields', () => {
-        const { container } = render(<SpellCasting magicItem={{ spellCasting: {} }} />);
-        expect(container.firstChild).toBeNull();
+    it('renders nothing for a missing or unreadable spell_casting block', () => {
+        const missing = render(<SpellCasting magicItem={{}} />);
+        expect(missing.container.firstChild).toBeNull();
+        const empty = render(<SpellCasting magicItem={{ spellCasting: {} }} />);
+        expect(empty.container.firstChild).toBeNull();
     });
 
     describe('fields the old renderer ignored', () => {
@@ -61,14 +59,17 @@ describe('MagicItemSpellcasting', () => {
     });
 
     describe('spells', () => {
-        it('renders a spell object with level and charge cost', () => {
-            const text = renderWith({ spells: [{ name: 'Fireball', level: 3, charge_cost: 3 }] });
+        it('renders level and charge cost, pluralising a cost of one, and cost with no level', () => {
+            const text = renderWith({
+                spells: [
+                    { name: 'Fireball', level: 3, charge_cost: 3 },
+                    { name: 'Burning Hands', level: 2, charge_cost: 1 },
+                    { name: 'Daylight', charge_cost: 1 },
+                ],
+            });
             expect(text).toContain('- Fireball (3 level, 3 charges)');
-        });
-
-        it('singularises a charge cost of one', () => {
-            const text = renderWith({ spells: [{ name: 'Burning Hands', level: 2, charge_cost: 1 }] });
-            expect(text).toContain('1 charge)');
+            expect(text).toContain('- Burning Hands (2 level, 1 charge)');
+            expect(text).toContain('- Daylight (1 charge)');
         });
 
         // Hag Eye / Helm of Telepathy / Instrument of the Bards carry bare strings. Reading .name
@@ -80,19 +81,14 @@ describe('MagicItemSpellcasting', () => {
             expect(text).not.toContain('undefined');
         });
 
-        it('renders a charge cost with no level', () => {
-            const text = renderWith({ spells: [{ name: 'Daylight', charge_cost: 1 }] });
-            expect(text).toContain('- Daylight (1 charge)');
-        });
-
         // Helm of Brilliance spells carry the gem they are stored in instead of a level.
-        it('renders the component', () => {
+        it('renders the storage component in place of a level', () => {
             const text = renderWith({ spells: [{ name: 'Daylight', component: 'opal' }] });
             expect(text).toContain('- Daylight (opal)');
         });
 
         // Ring of Animal Influence / Wand of Fear
-        it('appends a note', () => {
+        it('appends a note after the charge cost', () => {
             const text = renderWith({
                 spells: [{ name: 'Fear', charge_cost: 1, note: 'affects Beasts only' }],
             });
@@ -110,7 +106,8 @@ describe('MagicItemSpellcasting', () => {
         expect(text).toContain('Spell Attack Bonus: 5');
     });
 
-    // Enspelled Armor: both are prose, not numbers.
+    // Enspelled Armor: the save DC is prose, not a number — a numeric type check here
+    // would silently drop the line for that item.
     it('passes a prose save DC through', () => {
         expect(renderWith({ save_dc: 'varies by spell level' }))
             .toContain('Save DC: varies by spell level');

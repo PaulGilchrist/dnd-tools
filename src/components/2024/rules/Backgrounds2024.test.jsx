@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import { useEffect } from 'react';
@@ -41,90 +42,81 @@ describe('Backgrounds2024', () => {
     const renderWithRouter = (component, path = '/') =>
         render(<MemoryRouter initialEntries={[path]}>{component}<SearchProbe /></MemoryRouter>);
 
-    it('shows loading state when data is loading', () => {
-        use2024Backgrounds.mockReturnValue({ 
-            data: null, 
-            loading: true 
+    it('renders the page header, description, and one card per background', () => {
+        use2024Backgrounds.mockReturnValue({
+            data: [
+                { index: 'acolyte', name: 'Acolyte' },
+                { index: 'criminal', name: 'Criminal' },
+            ],
+            loading: false
         });
-        
-        renderWithRouter(<Backgrounds2024 />);
-        expect(screen.getByText('Loading backgrounds...')).toBeInTheDocument();
-    });
 
-    it('renders page header with title', () => {
-        use2024Backgrounds.mockReturnValue({ 
-            data: [], 
-            loading: false 
-        });
-        
         renderWithRouter(<Backgrounds2024 />);
-        expect(screen.getByText('Backgrounds')).toBeInTheDocument();
-    });
 
-    it('renders page description', () => {
-        use2024Backgrounds.mockReturnValue({ 
-            data: [], 
-            loading: false 
-        });
-        
-        renderWithRouter(<Backgrounds2024 />);
+        expect(screen.getByRole('heading', { name: 'Backgrounds' })).toBeInTheDocument();
         expect(screen.getByText(/A background represents the character's origins/)).toBeInTheDocument();
-    });
-
-    it('renders background list when data loads', () => {
-        const backgroundsData = [
-            { index: 'acolyte', name: 'Acolyte', description: '<p>Description 1</p>', ability_scores: 'Wisdom', feat: 'Magic Initiate', skill_proficiencies: 'Insight, Religion', tool_proficiency: 'None', equipment: 'None' },
-            { index: 'criminal', name: 'Criminal', description: '<p>Description 2</p>', ability_scores: 'Dexterity', feat: 'Skilled', skill_proficiencies: 'Deception, Stealth', tool_proficiency: 'Thieves tools', equipment: 'None' },
-        ];
-        
-        use2024Backgrounds.mockReturnValue({ 
-            data: backgroundsData, 
-            loading: false 
-        });
-        
-        renderWithRouter(<Backgrounds2024 />);
         expect(screen.getByText('Acolyte')).toBeInTheDocument();
         expect(screen.getByText('Criminal')).toBeInTheDocument();
     });
 
-    it('expands background card on click', () => {
-        const backgroundsData = [
-            { index: 'acolyte', name: 'Acolyte', description: '<p>Description 1</p>', ability_scores: 'Wisdom', feat: 'Magic Initiate', skill_proficiencies: 'Insight, Religion', tool_proficiency: 'None', equipment: 'None' },
-        ];
-        
-        use2024Backgrounds.mockReturnValue({ 
-            data: backgroundsData, 
-            loading: false 
+    it('expands a card on click to reveal description and ability/feat details', () => {
+        use2024Backgrounds.mockReturnValue({
+            data: [{
+                index: 'acolyte',
+                name: 'Acolyte',
+                description: 'You performed sacred rites.',
+                ability_scores: 'Wisdom',
+                feat: 'Magic Initiate',
+            }],
+            loading: false
         });
-        
-        renderWithRouter(<Backgrounds2024 />);
-        const cardHeader = screen.getByText('Acolyte').closest('.card-header');
-        act(() => {
-            cardHeader.click();
-        });
-        expect(screen.getByText('Ability Scores')).toBeInTheDocument();
-        expect(screen.getByText('Feat')).toBeInTheDocument();
-    });
 
-    it('shows background details when expanded', () => {
-        const backgroundsData = [
-            { index: 'acolyte', name: 'Acolyte', description: '<p>You performed sacred rites.</p>', ability_scores: 'Wisdom', feat: 'Magic Initiate', skill_proficiencies: 'Insight, Religion', tool_proficiency: 'None', equipment: 'None' },
-        ];
-        
-        use2024Backgrounds.mockReturnValue({ 
-            data: backgroundsData, 
-            loading: false 
-        });
-        
         renderWithRouter(<Backgrounds2024 />);
-        const cardHeader = screen.getByText('Acolyte').closest('.card-header');
+
+        // Collapsed by default — the details belong to the expanded state only.
+        expect(screen.queryByText(/Ability Scores/)).not.toBeInTheDocument();
+
         act(() => {
-            cardHeader.click();
+            screen.getByText('Acolyte').closest('.card-header').click();
         });
+
         expect(screen.getByText(/You performed sacred rites/)).toBeInTheDocument();
         expect(screen.getByText(/Ability Scores/)).toBeInTheDocument();
         expect(screen.getByText(/Wisdom/)).toBeInTheDocument();
+        expect(screen.getByText(/Feat/)).toBeInTheDocument();
         expect(screen.getByText(/Magic Initiate/)).toBeInTheDocument();
+    });
+
+    it('renders feature and source lines when present and omits labels for absent fields', () => {
+        use2024Backgrounds.mockReturnValue({
+            data: [{
+                index: 'acolyte',
+                name: 'Acolyte',
+                description: 'You performed sacred rites.',
+                ability_scores: 'Wisdom',
+                features: [{ name: 'Downtime', description: 'You can research lore.' }],
+                book: "Player's Handbook",
+                page: 13,
+            }],
+            loading: false
+        });
+
+        renderWithRouter(<Backgrounds2024 />);
+
+        act(() => {
+            screen.getByText('Acolyte').closest('.card-header').click();
+        });
+
+        // Present optional fields render, with the source line's book + page composition.
+        expect(screen.getByText('Feature')).toBeInTheDocument();
+        expect(screen.getByText(/Downtime/)).toBeInTheDocument();
+        expect(screen.getByText(/Player's Handbook \(page 13\)/)).toBeInTheDocument();
+
+        // Absent optional fields render NO label at all (BackgroundLine regression: the old
+        // markup printed empty "<b>Tool Proficiency</b>: {undefined}" lines on every card).
+        expect(screen.queryByText('Feat')).not.toBeInTheDocument();
+        expect(screen.queryByText('Tool Proficiencies')).not.toBeInTheDocument();
+        expect(screen.queryByText('Equipment')).not.toBeInTheDocument();
     });
 
     // --- Deep-link parity (?index= read + expand→URL write), mirroring Races.deepLink.test.jsx ---

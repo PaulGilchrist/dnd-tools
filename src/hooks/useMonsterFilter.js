@@ -129,8 +129,14 @@ export function useMonsterFilter({ initialFilter, searchParams } = {}) {
             }
         }
 
-        // Type filter
-        if (filter.type !== 'All' && monster.type.toLowerCase() !== filter.type.toLowerCase()) {
+        // Type filter — case-insensitive exact match. A type-less monster
+        // never matches an active type filter (excluded, never a crash):
+        // showMonster runs over the FULL list, so an unguarded
+        // `monster.type.toLowerCase()` threw a TypeError for a type-less
+        // entry (F9 follow-on of the MonsterCard type-less crash fix —
+        // `monster.type &&` guard class; the consolidated dataset always
+        // carries type, this is defensive hardening).
+        if (filter.type !== 'All' && (!monster.type || monster.type.toLowerCase() !== filter.type.toLowerCase())) {
             return false;
         }
 

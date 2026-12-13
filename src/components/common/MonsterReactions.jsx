@@ -4,6 +4,12 @@ import { UsageBadge } from './MonsterActions';
 /**
  * Common MonsterReactions component - Displays monster reactions
  * Works with normalized monster data from both 5e and 2024 versions
+ *
+ * Entries are normally normalized action objects, but a bare prose STRING is tolerated: the
+ * adapters pass non-objects through untouched (normalizeAction returns strings as-is), so a
+ * legacy string renders as its own text instead of collapsing to a bare ':' line — the same
+ * shape handling MonsterActions applies.
+ *
  * @param {object} monster - The normalized monster data object
  */
 function MonsterReactions({ monster }) {
@@ -16,7 +22,7 @@ function MonsterReactions({ monster }) {
             {monster.reactions.map((reaction, index) => (
                 <div key={reaction.name || `reaction-${index}`} className="reaction-item">
                     <b>
-                        {reaction.name}
+                        {typeof reaction === 'string' ? reaction : reaction.name}
                         {typeof reaction !== 'string' && <UsageBadge item={reaction} />}
                         :
                     </b>&nbsp;

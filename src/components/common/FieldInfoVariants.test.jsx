@@ -1,17 +1,18 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, within } from '@testing-library/react';
 import { ChoiceInfo, ChoiceGroup, DiceInfo, TableInfo } from './FieldInfoVariants';
 
 describe('ChoiceInfo', () => {
-    it('renders a choose-from list', () => {
-        render(
+    it('renders a labelled choose-from list', () => {
+        const { container } = render(
             <ChoiceInfo
                 source={{ language_choices: { choose: 1, from: ['Celestial', 'Draconic'] } }}
                 config={{ field: 'language_choices', label: 'Languages' }}
             />
         );
-        expect(screen.getByText(/Languages/)).toBeInTheDocument();
-        expect(document.body.textContent).toContain('Choose 1 from Celestial, Draconic');
+        expect(container.textContent).toContain('Languages');
+        expect(container.textContent).toContain('Choose 1 from Celestial, Draconic');
     });
 
     it('returns null when the field is absent or malformed', () => {
@@ -25,14 +26,22 @@ describe('ChoiceInfo', () => {
         expect(empty.container.firstChild).toBeNull();
     });
 
-    it('omits the count when choose is absent', () => {
-        render(<ChoiceInfo source={{ x: { from: ['a'] } }} config={{ field: 'x', label: 'X' }} />);
-        expect(document.body.textContent).toContain('Choose from a');
+    it('omits the count when choose is absent and honours a custom verb', () => {
+        const { container } = render(
+            <ChoiceInfo source={{ x: { from: ['a', 'b'] } }} config={{ field: 'x', label: 'X', verb: 'Pick' }} />
+        );
+        expect(container.textContent).toContain('Pick from a, b');
     });
 
-    it('accepts a custom verb', () => {
-        render(<ChoiceInfo source={{ x: { choose: 2, from: ['a', 'b'] } }} config={{ field: 'x', label: 'X', verb: 'Pick' }} />);
-        expect(document.body.textContent).toContain('Pick 2 from a, b');
+    it('applies a transform to the from list and renders no heading when label is omitted', () => {
+        const { container } = render(
+            <ChoiceInfo
+                source={{ x: { choose: 2, from: ['A: Fire Bolt', 'A: Chill Touch'] } }}
+                config={{ field: 'x', transform: (from) => from.map((option) => option.split(': ')[1]) }}
+            />
+        );
+        expect(container.textContent).toContain('Choose 2 from Fire Bolt, Chill Touch');
+        expect(container.querySelector('b')).toBeNull();
     });
 });
 
@@ -40,7 +49,7 @@ describe('ChoiceGroup', () => {
     const config = { field: 'proficiency_choices', label: 'Proficiencies' };
 
     it('renders one line per entry', () => {
-        render(
+        const { container } = render(
             <ChoiceGroup
                 source={{
                     proficiency_choices: [
@@ -51,12 +60,12 @@ describe('ChoiceGroup', () => {
                 config={config}
             />
         );
-        expect(screen.getByText(/Proficiencies/)).toBeInTheDocument();
-        expect(document.body.textContent).toContain('Choose 3 from Light Armor, Medium Armor');
-        expect(document.body.textContent).toContain('Choose 2 from Simple Weapons');
+        expect(container.textContent).toContain('Proficiencies');
+        expect(container.textContent).toContain('Choose 3 from Light Armor, Medium Armor');
+        expect(container.textContent).toContain('Choose 2 from Simple Weapons');
     });
 
-    it('returns null for an empty or non-array field', () => {
+    it('returns null for an absent or empty field', () => {
         const absent = render(<ChoiceGroup source={{}} config={config} />);
         expect(absent.container.firstChild).toBeNull();
 
@@ -64,9 +73,9 @@ describe('ChoiceGroup', () => {
         expect(empty.container.firstChild).toBeNull();
     });
 
-    it('gives every entry a distinct key (no React duplicate-key warning)', () => {
+    it('renders distinct entries without React duplicate-key warnings', () => {
         const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-        render(
+        const { container } = render(
             <ChoiceGroup
                 source={{
                     proficiency_choices: [
@@ -77,8 +86,31 @@ describe('ChoiceGroup', () => {
                 config={config}
             />
         );
-        expect(document.body.textContent).toContain('Choose 1 from A');
-        expect(document.body.textContent).toContain('Choose 1 from B');
+        // Content assertions guard against the test passing vacuously if nothing rendered.
+        expect(container.textContent).toContain('Choose 1 from A');
+        expect(container.textContent).toContain('Choose 1 from B');
+        expect(errors).not.toHaveBeenCalled();
+        errors.mockRestore();
+    });
+
+    it('renders entries that share the same from list without React duplicate-key warnings', () => {
+        const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { container } = render(
+            <ChoiceGroup
+                source={{
+                    proficiency_choices: [
+                        { choose: 1, from: ['Feather Fall'] },
+                        { choose: 2, from: ['Feather Fall'] },
+                    ],
+                }}
+                config={config}
+            />
+        );
+        // Exact per-line assertions guard against one entry silently dropping when keys collide.
+        const lines = container.firstElementChild.querySelectorAll(':scope > div');
+        expect(lines).toHaveLength(2);
+        expect(lines[0].textContent).toBe('Choose 1 from Feather Fall');
+        expect(lines[1].textContent).toBe('Choose 2 from Feather Fall');
         expect(errors).not.toHaveBeenCalled();
         errors.mockRestore();
     });
@@ -86,29 +118,33 @@ describe('ChoiceGroup', () => {
 
 describe('DiceInfo', () => {
     it('renders the 5e shape from a field', () => {
-        render(
+        const { container } = render(
             <DiceInfo
                 source={{ martial_arts: { dice_count: 1, dice_value: 8 } }}
                 config={{ field: 'martial_arts', label: 'Martial Arts' }}
             />
         );
-        expect(screen.getByText(/Martial Arts/)).toBeInTheDocument();
-        expect(document.body.textContent).toContain('1d8');
+        expect(container.textContent).toContain('Martial Arts');
+        expect(container.textContent).toContain('1d8');
     });
 
     it('renders the 2024 energy shape via key overrides', () => {
-        render(
+        const { container } = render(
             <DiceInfo
                 source={{ energy: { energy_die_num: 4, energy_die_type: 6 } }}
                 config={{ field: 'energy', label: 'Energy', countKey: 'energy_die_num', valueKey: 'energy_die_type' }}
             />
         );
-        expect(document.body.textContent).toContain('4d6');
+        expect(container.textContent).toContain('4d6');
     });
 
-    it('renders from the source itself when no field is given', () => {
-        render(<DiceInfo source={{ dice_count: 2, dice_value: 6 }} config={{ label: 'Sneak Attack' }} />);
-        expect(document.body.textContent).toContain('2d6');
+    it('renders from the source itself when no field is given, with or without a label', () => {
+        const labeled = render(<DiceInfo source={{ dice_count: 2, dice_value: 6 }} config={{ label: 'Sneak Attack' }} />);
+        expect(labeled.container.textContent).toContain('Sneak Attack');
+        expect(labeled.container.textContent).toContain('2d6');
+
+        const unlabeled = render(<DiceInfo source={{ dice_count: 1, dice_value: 4 }} config={{}} />);
+        expect(unlabeled.container.textContent).toBe('1d4');
     });
 
     it('returns null when the dice object is missing or incomplete', () => {
@@ -119,51 +155,79 @@ describe('DiceInfo', () => {
         expect(incomplete.container.firstChild).toBeNull();
     });
 
-    it('omits the label when none is given', () => {
-        const { container } = render(<DiceInfo source={{ dice_count: 1, dice_value: 4 }} config={{}} />);
-        expect(container.textContent).toBe('1d4');
+    it('renders nothing for a count-only shape and keeps the bare "d6" shorthand (item 17/22)', () => {
+        // Tidy-up item 17/22 (run1#139): { dice_count } alone used to render the malformed
+        // "2d" (empty value after the d) because the old guard only bailed when BOTH keys
+        // were missing. Per the asDicePair totality contract (item 15/22) a die size is
+        // mandatory: the malformed shape renders nothing, while bare "d6" — standard D&D
+        // shorthand for "1d6" — stays valid and renders.
+        const countOnly = render(
+            <DiceInfo source={{ x: { dice_count: 2 } }} config={{ field: 'x', label: 'X' }} />
+        );
+        expect(countOnly.container.firstChild).toBeNull();
+        expect(countOnly.container.textContent).not.toContain('2d');
+
+        // Same adjudication through custom key spellings (the 2024 energy shape).
+        const energyCountOnly = render(
+            <DiceInfo
+                source={{ e: { energy_die_num: 4 } }}
+                config={{ field: 'e', countKey: 'energy_die_num', valueKey: 'energy_die_type' }}
+            />
+        );
+        expect(energyCountOnly.container.firstChild).toBeNull();
+
+        // Value-only shorthand must survive the fix (labelled and unlabelled).
+        const valueOnly = render(
+            <DiceInfo source={{ x: { dice_value: 6 } }} config={{ field: 'x', label: 'X' }} />
+        );
+        expect(valueOnly.container.textContent).toContain('d6');
+        expect(valueOnly.container.textContent).toContain('X');
+
+        const valueOnlyBare = render(<DiceInfo source={{ dice_value: 6 }} config={{}} />);
+        expect(valueOnlyBare.container.textContent).toBe('d6');
     });
 });
 
 describe('TableInfo', () => {
-    it('renders a roll/effect table', () => {
-        render(
+    it('renders a { min, max, effect } table', () => {
+        const { container } = render(
             <TableInfo
                 source={{ wild_magic_surge_table: [{ min: 1, max: 1, effect: 'Burst of chaotic energy' }] }}
                 config={{ field: 'wild_magic_surge_table', label: 'Wild Magic Surge' }}
             />
         );
-        expect(screen.getByText(/Wild Magic Surge/)).toBeInTheDocument();
-        expect(screen.getByText('Burst of chaotic energy')).toBeInTheDocument();
+        expect(container.textContent).toContain('Wild Magic Surge');
+        expect(container.textContent).toContain('Burst of chaotic energy');
     });
 
-    it('renders a { roll_range, effect } table with auto-derived columns', () => {
-        render(
-            <TableInfo
-                source={{ table_effects: [{ roll_range: '01-10', effect: 'Aberrations' }] }}
-                config={{ field: 'table_effects' }}
-            />
+    it('auto-derives columns from the row keys when none are declared', () => {
+        const { container } = render(
+            <TableInfo source={{ table_effects: [{ roll_range: '01-10', effect: 'Aberrations' }] }} config={{ field: 'table_effects' }} />
         );
-        expect(screen.getByText('roll_range')).toBeInTheDocument();
-        expect(screen.getByText('Aberrations')).toBeInTheDocument();
+        expect(within(container).getByText('roll_range')).toBeInTheDocument();
+        expect(within(container).getByText('Aberrations')).toBeInTheDocument();
     });
 
     it('renders a keyed map as a two-column table', () => {
-        render(
+        const { container } = render(
             <TableInfo
                 source={{ upcast_at_slot_level: { 1: '1 target', 2: '2 targets' } }}
                 config={{ field: 'upcast_at_slot_level', label: 'Upcast' }}
             />
         );
-        expect(screen.getByText('1')).toBeInTheDocument();
-        expect(screen.getByText('1 target')).toBeInTheDocument();
+        expect(within(container).getByText('1')).toBeInTheDocument();
+        expect(within(container).getByText('1 target')).toBeInTheDocument();
     });
 
-    it('sanitises cell values that contain markup', () => {
+    it('sanitises cell markup: keeps allowed tags, drops disallowed ones', () => {
         const { container } = render(
-            <TableInfo source={{ rows: [{ a: '<strong>bold</strong>' }] }} config={{ field: 'rows' }} />
+            <TableInfo
+                source={{ rows: [{ a: '<strong>bold</strong><script>window.hacked = 1</script>' }] }}
+                config={{ field: 'rows' }}
+            />
         );
         expect(container.querySelector('strong')).toBeInTheDocument();
+        expect(container.querySelector('script')).toBeNull();
     });
 
     it('returns null for absent, empty or non-table values', () => {
@@ -178,13 +242,13 @@ describe('TableInfo', () => {
     });
 
     it('uses declared columns when given', () => {
-        render(
+        const { container } = render(
             <TableInfo
                 source={{ rows: [{ roll_range: '01-10', effect: 'x', internal: 'hidden' }] }}
                 config={{ field: 'rows', columns: [{ key: 'roll_range', header: 'Roll' }, { key: 'effect', header: 'Effect' }] }}
             />
         );
-        expect(screen.getByText('Roll')).toBeInTheDocument();
-        expect(screen.queryByText('hidden')).not.toBeInTheDocument();
+        expect(within(container).getByText('Roll')).toBeInTheDocument();
+        expect(within(container).queryByText('hidden')).not.toBeInTheDocument();
     });
 });

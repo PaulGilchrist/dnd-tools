@@ -84,6 +84,11 @@ function RayRow({ ray }) {
 /**
  * The rays sub-table for a multi-ray action.
  *
+ * Null entries are filtered before the map: the key expression dereferences each ray, so a null
+ * would throw before RayRow's own guard could ever run. The guard still matters for truthy
+ * non-object entries (a string would otherwise reach `Object.entries` and render as generic
+ * fields); normalization carries arrays through verbatim, so nulls are structurally reachable.
+ *
  * @param {object} props
  * @param {Array<object>} props.rays
  */
@@ -93,7 +98,7 @@ function MonsterRays({ rays }) {
     return (
         <div className="monster-rays">
             <b>Eye Rays:</b>
-            {rays.map((ray) => <RayRow key={ray.key || ray.name} ray={ray} />)}
+            {rays.filter(Boolean).map((ray) => <RayRow key={ray.key || ray.name} ray={ray} />)}
         </div>
     );
 }

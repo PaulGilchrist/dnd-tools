@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -22,14 +23,7 @@ describe('NotFound', () => {
         expect(screen.getByText('The page you are looking for does not exist.')).toBeInTheDocument();
     });
 
-    it('offers a link back to the home (spells) route', () => {
-        renderAt('/this-route-does-not-exist');
-
-        const link = screen.getByRole('link', { name: /Back to Spells/i });
-        expect(link).toHaveAttribute('href', '/spells');
-    });
-
-    it('navigates to the spells route when the link is clicked', async () => {
+    it('navigates back to the spells route when the home link is clicked', async () => {
         const user = userEvent.setup();
         renderAt('/this-route-does-not-exist');
 

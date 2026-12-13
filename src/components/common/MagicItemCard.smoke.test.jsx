@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 /**
  * A whole-file smoke test: every one of the 415 magic items is normalised and rendered, and the
  * output is checked for the tokens that mean a renderer read a field that is not there.
@@ -38,36 +39,39 @@ const readItems = () => JSON.parse(readFileSync(resolve(DATA_ROOT, 'magic-items.
 
 describe('magic-items.json renders cleanly end to end', () => {
     const items = readItems();
+    // Render each item exactly once; every check below scans this shared markup.
+    const rendered = items.map((raw) => ({ raw, html: renderItem(raw) }));
 
-    it('reads the real file', () => {
+    it('renders every real item without leaking missing-field tokens', () => {
+        // Non-vacuity: the sweep only means something if the real data file was loaded.
         expect(items.length).toBeGreaterThan(400);
-    });
 
-    const offenders = [];
-    items.forEach((raw) => {
-        const found = BAD_TOKENS.filter((token) => renderItem(raw).includes(token));
-        if (found.length > 0) offenders.push(`${raw.name}: ${found.join(', ')}`);
-    });
-
-    it(`no item renders a bad token (${offenders.length} offenders)`, () => {
+        const offenders = rendered
+            .map(({ raw, html }) => ({ raw, found: BAD_TOKENS.filter((token) => html.includes(token)) }))
+            .filter(({ found }) => found.length > 0)
+            .map(({ raw, found }) => `${raw.name}: ${found.join(', ')}`);
         expect(offenders).toEqual([]);
     });
 
     it('renders a table for every item that has table_effects', () => {
-        const withTables = items.filter((item) => Array.isArray(item.table_effects)
-            && item.table_effects.length > 0);
+        const withTables = rendered.filter(({ raw }) => Array.isArray(raw.table_effects)
+            && raw.table_effects.length > 0);
         expect(withTables.length).toBeGreaterThan(10);
 
-        withTables.forEach((raw) => {
-            expect(renderItem(raw), raw.name).toContain('<table');
+        withTables.forEach(({ raw, html }) => {
+            expect(html, raw.name).toContain('<table');
         });
     });
 
     it('never prints a phantom weight capacity', () => {
-        // Excluded deliberately: the units are undocumented (README Q3).
-        items.filter((item) => item.weight_capacity !== undefined && item.weight_capacity !== null)
-            .forEach((raw) => {
-                expect(renderItem(raw), raw.name).not.toContain('Weight Capacity');
-            });
+        // Excluded deliberately: the units are undocumented (README Q3); the contract is pinned
+        // in MagicItemTraits.jsx.
+        const withCapacity = rendered.filter(({ raw }) => raw.weight_capacity !== undefined
+            && raw.weight_capacity !== null);
+        expect(withCapacity.length).toBeGreaterThan(0);
+
+        withCapacity.forEach(({ raw, html }) => {
+            expect(html, raw.name).not.toContain('Weight Capacity');
+        });
     });
 });

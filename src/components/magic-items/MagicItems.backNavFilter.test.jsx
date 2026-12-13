@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, useSearchParams, useNavigate } from 'react-router-dom';
@@ -10,6 +11,12 @@ import { MemoryRouter, useSearchParams, useNavigate } from 'react-router-dom';
 // reload. Mock setup mirrors MagicItems.shareUrl.test.jsx (store-backed
 // localStorage); the FilterForm mock gains a Name input so the typed-filter
 // guard test can drive the real setFilter path.
+//
+// Scope note: the re-apply hook's internals (equality bail-out, inert on
+// param-less URLs, re-run on location change) are locked in
+// src/hooks/useUrlFilterReapply.test.jsx, and the mount-time URL-param
+// load/persistence in MagicItems.shareUrl.test.jsx — this file covers only
+// the LANE-level wiring of the hook.
 const mockMagicItemsState = { data: [], loading: false, error: null, retry: vi.fn() };
 
 vi.mock('../../data/dataServiceHooks', () => ({
@@ -175,15 +182,5 @@ describe('MagicItems — Back navigation re-applies the URL filter', () => {
         // ... while the stale URL param stays put (typing never rewrites it,
         // and the re-apply effect never re-fires on an unchanged location).
         expect(urlParams().get('name')).toBe('zzqx');
-    });
-
-    // Idempotency lock for the equality bail-out: the mount load already
-    // applied the URL filter, so the effect must not re-set state — a second
-    // setFilter would re-run the save-filter effect and double the mount write.
-    it('a param-carrying mount applies the URL filter exactly once (equality bail-out — no churn)', () => {
-        render(laneElement('/magic-items?name=zzqx'));
-
-        const writes = localStorageModule.setLocalStorageItem.mock.calls.filter(([key]) => key === 'magicItemsFilter');
-        expect(writes).toHaveLength(1); // the lane's mount-time save effect, once
     });
 });

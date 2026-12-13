@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { scrollBehavior } from './scrollBehavior';
 

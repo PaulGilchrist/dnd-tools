@@ -1,15 +1,17 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import Monster2024List from './Monster2024List';
 
 vi.mock('../../common/MonsterCard', () => ({
-    default: vi.fn(({ monster, expand, version }) => (
+    default: vi.fn(({ monster, expand, onExpand }) => (
         // id mirrors the real MonsterCard card contract: the card element
         // carries id={index} (the list wrapper must not duplicate it)
         <div data-testid="monster-card" id={monster?.index} data-index={monster?.index}>
             <span data-testid="card-expand">{String(expand)}</span>
-            <span data-testid="card-version">{version}</span>
+            <span data-testid="card-normalized">{String(Boolean(monster?.normalized))}</span>
             <span data-testid="card-name">{monster?.name}</span>
+            <button data-testid="card-toggle" onClick={() => onExpand(true)}>expand</button>
         </div>
     )),
 }));
@@ -36,7 +38,7 @@ describe('Monster2024List', () => {
         vi.clearAllMocks();
     });
 
-    it('renders a list of monster cards', () => {
+    it('renders a card per monster with its name', () => {
         render(
             <Monster2024List
                 monsters={createMonsters()}
@@ -46,9 +48,11 @@ describe('Monster2024List', () => {
             />
         );
         expect(screen.getAllByTestId('monster-card')).toHaveLength(2);
+        expect(screen.getAllByTestId('card-name')[0]).toHaveTextContent('Goblin');
+        expect(screen.getAllByTestId('card-name')[1]).toHaveTextContent('Orc');
     });
 
-    it('normalizes each monster using normalizeMonster2024', () => {
+    it('normalizes each monster with normalizeMonster2024 before passing it to the card', () => {
         const monsters = createMonsters();
         render(
             <Monster2024List
@@ -61,26 +65,16 @@ describe('Monster2024List', () => {
         expect(normalizeMonster2024).toHaveBeenCalledTimes(2);
         expect(normalizeMonster2024).toHaveBeenCalledWith(monsters[0]);
         expect(normalizeMonster2024).toHaveBeenCalledWith(monsters[1]);
+        // The card must receive the normalized output, not the raw input
+        screen
+            .getAllByTestId('card-normalized')
+            .forEach((n) => expect(n).toHaveTextContent('true'));
     });
 
-    it('passes version 2024 to MonsterCard', () => {
+    it('marks only the card matching shownCard as expanded', () => {
         render(
             <Monster2024List
                 monsters={createMonsters()}
-                shownCard=""
-                expandCard={mockExpandCard}
-                handleBookmarkChange={mockHandleBookmarkChange}
-            />
-        );
-        const versions = screen.getAllByTestId('card-version');
-        versions.forEach((v) => expect(v).toHaveTextContent('2024'));
-    });
-
-    it('sets expand to true for shownCard', () => {
-        const monsters = createMonsters();
-        render(
-            <Monster2024List
-                monsters={monsters}
                 shownCard="goblin"
                 expandCard={mockExpandCard}
                 handleBookmarkChange={mockHandleBookmarkChange}
@@ -91,7 +85,7 @@ describe('Monster2024List', () => {
         expect(expands[1]).toHaveTextContent('false');
     });
 
-    it('renders monster names', () => {
+    it('wires card expansion to expandCard with the monster index', () => {
         render(
             <Monster2024List
                 monsters={createMonsters()}
@@ -100,11 +94,14 @@ describe('Monster2024List', () => {
                 handleBookmarkChange={mockHandleBookmarkChange}
             />
         );
-        expect(screen.getByText('Goblin')).toBeInTheDocument();
-        expect(screen.getByText('Orc')).toBeInTheDocument();
+        const [goblinToggle, orcToggle] = screen.getAllByTestId('card-toggle');
+        fireEvent.click(goblinToggle);
+        fireEvent.click(orcToggle);
+        expect(mockExpandCard).toHaveBeenCalledWith('goblin', true);
+        expect(mockExpandCard).toHaveBeenCalledWith('orc', true);
     });
 
-    it('renders empty list when no monsters provided', () => {
+    it('renders no cards when no monsters are provided', () => {
         render(
             <Monster2024List
                 monsters={[]}
@@ -130,17 +127,5 @@ describe('Monster2024List', () => {
         // card carries the id now, so each index must appear exactly once.
         expect(document.querySelectorAll('#goblin')).toHaveLength(1);
         expect(document.querySelectorAll('#orc')).toHaveLength(1);
-    });
-
-    it('calls expandCard with correct index when MonsterCard expand toggles', () => {
-        render(
-            <Monster2024List
-                monsters={createMonsters()}
-                shownCard=""
-                expandCard={mockExpandCard}
-                handleBookmarkChange={mockHandleBookmarkChange}
-            />
-        );
-        expect(screen.getAllByTestId('monster-card')).toHaveLength(2);
     });
 });

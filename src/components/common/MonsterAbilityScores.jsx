@@ -21,6 +21,12 @@ function MonsterAbilityScores({ monster }) {
          <div className="abilities">
              {abilities.map((ability) => {
                 const score = monster.abilityScores[ability.key];
+                // Per-row guard (run1#40): ability score keys are optional —
+                // an absent score skips its row the way MonsterCard skips
+                // absent type/subtype fragments, instead of dangling " (0)".
+                if (score === undefined || score === null) {
+                    return null;
+                }
                 const modifier = monster.abilityScoreModifiers?.[ability.key] || 0;
                 return (
                      <div key={ability.key} className="ability">

@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import { fullAbilityName, abilityAbbreviation, ABILITY_ORDER } from './abilityNames';
 
@@ -29,6 +30,7 @@ describe('fullAbilityName', () => {
 
     it('returns an empty string for nothing', () => {
         expect(fullAbilityName('')).toBe('');
+        expect(fullAbilityName('   ')).toBe('');
         expect(fullAbilityName(null)).toBe('');
         expect(fullAbilityName(undefined)).toBe('');
     });
@@ -50,6 +52,8 @@ describe('abilityAbbreviation', () => {
 
     it('returns an empty string for nothing', () => {
         expect(abilityAbbreviation('')).toBe('');
+        expect(abilityAbbreviation('   ')).toBe('');
+        expect(abilityAbbreviation(null)).toBe('');
         expect(abilityAbbreviation(undefined)).toBe('');
     });
 });

@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { ThemeProvider, useTheme } from './ThemeContext';
@@ -31,7 +32,7 @@ describe('ThemeContext cross-tab storage sync (theme only)', () => {
         vi.restoreAllMocks();
     });
 
-    it('adopts a valid theme written by another tab, live, without re-writing it', () => {
+    it('adopts valid themes written by another tab, live, in both directions, without re-writing', () => {
         const { result } = renderHook(() => useTheme(), {
             wrapper: ThemeProvider,
         });
@@ -42,36 +43,34 @@ describe('ThemeContext cross-tab storage sync (theme only)', () => {
         // risk a re-broadcast storm (the sibling's lock).
         const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
 
+        // Both directions in one mount: the listener must stay active after
+        // the first adoption (not one-shot), painting data-theme live each
+        // time — no reload.
         dispatchStorageEvent(LOCAL_STORAGE_KEYS.THEME, 'light');
-
         expect(result.current.theme).toBe('light');
-        // Adoption paints data-theme live — no reload.
         expect(document.body.getAttribute('data-theme')).toBe('light');
+
+        dispatchStorageEvent(LOCAL_STORAGE_KEYS.THEME, 'dark');
+        expect(result.current.theme).toBe('dark');
+        expect(document.body.getAttribute('data-theme')).toBe('dark');
+
         expect(setItemSpy).not.toHaveBeenCalled();
         // Nothing was persisted back — storage still holds this tab's
-        // mount-write value ('dark'), not the adopted 'light' (a clobbered
+        // mount-write value ('dark'), not the adopted values (a clobbered
         // stored value fails this lock).
         expect(localStorage.getItem(LOCAL_STORAGE_KEYS.THEME)).toBe('dark');
     });
 
-    it('adopts a dark newValue written by another tab too', () => {
-        localStorage.setItem(LOCAL_STORAGE_KEYS.THEME, 'light');
-
+    it('ignores out-of-scope storage events (other keys, garbage, removal)', () => {
         const { result } = renderHook(() => useTheme(), {
             wrapper: ThemeProvider,
         });
-        expect(result.current.theme).toBe('light');
 
-        dispatchStorageEvent(LOCAL_STORAGE_KEYS.THEME, 'dark');
-
-        expect(result.current.theme).toBe('dark');
-        expect(document.body.getAttribute('data-theme')).toBe('dark');
-    });
-
-    it('ignores an invalid newValue (garbage or removal)', () => {
-        const { result } = renderHook(() => useTheme(), {
-            wrapper: ThemeProvider,
-        });
+        // Filters / bookmarks / known lists stay last-writer-wins: the
+        // listener must be a no-op for them (owner-approved scope — mirrors
+        // the sibling).
+        dispatchStorageEvent(LOCAL_STORAGE_KEYS.SPELL_FILTER, JSON.stringify({ name: 'fire' }));
+        dispatchStorageEvent(LOCAL_STORAGE_KEYS.RULE_VERSION, '2024');
 
         // Garbage must never adopt: the RAW `theme` key is never JSON.parse'd
         // and resolveTheme gates on strict 'light'/'dark' — a storage event
@@ -83,20 +82,6 @@ describe('ThemeContext cross-tab storage sync (theme only)', () => {
         dispatchStorageEvent(LOCAL_STORAGE_KEYS.THEME, null);
         expect(result.current.theme).toBe('dark');
         expect(document.body.getAttribute('data-theme')).toBe('dark');
-    });
-
-    it('ignores storage events for any other key', () => {
-        const { result } = renderHook(() => useTheme(), {
-            wrapper: ThemeProvider,
-        });
-
-        // Filters / bookmarks / known lists stay last-writer-wins: the
-        // listener must be a no-op for them (owner-approved scope — mirrors
-        // the sibling).
-        dispatchStorageEvent(LOCAL_STORAGE_KEYS.SPELL_FILTER, JSON.stringify({ name: 'fire' }));
-        dispatchStorageEvent(LOCAL_STORAGE_KEYS.RULE_VERSION, '2024');
-
-        expect(result.current.theme).toBe('dark');
     });
 
     it('user toggles still write through after a cross-tab adoption', () => {

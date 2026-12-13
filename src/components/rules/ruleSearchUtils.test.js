@@ -1,145 +1,39 @@
+// @maintained-by-ai 2026-12-13
+// Behavioral coverage for the rules-search utilities. Only functions the
+// production path actually uses are exercised through their public entry
+// points: highlightText (RuleSearchItem.jsx) and findRuleMatches
+// (RulesSearch.jsx). escapeRegExp/createHighlightPattern are module-internal
+// helpers — their behavior (literal metachars, case-insensitive + global
+// matching) is asserted through highlightText below.
 import { describe, it, expect } from 'vitest';
-import { escapeRegExp, createHighlightPattern, highlightText, extractRuleText, ruleMatchesSearch, findRuleMatches } from './ruleSearchUtils';
-
-describe('escapeRegExp', () => {
-    it('escapes special regex characters', () => {
-        expect(escapeRegExp('hello.world')).toBe('hello\\.world');
-        expect(escapeRegExp('test*123')).toBe('test\\*123');
-        expect(escapeRegExp('a+b')).toBe('a\\+b');
-        expect(escapeRegExp('(test)')).toBe('\\(test\\)');
-        expect(escapeRegExp('[abc]')).toBe('\\[abc\\]');
-    });
-
-    it('returns empty string unchanged', () => {
-        expect(escapeRegExp('')).toBe('');
-    });
-
-    it('returns normal text unchanged', () => {
-        expect(escapeRegExp('hello world')).toBe('hello world');
-    });
-});
-
-describe('createHighlightPattern', () => {
-    it('returns null for empty search text', () => {
-        expect(createHighlightPattern('')).toBeNull();
-        expect(createHighlightPattern('  ')).toBeNull();
-        expect(createHighlightPattern(null)).toBeNull();
-    });
-
-    it('creates case-insensitive regex pattern', () => {
-        const pattern = createHighlightPattern('test');
-        expect(pattern).toBeInstanceOf(RegExp);
-        expect(pattern.flags).toContain('i');
-        expect(pattern.flags).toContain('g');
-    });
-
-    it('escapes special characters in pattern', () => {
-        const pattern = createHighlightPattern('test.value');
-        expect('test.value'.match(pattern)).toBeTruthy();
-    });
-});
+import { highlightText, findRuleMatches } from './ruleSearchUtils';
 
 describe('highlightText', () => {
-    it('returns original text when search text is empty', () => {
+    it('returns the original text for empty, whitespace, or missing search text', () => {
         expect(highlightText('hello world', '')).toBe('hello world');
+        expect(highlightText('hello world', '  ')).toBe('hello world');
         expect(highlightText('hello world', null)).toBe('hello world');
-    });
-
-    it('returns original text when no search text', () => {
         expect(highlightText('hello world', undefined)).toBe('hello world');
     });
 
-    it('wraps matching text in mark tags', () => {
-        const result = highlightText('hello world', 'hello');
-        expect(result).toContain('<mark class="search-highlight">hello</mark>');
+    it('wraps matches in <mark> tags, case-insensitively, preserving original case', () => {
+        expect(highlightText('hello world', 'hello'))
+            .toBe('<mark class="search-highlight">hello</mark> world');
+        expect(highlightText('Hello World', 'hello'))
+            .toBe('<mark class="search-highlight">Hello</mark> World');
     });
 
-    it('is case-insensitive', () => {
-        const result = highlightText('Hello World', 'hello');
-        expect(result).toContain('<mark class="search-highlight">Hello</mark>');
+    it('highlights every occurrence', () => {
+        expect(highlightText('hello hello world', 'hello')).toBe(
+            '<mark class="search-highlight">hello</mark> ' +
+            '<mark class="search-highlight">hello</mark> world'
+        );
     });
 
-    it('highlights multiple occurrences', () => {
-        const result = highlightText('hello hello world', 'hello');
-        const matches = result.match(/<mark class="search-highlight">hello<\/mark>/gi);
-        expect(matches).toHaveLength(2);
-    });
-});
-
-describe('extractRuleText', () => {
-    it('extracts text from rule name', () => {
-        const rule = { name: 'Combat', description: 'Rules for combat' };
-        expect(extractRuleText(rule)).toContain('Combat');
-    });
-
-    it('extracts text from rule description', () => {
-        // extractRuleText only includes name and subsections, not the main desc
-        const rule = { name: 'Combat', description: 'Rules for combat' };
-        const result = extractRuleText(rule);
-        expect(result).toContain('Combat');
-        // desc is not included in extractRuleText output
-        expect(result).not.toContain('Rules for combat');
-    });
-
-    it('extracts text from subsections', () => {
-        const rule = {
-            name: 'Combat',
-            subsections: [
-                { name: 'Attacking', description: 'How to attack' },
-                { name: 'Damage', description: 'How to deal damage' },
-            ],
-        };
-        const text = extractRuleText(rule);
-        expect(text).toContain('Attacking');
-        expect(text).toContain('How to attack');
-        expect(text).toContain('Damage');
-    });
-
-    it('handles rule with no subsections', () => {
-        // extractRuleText only includes name and subsections, not the main desc
-        const rule = { name: 'Combat', description: 'Rules' };
-        const result = extractRuleText(rule);
-        expect(result).toContain('Combat');
-        // desc is not included in extractRuleText output
-        expect(result).not.toContain('Rules');
-    });
-});
-
-describe('ruleMatchesSearch', () => {
-    it('returns true when search text is empty', () => {
-        const rule = { name: 'Combat', description: 'Rules' };
-        expect(ruleMatchesSearch(rule, '')).toBe(true);
-        expect(ruleMatchesSearch(rule, '  ')).toBe(true);
-    });
-
-    it('returns true when rule name matches', () => {
-        const rule = { name: 'Combat', description: 'Rules' };
-        expect(ruleMatchesSearch(rule, 'combat')).toBe(true);
-    });
-
-    it('returns true when rule description matches', () => {
-        // ruleMatchesSearch uses extractRuleText which doesn't include main desc
-        // So this should be false
-        const rule = { name: 'Combat', description: 'Rules for fighting' };
-        expect(ruleMatchesSearch(rule, 'fighting')).toBe(false);
-    });
-
-    it('returns true when subsection matches', () => {
-        const rule = {
-            name: 'Combat',
-            subsections: [{ name: 'Attacking', description: 'How to attack' }],
-        };
-        expect(ruleMatchesSearch(rule, 'attacking')).toBe(true);
-    });
-
-    it('returns false when no match', () => {
-        const rule = { name: 'Combat', description: 'Rules' };
-        expect(ruleMatchesSearch(rule, 'magic')).toBe(false);
-    });
-
-    it('is case-insensitive', () => {
-        const rule = { name: 'Combat', description: 'Rules' };
-        expect(ruleMatchesSearch(rule, 'COMBAT')).toBe(true);
+    it('treats regex metacharacters in the search text literally', () => {
+        // Unescaped, /a.b/ would also wrap "axb"; a literal-dot match must not.
+        expect(highlightText('a.b axb', 'a.b'))
+            .toBe('<mark class="search-highlight">a.b</mark> axb');
     });
 });
 
@@ -156,7 +50,7 @@ describe('findRuleMatches', () => {
         }
     ];
 
-    it('returns ONE match for an item whose name and description both hit (no double count)', () => {
+    it('counts an item once even when both name and description hit (no double-count)', () => {
         const matches = findRuleMatches(flatRules, 'burrow');
         expect(matches).toHaveLength(1);
         expect(matches[0]).toMatchObject({
@@ -167,14 +61,14 @@ describe('findRuleMatches', () => {
         });
     });
 
-    it('matches once per distinct item across the list', () => {
-        const matches = findRuleMatches(flatRules, 'speed');
-        expect(matches.map(m => m.ruleIndex)).toEqual(['burrow-speed']);
-        const flyMatches = findRuleMatches(
+    it('matches a rule by name only, with the name as matchText', () => {
+        const matches = findRuleMatches(
             [{ type: 'rule', index: 'flying', name: 'Flying', description: 'You can fly.' }],
-            'fly'
+            'flying'
         );
-        expect(flyMatches).toHaveLength(1);
+        expect(matches).toEqual([
+            { index: 0, type: 'rule', ruleIndex: 'flying', matchText: 'Flying' }
+        ]);
     });
 
     it('strips HTML tags before matching descriptions', () => {
@@ -190,17 +84,27 @@ describe('findRuleMatches', () => {
     it('uses a description snippet as matchText when only the description hits', () => {
         const matches = findRuleMatches(flatRules, 'sand');
         expect(matches).toHaveLength(1);
-        expect(matches[0].ruleIndex).toBe('burrow-speed');
+        expect(matches[0]).toMatchObject({ ruleIndex: 'burrow-speed', type: 'subsection' });
         expect(matches[0].matchText).toContain('sand');
     });
 
-    it('returns an empty array for empty or whitespace search text', () => {
+    it('matches a description-only hit case-insensitively', () => {
+        // Restructured from the removed ruleMatchesSearch dead surface: the
+        // production matcher must find query text that appears only in a
+        // rule's own description, regardless of casing.
+        const matches = findRuleMatches(
+            [{ type: 'rule', index: 'combat', name: 'Combat', description: 'Rules for fighting' }],
+            'FIGHTING'
+        );
+        expect(matches).toHaveLength(1);
+        expect(matches[0]).toMatchObject({ index: 0, type: 'rule', ruleIndex: 'combat' });
+        expect(matches[0].matchText).toContain('fighting');
+    });
+
+    it('returns [] for empty/whitespace/null search text or a non-match', () => {
         expect(findRuleMatches(flatRules, '')).toEqual([]);
         expect(findRuleMatches(flatRules, '   ')).toEqual([]);
         expect(findRuleMatches(flatRules, null)).toEqual([]);
-    });
-
-    it('returns an empty array when nothing matches', () => {
         expect(findRuleMatches(flatRules, 'zzz-no-such-term')).toEqual([]);
     });
 

@@ -31,10 +31,11 @@ export const asDicePair = (source, countKey = 'dice_count', valueKey = 'dice_val
     if (!source) return '';
     const count = source[countKey];
     const value = source[valueKey];
-    if ((count === undefined || count === null) && (value === undefined || value === null)) {
-        return '';
-    }
-    return `${count ?? ''}d${value ?? ''}`;
+    // Totality contract (see file header): a die size is mandatory — a count with no die
+    // size is malformed notation ("2d") and renders '' (tidy-up item 15/22, run1#218).
+    // A die size with no count stays valid: bare "d6" is standard D&D shorthand for "1d6".
+    if (value === undefined || value === null) return '';
+    return `${count ?? ''}d${value}`;
 };
 
 /** Matches a trailing unit so we never print "10 ft. ft.". */
@@ -72,7 +73,7 @@ export const asPlus = (value) => {
  * @returns {string}
  */
 export const asUses = (count, singular, plural) => {
-    if (count === undefined || count === null) return '';
+    if (count === undefined || count === null || count === '') return '';
     const suffix = plural || `${singular}s`;
     return `${count} ${count === 1 ? singular : suffix}`;
 };

@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, useSearchParams } from 'react-router-dom';
@@ -8,9 +9,12 @@ import PlayerClasses from './PlayerClasses';
 // no prop-sync (SpellCard/MagicItemCard carry the sync effect), so card-to-card
 // switching left the PREVIOUS card expanded — two `.card.active` bodies mounted while
 // ?index= named one card, and toggling the stale card off wiped the URL while the
-// current card stayed expanded (divergence in both directions). Contract locked here:
+// current card stayed expanded (divergence in both directions). Contract locked here
+// as one lifecycle per entry style (click-expanded first card vs. cold deep link):
 // the lane URL is the single-expansion source of truth — at most one `.card.active`
-// with a mounted body at any time, matching ?index=.
+// with a mounted body at any time, matching ?index=, through expand → switch →
+// toggle-off. The cold deep-link MOUNT contract lives in PlayerClasses.deepLink.test.jsx
+// and PlayerClasses.urlSync.test.jsx (not re-locked here).
 // Convention: REAL child tree + mocked data/hooks/scroll (PlayerClasses.urlSync.test.jsx).
 
 const useVersionedDataState = { data: [], loading: false };
@@ -24,6 +28,14 @@ vi.mock('../../../context/RuleVersionContext', () => ({
     useRuleVersion: vi.fn(() => useRuleVersionState),
 }));
 
+// Load-bearing — keep (F6 audit 2026-12-13): the rendered tree CALLS the helper on the
+// tested paths — PlayerClassHeader.jsx fires scrollIntoView(playerClass.index) on each
+// expansion (these tests expand/switch/collapse; the cold deep-link case mounts already
+// expanded) and PlayerClasses.jsx fires scrollIntoView(shownCard) via rAF on each
+// ?index= change. Unmocked, the real helper's 300ms setTimeout outlives the synchronous
+// test body and reaches window.scrollTo (not implemented in jsdom) — the mock
+// deterministically isolates that side effect. (The file only passes unmocked today by
+// timer-luck: the deferred callback lands after RTL cleanup has torn the DOM down.)
 vi.mock('../../../data/utils', () => ({
     scrollIntoView: vi.fn(),
 }));
@@ -82,49 +94,31 @@ describe('PlayerClasses — 5e single-expansion sync (dual-expansion regression)
         fireEvent.click(screen.getByText(name, { selector: '.card-title' }).closest('.card-header'));
     };
 
-    it('Flow A: expanding a second class collapses the first — one .active matching the URL', () => {
-        renderAt();
-        clickCardHeader('Wizard');
+    it.each([
+        { label: 'click-expanded first card', path: '/rules/classes', preExpand: 'Wizard' },
+        { label: 'cold deep link', path: '/rules/classes?index=wizard' },
+    ])('one .card.active matching ?index= through expand → switch → toggle-off ($label)', ({ path, preExpand }) => {
+        renderAt(path);
+        if (preExpand) clickCardHeader(preExpand);
         expect(activeCardIds()).toEqual(['wizard']);
         expect(screen.getByTestId('url-search')).toHaveTextContent('index=wizard');
 
+        // Switch: pre-fix ['wizard', 'bard'] — both bodies mounted while ?index= named one card.
         clickCardHeader('Bard');
 
-        // Pre-fix: ['wizard', 'bard'] — both bodies mounted while ?index= named one card.
         expect(activeCardIds()).toEqual(['bard']);
         expect(screen.getByTestId('url-search')).toHaveTextContent('index=bard');
         expect(mountedBodies()).toBe(1);
         expect(document.querySelector('#wizard .card-body')).toBeNull();
         expect(document.querySelector('#bard .card-body')).not.toBeNull();
-    });
 
-    it('Flow C: toggling the current card off clears the URL AND unmounts every body', () => {
-        renderAt();
-        clickCardHeader('Wizard');
-        clickCardHeader('Bard');
-        expect(activeCardIds()).toEqual(['bard']);
-
+        // Toggle the current card off: the URL clears AND every body unmounts —
+        // the stale-card direction of the divergence (pre-fix, toggling the stale
+        // card wiped the URL while the current card stayed expanded).
         clickCardHeader('Bard');
 
         expect(screen.getByTestId('url-search').textContent).toBe('');
         expect(activeCardIds()).toEqual([]);
         expect(mountedBodies()).toBe(0);
-    });
-
-    it('Flow B: a cold deep link switches cleanly to the clicked card', () => {
-        renderAt('/rules/classes?index=wizard');
-        expect(activeCardIds()).toEqual(['wizard']);
-
-        clickCardHeader('Bard');
-
-        expect(activeCardIds()).toEqual(['bard']);
-        expect(screen.getByTestId('url-search')).toHaveTextContent('index=bard');
-    });
-
-    it('a cold deep link still mounts the target expanded (the sync effect must not fight the initializer)', () => {
-        renderAt('/rules/classes?index=bard');
-
-        expect(activeCardIds()).toEqual(['bard']);
-        expect(document.querySelector('#bard .card-body')).not.toBeNull();
     });
 });

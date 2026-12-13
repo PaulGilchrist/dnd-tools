@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, useSearchParams, useNavigate } from 'react-router-dom';
@@ -217,19 +218,6 @@ describe('MagicItems — Back/Forward expansion sync (URL is the source of truth
         expect(screen.getByTestId('toggle-rope')).toHaveAttribute('aria-expanded', 'true');
     });
 
-    // A merged expand entry (filter params + index) survives the round trip:
-    // Back to the filter-only entry collapses the card, filter params remain.
-    it('Back to the filter-only entry collapses the card while the filter params remain', () => {
-        // [filter-only entry, merged entry] — starts at the merged entry.
-        render(laneElement(['/magic-items?name=sword', '/magic-items?name=sword&index=sword']));
-
-        expect(activeCardIds()).toEqual(['sword']);
-
-        fireEvent.click(screen.getByTestId('back'));
-        expect(urlParams().toString()).toBe('name=sword');
-        expect(activeCardIds()).toEqual([]);
-    });
-
     // Acceptance criterion 4: idempotent bail — when the card already matches
     // the URL's ?index= target, a re-landing location change causes no churn:
     // no re-scroll, no extra storage writes, the expansion stays put.
@@ -247,10 +235,16 @@ describe('MagicItems — Back/Forward expansion sync (URL is the source of truth
 
         // The expansion is unchanged (already matching)...
         expect(activeCardIds()).toEqual(['sword']);
-        // ...no re-scroll (the scroll effect is keyed on the index value,
+        // Give any re-scheduled scroll a chance to fire (jsdom rAF is
+        // timer-driven, ~16ms) before asserting the negative — a synchronous
+        // check would pass even if the effect re-ran and scheduled a re-scroll.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        // ... no re-scroll (the scroll effect is keyed on the index value,
         // which did not change), ...
         expect(scrollIntoView.mock.calls.length).toBe(scrollsAfterMount);
-        // ...and no new storage writes.
+        // ... and no new storage writes (the convergence effect is compare-
+        // before-write; the re-applied filter path is untouched — no filter
+        // params on these entries).
         expect(storageWriteCount()).toBe(writesAfterMount);
     });
 

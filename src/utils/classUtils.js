@@ -1,18 +1,26 @@
 // Parse prerequisite objects into a readable string
-// Handles feature, level, proficiency, and Spell prerequisite types
+// Handles feature, level, proficiency, and spell prerequisite types
 export function getPrerequisites(prerequisites) {
     if (!prerequisites || prerequisites.length === 0) return '';
 
     const parts = prerequisites.map((prerequisite) => {
         switch (prerequisite.type) {
             case 'feature':
-                return `feature ${prerequisite.feature.substring(14)}`;
+                // Real data shape (public/data/classes.json) is {index, name, type}; no legacy
+                // 'feature:...' string form exists in any data file, so read .name directly.
+                return prerequisite.name ? `feature ${prerequisite.name}` : '';
             case 'level':
                 return '';
             case 'proficiency':
-                return `proficiency ${prerequisite.proficiency.substring(19)}`;
-            case 'Spell':
-                return `spell ${prerequisite.spell.substring(12)}`;
+                // Mirrors the spell branch: no proficiency-type prerequisites exist on disk yet,
+                // so the 5e API shape is {index, name, type} — per-API-convention, not observed.
+                // The old prerequisite.proficiency.substring(19) hardcoded an offset into a
+                // fabricated 'proficiency:...' string that exists in no data file.
+                return prerequisite.name ? `proficiency ${prerequisite.name}` : '';
+            case 'spell':
+                // Mirrors the feature branch: 5e API shape is {index, name, type} (no spell-type
+                // prerequisites exist on disk yet, so this shape is per-API-convention, not observed).
+                return prerequisite.name ? `spell ${prerequisite.name}` : '';
             default: {
                 const key = Object.keys(prerequisite).find(k => k !== 'type');
                 return key ? `${prerequisite.type} ${prerequisite[key]}` : '';

@@ -1,6 +1,11 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { usePlayerClassLogic } from './usePlayerClassLogic';
+
+// NOTE: getNameString and getPrerequisites are pure pass-through re-exports of
+// ../utils/monsterUtils.js and ../utils/classUtils.js — their behavior is covered in
+// src/utils/monsterUtils.test.js and src/utils/classUtils.test.js; not retested here.
 
 describe('usePlayerClassLogic', () => {
    const createPlayerClass = (overrides = {}) => ({
@@ -38,32 +43,17 @@ describe('usePlayerClassLogic', () => {
    });
 
    describe('initial state', () => {
-      it('starts with isExpanded false', () => {
+      it('starts collapsed at level 1 with no subclass shown', () => {
          const { result } = renderHook(() => usePlayerClassLogic(createPlayerClass()));
          expect(result.current.isExpanded).toBe(false);
-      });
-
-      it('starts with shownLevel 1', () => {
-         const { result } = renderHook(() => usePlayerClassLogic(createPlayerClass()));
          expect(result.current.shownLevel).toBe(1);
-      });
-
-      it('starts with empty shownSubclass', () => {
-         const { result } = renderHook(() => usePlayerClassLogic(createPlayerClass()));
          expect(result.current.shownSubclass).toBe('');
       });
 
-      it('accepts initialShownLevel prop', () => {
+      it('seeds shownLevel and starts expanded when initialShownLevel > 0', () => {
          const { result } = renderHook(() => usePlayerClassLogic(createPlayerClass(), 2));
          expect(result.current.shownLevel).toBe(2);
          expect(result.current.isExpanded).toBe(true);
-      });
-
-      it('accepts a controlled shownSubclass argument', () => {
-         const { result } = renderHook(() =>
-            usePlayerClassLogic(createPlayerClass(), 0, 'wizard-evocation')
-         );
-         expect(result.current.shownSubclass).toBe('wizard-evocation');
       });
    });
 
@@ -84,20 +74,16 @@ describe('usePlayerClassLogic', () => {
    });
 
    describe('showLevel', () => {
-      it('sets shownLevel when different from current', () => {
+      it('shows the requested level and resets to 0 when the same level is clicked again', () => {
          const { result } = renderHook(() => usePlayerClassLogic(createPlayerClass()));
 
          act(() => {
             result.current.showLevel(3);
          });
          expect(result.current.shownLevel).toBe(3);
-      });
 
-      it('resets shownLevel to 0 when same as current', () => {
-         const { result } = renderHook(() => usePlayerClassLogic(createPlayerClass()));
-         // shownLevel starts at 1 (from useState(1)), so showLevel(1) should reset to 0
          act(() => {
-            result.current.showLevel(1);
+            result.current.showLevel(3);
          });
          expect(result.current.shownLevel).toBe(0);
       });
@@ -108,14 +94,7 @@ describe('usePlayerClassLogic', () => {
    // (the hook's old internal state + showSubclass toggle are gone). The toggle decision
    // lives with the option list (PlayerClassSubclasses) and the URL write in the lane.
    describe('controlled shownSubclass', () => {
-      it('reflects the controlled shownSubclass argument', () => {
-         const { result } = renderHook(() =>
-            usePlayerClassLogic(createPlayerClass(), 0, 'wizard-evocation')
-         );
-         expect(result.current.shownSubclass).toBe('wizard-evocation');
-      });
-
-      it('follows a changed controlled value across re-renders', () => {
+      it('follows the controlled shownSubclass argument across re-renders', () => {
          const { result, rerender } = renderHook(
             ({ shownSubclass }) => usePlayerClassLogic(createPlayerClass(), 0, shownSubclass),
             { initialProps: { shownSubclass: 'wizard-evocation' } }
@@ -130,59 +109,22 @@ describe('usePlayerClassLogic', () => {
       });
    });
 
-   describe('getNameString', () => {
-      it('returns empty string for null', () => {
-         const { result } = renderHook(() => usePlayerClassLogic(createPlayerClass()));
-         expect(result.current.getNameString(null)).toBe('');
-      });
-
-      it('returns empty string for empty array', () => {
-         const { result } = renderHook(() => usePlayerClassLogic(createPlayerClass()));
-         expect(result.current.getNameString([])).toBe('');
-      });
-
-      it('returns concatenated names', () => {
-         const { result } = renderHook(() => usePlayerClassLogic(createPlayerClass()));
-         expect(result.current.getNameString(['Strength', 'Dexterity'])).toBe('Strength, Dexterity');
-      });
-   });
-
-   describe('getPrerequisites', () => {
-      it('returns empty string for null', () => {
-         const { result } = renderHook(() => usePlayerClassLogic(createPlayerClass()));
-         expect(result.current.getPrerequisites(null)).toBe('');
-      });
-
-      it('returns empty string for empty array', () => {
-         const { result } = renderHook(() => usePlayerClassLogic(createPlayerClass()));
-         expect(result.current.getPrerequisites([])).toBe('');
-      });
-
-      it('handles feature prerequisite type', () => {
-         const { result } = renderHook(() => usePlayerClassLogic(createPlayerClass()));
-         // substr(14) skips "feature:spellcasting" - first 14 chars
-         // This seems like a bug in the original code, but we test current behavior
-         const prereqs = [{ type: 'feature', feature: 'feature:spellcasting' }];
-         const prereqResult = result.current.getPrerequisites(prereqs);
-         // Just check it contains 'feature' and the method doesn't crash
-         expect(prereqResult).toContain('feature');
-      });
-   });
-
    describe('classFeatures', () => {
       it('returns features up to shownLevel', () => {
          const { result } = renderHook(() => usePlayerClassLogic(createPlayerClass()));
 
-         // Initially shownLevel is 1, so features up to level 1 should show
+         // Initially shownLevel is 1, so only the level 1 feature should show
          expect(result.current.classFeatures).toHaveLength(1);
          expect(result.current.classFeatures[0].name).toBe('Spellcasting');
 
-         // Now show level 2
          act(() => {
             result.current.showLevel(2);
          });
 
          expect(result.current.classFeatures).toHaveLength(2);
+         const names = result.current.classFeatures.map((f) => f.name);
+         expect(names).toContain('Spellcasting');
+         expect(names).toContain('Arcane Recovery');
       });
 
       it('deduplicates features with same name (keeps higher level)', () => {
@@ -212,6 +154,11 @@ describe('usePlayerClassLogic', () => {
          expect(result.current.classFeatures).toHaveLength(1);
          expect(result.current.classFeatures[0].description).toEqual(['Level 2']);
       });
+
+      it('returns empty array when playerClass has no class_levels', () => {
+         const { result } = renderHook(() => usePlayerClassLogic({ name: 'Wizard' }));
+         expect(result.current.classFeatures).toEqual([]);
+      });
    });
 
    describe('subclassFeatures', () => {
@@ -220,9 +167,7 @@ describe('usePlayerClassLogic', () => {
          expect(result.current.subclassFeatures).toEqual([]);
       });
 
-      it('returns features for selected subclass', () => {
-         // Controlled contract: the selected subclass arrives as the hook argument
-         // (the lane derives it from ?subclass=), not from an internal toggle.
+      it('returns features for the controlled selected subclass', () => {
          const { result } = renderHook(() =>
             usePlayerClassLogic(createPlayerClass(), 2, 'wizard-evocation')
          );
@@ -231,17 +176,7 @@ describe('usePlayerClassLogic', () => {
          expect(result.current.subclassFeatures[0].name).toBe('Evocation Savant');
       });
    });
-
-   describe('updateFeatures', () => {
-      it('returns empty array when playerClass has no class_levels', () => {
-         const playerClass = { name: 'Wizard' }; // no class_levels
-         const { result } = renderHook(() => usePlayerClassLogic(playerClass));
-         expect(result.current.classFeatures).toEqual([]);
-      });
-   });
 });
-
-// ─── Added by plan 01 (data-coverage): getSpells parsing + richer feature summaries ───
 
 describe('usePlayerClassLogic getSpells', () => {
     const spellsClass = {
@@ -261,12 +196,15 @@ describe('usePlayerClassLogic getSpells', () => {
         expect(output).toContain('Level 1: Bless, Bane');
     });
 
-    it('reads multi-digit levels correctly', () => {
+    it('reads the level from the prerequisite index, falling back to the name, including multi-digit levels', () => {
         const { result } = renderSpells();
         const output = result.current.getSpells([
             { prerequisites: [{ index: 'wizard-10', type: 'level', name: 'Wizard 10' }], spell: { name: 'Bigby' } },
+            // No index — level must be recovered from the name ("Wizard 5")
+            { prerequisites: [{ type: 'level', name: 'Wizard 5' }], spell: { name: 'Arcane Eye' } },
         ]);
         expect(output).toContain('Level 10: Bigby');
+        expect(output).toContain('Level 5: Arcane Eye');
     });
 
     it('groups by feature when a second prerequisite is present', () => {
@@ -291,15 +229,25 @@ describe('usePlayerClassLogic getSpells', () => {
         expect(output).toContain('Emboldening Bond, Healing Word');
     });
 
-    it('does not throw on a spell with no prerequisites', () => {
-        const { result } = renderSpells();
-        expect(() => result.current.getSpells([{ spell: { name: 'Orphan' } }])).not.toThrow();
-    });
-
-    it('returns empty string for no spells', () => {
+    it('handles empty input and spells with no prerequisites gracefully', () => {
         const { result } = renderSpells();
         expect(result.current.getSpells([])).toBe('');
         expect(result.current.getSpells(undefined)).toBe('');
+        // Exact-string pins (flipped from `.not.toThrow()` per 2026-12-13 adjudication):
+        // a prereq-less spell must emit a bare name — not ", Orphan" / "Level : Orphan".
+        expect(result.current.getSpells([{ spell: { name: 'Orphan' } }])).toBe('Orphan');
+        expect(result.current.getSpells([
+            { spell: { name: 'Orphan' } },
+            { spell: { name: 'Other' } },
+        ])).toBe('Orphan, Other');
+        const mixed = result.current.getSpells([
+            { prerequisites: [{ index: 'cleric-1', type: 'level', name: 'Cleric 1' }], spell: { name: 'Bless' } },
+            { spell: { name: 'Orphan' } },
+        ]);
+        expect(mixed).not.toContain('Level :');
+        // Orphan forms its own un-leveled group — the `<br/>` level-grouping separator
+        // stands in for the comma because the level changed from '1' to ''.
+        expect(mixed).toBe('Level 1: Bless<br/>Orphan');
     });
 });
 
@@ -323,7 +271,17 @@ describe('usePlayerClassLogic feature summaries', () => {
             {
                 index: 'life',
                 class_levels: [
-                    { level: 1, features: [{ name: 'Bonus Proficiency', level: 1, description: 'Heavy armor.' }] },
+                    {
+                        level: 1,
+                        features: [
+                            {
+                                name: 'Bonus Proficiency',
+                                level: 1,
+                                description: 'Heavy armor.',
+                                feature_specific: { choose: 1, from: ['Martial Weapons'] },
+                            },
+                        ],
+                    },
                 ],
             },
         ],
@@ -333,12 +291,13 @@ describe('usePlayerClassLogic feature summaries', () => {
         const { result } = renderHook(() => usePlayerClassLogic(classWithExtras, 1, ''));
         const divine = result.current.classFeatures.find((f) => f.name === 'Divine Order');
         expect(divine.level).toBe(1);
-        expect(divine.feature_specific).toBeDefined();
+        expect(divine.feature_specific).toEqual({ subfeature_options: { choose: 1, from: ['Fighting Style: Protection'] } });
     });
 
     it('includes level and feature_specific on aggregated subclass features', () => {
         const { result } = renderHook(() => usePlayerClassLogic(classWithExtras, 1, 'life'));
         const bonus = result.current.subclassFeatures.find((f) => f.name === 'Bonus Proficiency');
         expect(bonus.level).toBe(1);
+        expect(bonus.feature_specific).toEqual({ choose: 1, from: ['Martial Weapons'] });
     });
 });

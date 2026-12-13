@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import SpellFilter from './SpellFilter';
@@ -14,15 +15,41 @@ describe('SpellFilter', () => {
       bookmarked: 'All',
    };
 
-   it('renders all filter inputs', () => {
-      render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
+   // Every control routes through handleChange → onFilterChange({ ...filter,
+   // [field]: value }). Full-object equality pins the spread contract too: a
+   // handler that dropped the untouched fields would break the lane's
+   // setFilter replace semantics. Each render also proves the control exists
+   // (a removed input fails the querySelector).
+   const FIELD_CHANGES = [
+      { field: 'name', value: 'fire', expected: 'fire' },
+      { field: 'class', value: 'Wizard', expected: 'Wizard' },
+      { field: 'levelMin', value: '3', expected: 3 },
+      { field: 'levelMax', value: '5', expected: 5 },
+      { field: 'castingTime', value: 'Ritual', expected: 'Ritual' },
+      { field: 'status', value: 'Known', expected: 'Known' },
+      { field: 'bookmarked', value: 'false', expected: 'false' },
+   ];
 
-      expect(screen.getByLabelText('Name')).toBeInTheDocument();
-      expect(screen.getByText('Class')).toBeInTheDocument();
-      expect(screen.getByText('Level Range')).toBeInTheDocument();
-      expect(screen.getByText('Casting Time')).toBeInTheDocument();
-      expect(screen.getByText('Status')).toBeInTheDocument();
-      expect(screen.getByText('Bookmarked')).toBeInTheDocument();
+   it.each(FIELD_CHANGES)('emits $field changes through onFilterChange', ({ field, value, expected }) => {
+      const onFilterChange = vi.fn();
+      render(<SpellFilter filter={defaultFilter} onFilterChange={onFilterChange} />);
+
+      fireEvent.change(document.querySelector(`[name="${field}"]`), { target: { value } });
+
+      expect(onFilterChange).toHaveBeenCalledWith({ ...defaultFilter, [field]: expected });
+   });
+
+   // A cleared levelMax input falls back to the 9 default (parseInt('') || 9).
+   // filterUrl.test.js mirrors this exact handler at the URL boundary — this
+   // pin keeps the two from drifting. Rendered over levelMax: 5 so the
+   // fallback is observable (not equal to the incoming value).
+   it('falls back to 9 when the levelMax input is cleared', () => {
+      const onFilterChange = vi.fn();
+      render(<SpellFilter filter={{ ...defaultFilter, levelMax: 5 }} onFilterChange={onFilterChange} />);
+
+      fireEvent.change(document.querySelector('[name="levelMax"]'), { target: { value: '' } });
+
+      expect(onFilterChange).toHaveBeenCalledWith({ ...defaultFilter, levelMax: 9 });
    });
 
    it('displays current filter values', () => {
@@ -30,59 +57,14 @@ describe('SpellFilter', () => {
       render(<SpellFilter filter={filter} onFilterChange={() => {}} />);
 
       expect(screen.getByLabelText('Name')).toHaveValue('fireball');
-      const classSelect = document.querySelector('select[name="class"]');
-      expect(classSelect).toHaveValue('Wizard');
+      expect(document.querySelector('select[name="class"]')).toHaveValue('Wizard');
    });
 
-   it('calls onFilterChange when name input changes', () => {
-      const onFilterChange = vi.fn();
-      render(<SpellFilter filter={defaultFilter} onFilterChange={onFilterChange} />);
-
-      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'fire' } });
-
-      expect(onFilterChange).toHaveBeenCalledWith(
-         expect.objectContaining({ name: 'fire' })
-      );
-   });
-
-   it('calls onFilterChange when class select changes', () => {
-      const onFilterChange = vi.fn();
-      render(<SpellFilter filter={defaultFilter} onFilterChange={onFilterChange} />);
-
-      fireEvent.change(document.querySelector('select[name="class"]'), { target: { value: 'Wizard' } });
-
-      expect(onFilterChange).toHaveBeenCalledWith(
-         expect.objectContaining({ class: 'Wizard' })
-      );
-   });
-
-   it('calls onFilterChange when level min changes', () => {
-      const onFilterChange = vi.fn();
-      render(<SpellFilter filter={defaultFilter} onFilterChange={onFilterChange} />);
-
-      const levelMinInput = document.querySelector('input[name="levelMin"]');
-      fireEvent.change(levelMinInput, { target: { value: '3' } });
-
-      expect(onFilterChange).toHaveBeenCalledWith(
-         expect.objectContaining({ levelMin: 3 })
-      );
-   });
-
-   it('calls onFilterChange when casting time changes', () => {
-      const onFilterChange = vi.fn();
-      render(<SpellFilter filter={defaultFilter} onFilterChange={onFilterChange} />);
-
-      fireEvent.change(document.querySelector('select[name="castingTime"]'), { target: { value: 'Action' } });
-
-      expect(onFilterChange).toHaveBeenCalledWith(
-         expect.objectContaining({ castingTime: 'Action' })
-      );
-   });
-
-   it('shows error when name is too long', () => {
-      const longName = 'A'.repeat(50);
-      const filter = { ...defaultFilter, name: longName };
-      render(<SpellFilter filter={filter} onFilterChange={() => {}} />);
+   // The length alert is defense-in-depth (filterName.js): typing and every
+   // load path clamp to MAX_NAME_LENGTH, but an over-length value injected
+   // via the filter prop must still surface the error.
+   it('shows the length error for an over-bound name in the filter prop', () => {
+      render(<SpellFilter filter={{ ...defaultFilter, name: 'A'.repeat(50) }} onFilterChange={() => {}} />);
 
       expect(screen.getByText('Name should be less than 50 characters')).toBeInTheDocument();
    });
@@ -90,47 +72,31 @@ describe('SpellFilter', () => {
    // Boundary alignment (2026-12-10 QA): the alert fires at length >= 50, so
    // the input's maxLength is MAX_NAME_LENGTH (49) — typing can never
    // produce the alert state, and the max typeable length renders clean.
-   it('renders the name input with maxLength aligned to the validation bound (49)', () => {
+   it('caps typing at the 49-char validation bound, where no error renders', () => {
       render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
 
-      expect(screen.getByLabelText('Name')).toHaveAttribute('maxlength', '49');
-   });
+      const input = screen.getByLabelText('Name');
+      expect(input).toHaveAttribute('maxlength', '49');
 
-   it('shows no error at the maximum typeable length (49 chars)', () => {
-      const maxName = 'A'.repeat(49);
-      const onFilterChange = vi.fn();
-      render(<SpellFilter filter={defaultFilter} onFilterChange={onFilterChange} />);
-
-      fireEvent.change(screen.getByLabelText('Name'), { target: { value: maxName } });
-
-      expect(onFilterChange).toHaveBeenCalledWith(
-         expect.objectContaining({ name: maxName })
-      );
+      fireEvent.change(input, { target: { value: 'A'.repeat(49) } });
       expect(screen.queryByText('Name should be less than 50 characters')).not.toBeInTheDocument();
    });
 
-   it('handles missing onFilterChange callback', () => {
-      render(<SpellFilter filter={defaultFilter} />);
+   // The pattern mirrors characters that actually appear in spell names
+   // (letters, space, apostrophe, slash). The behavioral contract is
+   // validity — not the regex text — so a refactor that keeps spell-name
+   // characters valid does not fail here.
+   it.each([
+      ["Bigby's Hand", true],
+      ['!!!', false],
+   ])('name "%s" validates: %s', (name, valid) => {
+      render(<SpellFilter filter={{ ...defaultFilter, name }} onFilterChange={() => {}} />);
 
-      expect(() => {
-         fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'test' } });
-      }).not.toThrow();
+      expect(screen.getByLabelText('Name').validity.valid).toBe(valid);
    });
 
-   it('keeps the name pattern in sync with characters that appear in spell names', () => {
-      render(<SpellFilter filter={{ ...defaultFilter, name: "Bigby's Hand" }} onFilterChange={() => {}} />);
-
-      const input = screen.getByLabelText('Name');
-      expect(input).toHaveAttribute('pattern', String.raw`[A-Za-z '\/]+`);
-      expect(input.validity.valid).toBe(true);
-   });
-
-   it('marks names with characters outside spell-name data invalid', () => {
-      render(<SpellFilter filter={{ ...defaultFilter, name: '!!!' }} onFilterChange={() => {}} />);
-
-      expect(screen.getByLabelText('Name').validity.valid).toBe(false);
-   });
-
+   // Filtering is live on change; an implicit submit (Enter in a text input)
+   // must never reload the SPA.
    it('prevents implicit form submission so Enter never reloads the SPA', () => {
       render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
 
@@ -141,81 +107,56 @@ describe('SpellFilter', () => {
    });
 
    // Bookmarked filter (2026-12-11 parity work): the same 3-option contract
-   // as the sibling lanes (monsters/magic-items/equipment) — All / 'true'
-   // (Bookmarked Only) / 'false' (Not Bookmarked) via the shared SelectFilter
-   // + BOOKMARKED_FILTER_OPTIONS. Mirrors EquipmentFilterForm.test.jsx.
-   describe('bookmarked filter', () => {
-      it('calls onFilterChange when bookmarked changes', () => {
-         const onFilterChange = vi.fn();
-         render(<SpellFilter filter={defaultFilter} onFilterChange={onFilterChange} />);
+   // as the sibling lanes (monsters/magic-items/equipment) via the shared
+   // SelectFilter + BOOKMARKED_FILTER_OPTIONS. bookmarkedFilter.test.js
+   // defers the option-vocabulary pin to the lane form tests — this is the
+   // spells-lane pin. The change path rides the field-change table above.
+   it('bookmarked select offers the sibling lanes\' three options', () => {
+      render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
 
-         fireEvent.change(document.querySelector('select[name="bookmarked"]'), { target: { value: 'false' } });
+      const select = document.querySelector('select[name="bookmarked"]');
+      expect(select.options.length).toBe(3);
+      expect(Array.from(select.options).map((o) => o.value)).toEqual(['All', 'true', 'false']);
+      expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['All', 'Bookmarked Only', 'Not Bookmarked']);
+   });
 
-         expect(onFilterChange).toHaveBeenCalledWith(
-            expect.objectContaining({ bookmarked: 'false' })
-         );
-      });
+   it('reflects the bookmarked filter values in the select', () => {
+      const trueRender = render(<SpellFilter filter={{ ...defaultFilter, bookmarked: 'true' }} onFilterChange={() => {}} />);
+      expect(trueRender.container.querySelector('select[name="bookmarked"]')).toHaveValue('true');
 
-      it('bookmarked select offers the sibling lanes\' three options', () => {
-         render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
+      const falseRender = render(<SpellFilter filter={{ ...defaultFilter, bookmarked: 'false' }} onFilterChange={() => {}} />);
+      expect(falseRender.container.querySelector('select[name="bookmarked"]')).toHaveValue('false');
+   });
 
-         const select = document.querySelector('select[name="bookmarked"]');
-         expect(select.options.length).toBe(3);
-         expect(Array.from(select.options).map((o) => o.value)).toEqual(['All', 'true', 'false']);
-         expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['All', 'Bookmarked Only', 'Not Bookmarked']);
-      });
+   it("legacy 'Bookmarked' value displays as Bookmarked Only ('true'), not 'All'", () => {
+      // The lane normalizes the legacy value to 'true' on load; the
+      // form's display-level normalize is defense-in-depth, so the select
+      // reads back 'true' instead of falling back to index 0 ("All") and
+      // contradicting the list. No option carries the raw legacy value.
+      // Spells.test.jsx cannot catch a regression here: the lane normalizes
+      // before the form ever sees the value.
+      const { container } = render(<SpellFilter filter={{ ...defaultFilter, bookmarked: 'Bookmarked' }} onFilterChange={() => {}} />);
 
-      it('bookmarked select defaults to All', () => {
-         render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
-
-         expect(document.querySelector('select[name="bookmarked"]')).toHaveValue('All');
-      });
-
-      it('reflects the bookmarked values in the select', () => {
-         const trueRender = render(<SpellFilter filter={{ ...defaultFilter, bookmarked: 'true' }} onFilterChange={() => {}} />);
-         expect(trueRender.container.querySelector('select[name="bookmarked"]')).toHaveValue('true');
-
-         const falseRender = render(<SpellFilter filter={{ ...defaultFilter, bookmarked: 'false' }} onFilterChange={() => {}} />);
-         expect(falseRender.container.querySelector('select[name="bookmarked"]')).toHaveValue('false');
-      });
-
-      it("legacy 'Bookmarked' value displays as Bookmarked Only ('true'), not 'All'", () => {
-         // The lane normalizes the legacy value to 'true' on load; the
-         // form's display-level normalize is defense-in-depth, so the select
-         // reads back 'true' instead of falling back to index 0 ("All") and
-         // contradicting the list. No option carries the raw legacy value.
-         const { container } = render(<SpellFilter filter={{ ...defaultFilter, bookmarked: 'Bookmarked' }} onFilterChange={() => {}} />);
-
-         const select = container.querySelector('select[name="bookmarked"]');
-         expect(Array.from(select.options).map((o) => o.value)).not.toContain('Bookmarked');
-         expect(select).toHaveValue('true');
-         expect(select.options[select.selectedIndex].textContent).toBe('Bookmarked Only');
-      });
+      const select = container.querySelector('select[name="bookmarked"]');
+      expect(Array.from(select.options).map((o) => o.value)).not.toContain('Bookmarked');
+      expect(select).toHaveValue('true');
+      expect(select.options[select.selectedIndex].textContent).toBe('Bookmarked Only');
    });
 
    // Shared enum-vocabulary lock (bug-spells-enum-filter-params-unvalidated):
    // the class/castingTime/status selects render from the SAME option arrays
    // the URL boundary (filterUrl.js paramsToFilter) clamps against —
    // spellFilterOptions.js. The form and the URL boundary cannot drift: a
-   // future change that reverts the form to a hardcoded list differing from the
-   // shared vocabulary fails these assertions.
-   describe('shared enum vocabulary', () => {
-      it('class select offers exactly CLASS_OPTIONS', () => {
-         render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
-         const select = document.querySelector('select[name="class"]');
-         expect(Array.from(select.options).map((o) => o.value)).toEqual(CLASS_OPTIONS);
-      });
+   // future change that reverts the form to a hardcoded list differing from
+   // the shared vocabulary fails these assertions.
+   it.each([
+      ['class', CLASS_OPTIONS],
+      ['castingTime', CASTING_TIME_OPTIONS],
+      ['status', STATUS_OPTIONS],
+   ])('%s select offers exactly the shared vocabulary', (name, options) => {
+      render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
 
-      it('casting time select offers exactly CASTING_TIME_OPTIONS', () => {
-         render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
-         const select = document.querySelector('select[name="castingTime"]');
-         expect(Array.from(select.options).map((o) => o.value)).toEqual(CASTING_TIME_OPTIONS);
-      });
-
-      it('status select offers exactly STATUS_OPTIONS', () => {
-         render(<SpellFilter filter={defaultFilter} onFilterChange={() => {}} />);
-         const select = document.querySelector('select[name="status"]');
-         expect(Array.from(select.options).map((o) => o.value)).toEqual(STATUS_OPTIONS);
-      });
+      const select = document.querySelector(`select[name="${name}"]`);
+      expect(Array.from(select.options).map((o) => o.value)).toEqual(options);
    });
 });

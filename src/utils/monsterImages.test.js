@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 /**
  * Asset-integrity sweep: every monster index in public/data/monsters.json must have its art at the
  * URL getMonsterImageUrl derives (public/images/<index>.jpg). A missing file degrades SILENTLY —
@@ -16,7 +17,8 @@ import { fileURLToPath } from 'node:url';
 import { getMonsterImageUrl } from './monsterUtils';
 
 // src/utils/ → repo root (same DATA_ROOT pattern as fieldCoverage.test.js — recount the `..`
-// depth if this file ever moves; the non-empty assertion below makes a wrong depth fail loudly).
+// depth if this file ever moves; readFileSync below fails loudly on a wrong depth, and the
+// roster-size assertion keeps the sweep from passing vacuously).
 const PUBLIC_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'public');
 
 // Derive the expected file from the SAME function the app uses, so a convention change moves
@@ -26,29 +28,28 @@ const artFileFor = (index) =>
 
 const monsters = JSON.parse(readFileSync(resolve(PUBLIC_ROOT, 'data', 'monsters.json'), 'utf8'));
 
+const missing = monsters
+    .map((monster) => monster.index)
+    .filter((index) => !existsSync(artFileFor(index)));
+
 describe('monster art files match the getMonsterImageUrl convention', () => {
-    it('reads the real monsters.json (fails loudly on a wrong .. depth)', () => {
+    it('has an art file for every monster index in the real roster', () => {
         expect(Array.isArray(monsters)).toBe(true);
         expect(monsters.length).toBeGreaterThan(600);
-    });
-
-    const missing = monsters
-        .map((monster) => monster.index)
-        .filter((index) => !existsSync(artFileFor(index)));
-
-    it('has an art file for every monster index in the roster', () => {
         expect(missing).toEqual([]);
     });
 
-    it('locks the fey-spirit regression class specifically', () => {
-        // The two off-convention files from 3c7ee32: the convention URLs for
-        // fey-spirit-warrior / fey-spirit-guide pointed at files that did not exist, so both
-        // monsters silently rendered no art. The two trickster-named monsters already worked
-        // and must keep working.
-        const indices = ['fey-spirit', 'fey-spirit-trickster', 'fey-spirit-warrior', 'fey-spirit-guide'];
-        indices.forEach((index) => {
-            expect(getMonsterImageUrl(index)).toContain(`images/${index}.jpg`);
-            expect(existsSync(artFileFor(index)), `no art file for ${index}`).toBe(true);
+    it('names art images/<index>.jpg for every index (locks the 3c7ee32 fey-spirit regression class)', () => {
+        // The sweep above derives every path from getMonsterImageUrl, so it moves with the
+        // convention; this pins the convention shape itself. In 3c7ee32 the two mis-named
+        // fey-spirit-trickster-{warrior,guide}.jpg files matched no index, so the URL scheme
+        // silently stopped describing the art that existed. Assert per-index with the index in
+        // the failure message so a future scheme change names the offenders.
+        monsters.forEach((monster) => {
+            expect(
+                getMonsterImageUrl(monster.index),
+                `expected images/${monster.index}.jpg for index "${monster.index}"`,
+            ).toContain(`images/${monster.index}.jpg`);
         });
     });
 });

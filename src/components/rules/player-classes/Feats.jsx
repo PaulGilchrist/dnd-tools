@@ -5,24 +5,24 @@ import React from 'react';
  * First feat at level 4, then one additional at levels 8, 12, 16, and 20
  */
 function Feats({ level }) {
-    if (!level || level < 1) {
+    if (!level) {
         return null;
-     }
+    }
 
-     // Calculate total feats based on level
-     // Feats gained at levels 4, 8, 12, 16, and 20
+    // Calculate total feats based on level
+    // Feats gained at levels 4, 8, 12, 16, and 20
     const featLevels = [4, 8, 12, 16, 20];
     const totalFeats = featLevels.filter(featLevel => level >= featLevel).length;
 
     if (totalFeats === 0) {
         return null;
-     }
+    }
 
     return (
-         <div>
-             <b>Feats:</b>&nbsp;{totalFeats}<br />
-         </div>
-     );
+        <div>
+            <b>Feats:</b>&nbsp;{totalFeats}<br />
+        </div>
+    );
 }
 
 export default Feats;

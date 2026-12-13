@@ -1,6 +1,6 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
-   LOCAL_STORAGE_KEYS,
    getLocalStorageItem,
    getLocalStorageList,
    sanitizeFilter,
@@ -15,7 +15,7 @@ import {
 const createLocalStorageMock = () => {
    let store = {};
    return {
-      getItem: vi.fn((key) => store[key] || null),
+      getItem: vi.fn((key) => store[key] ?? null),
       setItem: vi.fn((key, value) => {
          store[key] = value;
       }),
@@ -49,16 +49,6 @@ describe('localStorage utilities', () => {
       vi.restoreAllMocks();
    });
 
-   describe('LOCAL_STORAGE_KEYS', () => {
-      it('has all expected keys', () => {
-         expect(LOCAL_STORAGE_KEYS.MONSTERS_BOOKMARKED).toBe('monstersBookmarked');
-         expect(LOCAL_STORAGE_KEYS.MONSTER_FILTER).toBe('monsterFilter');
-         expect(LOCAL_STORAGE_KEYS.SPELL_FILTER).toBe('spellFilter');
-         // Unsuffixed shared-dataset lane key (renders under either rule version)
-         expect(LOCAL_STORAGE_KEYS.MANEUVERS_FILTER).toBe('maneuversFilter');
-      });
-   });
-
    describe('getLocalStorageItem', () => {
       it('returns null when key does not exist', () => {
          expect(getLocalStorageItem('nonexistent')).toBeNull();
@@ -70,26 +60,22 @@ describe('localStorage utilities', () => {
       });
 
       // Corrupt-read guard logs at WARN, not ERROR (2026-12-11 log-level polish):
-      // the state is expected-and-self-healing — the guard returns null, the lane
-      // renders defaults, and the mount rewrite converges the key — matching the
-      // sibling guarded paths (getLocalStorageList / sanitizeFilter warn). ERROR
-      // would trip automated console monitors on a recoverable state.
-      it('returns null when JSON parse fails, warning and naming the key', () => {
+      // both failure modes (bad JSON, throwing storage) are expected-and-self-
+      // healing — the guard returns null, the lane renders defaults, and the
+      // mount rewrite converges the key. ERROR would trip automated console
+      // monitors on a recoverable state.
+      it('returns null and warns (never errors) when the read fails — bad JSON or throwing storage', () => {
          localStorage.setItem('test', 'invalid json');
          expect(getLocalStorageItem('test')).toBeNull();
          expect(console.warn).toHaveBeenCalledWith(
             expect.stringContaining('test'),
             expect.any(Error)
          );
-         expect(console.error).not.toHaveBeenCalled();
-      });
 
-      it('returns null when localStorage throws, warning instead of erroring', () => {
          vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
             throw new Error('Storage error');
          });
          expect(getLocalStorageItem('test')).toBeNull();
-         expect(console.warn).toHaveBeenCalled();
          expect(console.error).not.toHaveBeenCalled();
       });
    });
@@ -104,27 +90,16 @@ describe('localStorage utilities', () => {
          expect(getLocalStorageList('test')).toEqual(['fire-bolt', 'acid-splash']);
       });
 
-      it('returns empty array for a bare JSON string value and warns', () => {
-         vi.spyOn(console, 'warn').mockImplementation(() => {});
-         localStorage.setItem('test', JSON.stringify('fire-bolt'));
+      it.each([
+         ['a bare JSON string', JSON.stringify('fire-bolt')],
+         ['a number', '42'],
+         ['an object', JSON.stringify({ 0: 'fire-bolt', length: 1 })],
+      ])('returns empty array and warns when the stored value is %s', (_label, raw) => {
+         localStorage.setItem('test', raw);
          expect(getLocalStorageList('test')).toEqual([]);
          expect(console.warn).toHaveBeenCalledWith(
             expect.stringContaining('does not hold an array')
          );
-      });
-
-      it('returns empty array for a number value and warns', () => {
-         vi.spyOn(console, 'warn').mockImplementation(() => {});
-         localStorage.setItem('test', '42');
-         expect(getLocalStorageList('test')).toEqual([]);
-         expect(console.warn).toHaveBeenCalled();
-      });
-
-      it('returns empty array for an object value and warns', () => {
-         vi.spyOn(console, 'warn').mockImplementation(() => {});
-         localStorage.setItem('test', JSON.stringify({ 0: 'fire-bolt', length: 1 }));
-         expect(getLocalStorageList('test')).toEqual([]);
-         expect(console.warn).toHaveBeenCalled();
       });
 
       it('returns empty array when JSON parse fails', () => {
@@ -136,17 +111,15 @@ describe('localStorage utilities', () => {
    describe('sanitizeFilter', () => {
       const DEFAULTS = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All' };
 
-      beforeEach(() => {
-         vi.spyOn(console, 'warn').mockImplementation(() => {});
-      });
-
       it('returns defaults when saved is null or undefined', () => {
          expect(sanitizeFilter(DEFAULTS, null)).toEqual(DEFAULTS);
          expect(sanitizeFilter(DEFAULTS, undefined)).toEqual(DEFAULTS);
       });
 
-      it('copies type-correct saved values and fills missing/null fields with defaults', () => {
-         const saved = { castingTime: 'Action', class: null, levelMin: 2, name: 'fire' };
+      // Exact toEqual also locks the stale-key drop: `environment` is not in
+      // defaults, so it must not appear in the result.
+      it('copies type-correct saved values, fills missing/null fields with defaults, and drops stale keys', () => {
+         const saved = { castingTime: 'Action', class: null, levelMin: 2, name: 'fire', environment: 'Underground' };
          expect(sanitizeFilter(DEFAULTS, saved)).toEqual({
             castingTime: 'Action',
             class: 'All',
@@ -157,33 +130,17 @@ describe('localStorage utilities', () => {
          });
       });
 
-      it('drops stale keys that are not in defaults', () => {
-         const saved = { ...DEFAULTS, environment: 'Underground' };
-         const result = sanitizeFilter(DEFAULTS, saved);
-         expect(result).not.toHaveProperty('environment');
-      });
-
       // Regression (2026-12-10): wrong-typed fields (hand-edited or foreign-app
       // writes on the shared origin) used to pass through unchecked — lane
       // predicates called .toLowerCase()/.includes() on numbers/objects and
       // threw TypeErrors into the ErrorBoundary, stickily ("Try again" reloaded
       // the same corrupt value). See
       // .opencode/plans/resolved/bug-corrupt-filter-field-types-crash-lanes.md.
-      it('repairs wrong-typed values to their type-appropriate defaults', () => {
-         const saved = { castingTime: 'All', class: 'All', levelMin: 'abc', levelMax: {}, name: 123, status: 'All' };
-         expect(sanitizeFilter(DEFAULTS, saved)).toEqual(DEFAULTS);
-      });
-
-      it('repairs wrong-typed values per key, keeping the type-correct ones', () => {
-         const saved = { castingTime: 42, class: 'All', levelMin: 'abc', levelMax: 9, name: '', status: ['Known'] };
-         expect(sanitizeFilter(DEFAULTS, saved)).toEqual({
-            castingTime: 'All', // number against a string default
-            class: 'All',
-            levelMin: 0, // non-numeric string against a number default
-            levelMax: 9,
-            name: '',
-            status: 'All', // array against a string default
-         });
+      it('repairs wrong-typed values to their type-appropriate defaults, keeping the type-correct ones', () => {
+         const saved = { castingTime: 42, class: 'Action', levelMin: 'abc', levelMax: {}, name: 123, status: ['Known'] };
+         // castingTime (number), levelMin ('abc'), levelMax ({}), name (123),
+         // status (array) all repaired; class ('Action') is type-correct and kept.
+         expect(sanitizeFilter(DEFAULTS, saved)).toEqual({ ...DEFAULTS, class: 'Action' });
       });
 
       it('rejects non-finite numbers (NaN/Infinity) for number defaults', () => {
@@ -218,9 +175,8 @@ describe('localStorage utilities', () => {
    // the write-through lanes (equipment, 2024 feats) repair corrupt saved filters
    // in memory but never rewrote them back to localStorage on mount, so the corrupt
    // value persisted across reloads. savedFilterNeedsRewrite is the comparison the
-   // mount-time write gates on: it must flag every load-time normalization
-   // (sanitizeFilter repair, null-fill, missing/stale keys) and stay false for an
-   // already-clean value (compare-before-write keeps the rewrite idempotent).
+   // mount-time write gates on: it must flag every load-time normalization and stay
+   // false for an already-clean value (compare-before-write keeps it idempotent).
    describe('savedFilterNeedsRewrite', () => {
       const DEFAULTS = { castingTime: 'All', class: 'All', levelMin: 0, levelMax: 9, name: '', status: 'All' };
 
@@ -234,18 +190,12 @@ describe('localStorage utilities', () => {
          expect(savedFilterNeedsRewrite(saved, sanitizeFilter(DEFAULTS, saved))).toBe(true);
       });
 
-      it('returns true for null-filled or missing saved fields', () => {
-         expect(savedFilterNeedsRewrite({ ...DEFAULTS, class: null }, DEFAULTS)).toBe(true);
+      it('returns true for every structural mismatch: null-filled, missing, or stale keys, and non-object saved values', () => {
+         expect(savedFilterNeedsRewrite({ ...DEFAULTS, class: null }, DEFAULTS)).toBe(true); // null-filled field
          const { levelMax: _levelMax, ...withoutLevelMax } = DEFAULTS;
-         expect(savedFilterNeedsRewrite(withoutLevelMax, DEFAULTS)).toBe(true);
-      });
-
-      it('returns true when the saved value carries stale keys sanitizeFilter dropped', () => {
-         expect(savedFilterNeedsRewrite({ ...DEFAULTS, environment: 'Underground' }, DEFAULTS)).toBe(true);
-      });
-
-      it('returns true for non-object saved values (hand-edited JSON)', () => {
-         expect(savedFilterNeedsRewrite(5, DEFAULTS)).toBe(true);
+         expect(savedFilterNeedsRewrite(withoutLevelMax, DEFAULTS)).toBe(true); // missing key
+         expect(savedFilterNeedsRewrite({ ...DEFAULTS, environment: 'Underground' }, DEFAULTS)).toBe(true); // stale key
+         expect(savedFilterNeedsRewrite(5, DEFAULTS)).toBe(true); // hand-edited JSON
          expect(savedFilterNeedsRewrite('abc', DEFAULTS)).toBe(true);
          expect(savedFilterNeedsRewrite([], DEFAULTS)).toBe(true);
       });

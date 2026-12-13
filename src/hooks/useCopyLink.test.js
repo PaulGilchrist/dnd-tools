@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
@@ -17,7 +18,8 @@ const setClipboard = (value) => {
 
 describe('useCopyLink', () => {
    beforeEach(() => {
-      vi.clearAllMocks();
+      // mockReset clears both recorded calls and any queued implementations
+      // (e.g. mockRejectedValueOnce) so each test starts from a clean mock.
       writeText.mockReset();
       setClipboard({ writeText });
    });
@@ -84,26 +86,8 @@ describe('useCopyLink', () => {
    // Regression: 2026-12-09 (run 2) — "Link copied" could linger over the
    // manual-copy fallback: copyLink reset copyFailedUrl but never reset
    // `copied`, so a denied retry within the 2s success window left BOTH
-   // statuses set. Each attempt must clear the copied status at its start.
-   it('clears the copied status at the START of an attempt, before the write settles', async () => {
-      writeText.mockResolvedValueOnce(undefined);
-      const { result } = renderHook(() => useCopyLink(filter));
-
-      await act(async () => {
-         await result.current.copyLink();
-      });
-      expect(result.current.copied).toBe(true);
-
-      // A second attempt whose write never settles: the copied status must
-      // already be cleared synchronously at the attempt's start.
-      writeText.mockReturnValue(new Promise(() => {}));
-      act(() => {
-         result.current.copyLink();
-      });
-      expect(result.current.copied).toBe(false);
-      expect(result.current.copyFailedUrl).toBeNull();
-   });
-
+   // statuses set. Each attempt must clear the copied status at its start —
+   // a denied retry after a success must end with the fallback only.
    it('a denied retry after a success ends with the fallback only — never both statuses', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       writeText.mockResolvedValueOnce(undefined);

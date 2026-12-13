@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useRules } from '../../data/dataService';
 import { useRuleVersion } from '../../context/RuleVersionContext';
 import StateMessage from '../common/StateMessage';
@@ -8,10 +7,6 @@ function GeneralRules() {
     const { ruleVersion } = useRuleVersion();
 
     const { data: rulesData, loading: rulesLoading, error: rulesError, retry: retryRules } = useRules();
-
-    useEffect(() => {
-        // Data loaded
-    }, [rulesData]);
 
     if (rulesLoading) {
         return <div className="list"><div>Loading rules...</div></div>;

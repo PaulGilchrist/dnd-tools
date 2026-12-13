@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-12
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import MonsterAbilityScores from './MonsterAbilityScores';
@@ -23,17 +24,47 @@ describe('MonsterAbilityScores', () => {
              ...overrides,
              });
 
-   it('returns null when monster is not provided', () => {
-      const { container } = render(<MonsterAbilityScores monster={null} />);
+   it.each([
+      ['monster is missing', undefined],
+      ['monster is null', null],
+      ['monster has no abilityScores', {}],
+   ])('returns null when %s', (_label, monster) => {
+      const { container } = render(<MonsterAbilityScores monster={monster} />);
       expect(container.firstChild).toBeNull();
       });
 
-   it('returns null when abilityScores is not provided', () => {
-      const { container } = render(<MonsterAbilityScores monster={{}} />);
-      expect(container.firstChild).toBeNull();
+   it('renders no rows when abilityScores is an empty object', () => {
+      // run1#40: the section guard only checked abilityScores existence, so
+      // abilityScores: {} passed it and every row rendered as " (0)" — React
+      // renders an absent score child as empty, never as the literal
+      // "undefined", so the dangling artifact is the "(0)" modifier text.
+      const { container } = render(
+         <MonsterAbilityScores monster={createMonster({ abilityScores: {} })} />
+      );
+      expect(container.querySelectorAll('.ability')).toHaveLength(0);
+      expect(container.textContent).not.toContain('undefined');
+      expect(container.textContent).not.toMatch(/\(\d/);
+      ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'].forEach((name) => {
+         expect(screen.queryByText(name)).not.toBeInTheDocument();
+      });
       });
 
-   it('displays all ability scores', () => {
+   it('renders only the rows whose ability score is present', () => {
+      // Partial-shape pin for the per-row guard: a defined score renders its
+      // row (with its modifier); absent scores are skipped, not dangled.
+      const { container } = render(
+         <MonsterAbilityScores monster={createMonster({ abilityScores: { str: 18 } })} />
+      );
+      expect(container.querySelectorAll('.ability')).toHaveLength(1);
+      expect(screen.getByText('STR')).toBeInTheDocument();
+      expect(screen.getByText('18 (+4)')).toBeInTheDocument();
+      ['DEX', 'CON', 'INT', 'WIS', 'CHA'].forEach((name) => {
+         expect(screen.queryByText(name)).not.toBeInTheDocument();
+      });
+      expect(container.textContent).not.toContain('undefined');
+      });
+
+   it('displays all six abilities with their scores and signed modifiers', () => {
       const monster = createMonster();
       render(<MonsterAbilityScores monster={monster} />);
       expect(screen.getByText('STR')).toBeInTheDocument();
@@ -42,60 +73,25 @@ describe('MonsterAbilityScores', () => {
       expect(screen.getByText('INT')).toBeInTheDocument();
       expect(screen.getByText('WIS')).toBeInTheDocument();
       expect(screen.getByText('CHA')).toBeInTheDocument();
+      // Each row renders "score (modifier)": positive gets +, negative gets -, zero gets no sign
+      expect(screen.getByText('18 (+4)')).toBeInTheDocument();
+      expect(screen.getByText('14 (+2)')).toBeInTheDocument();
+      expect(screen.getByText('16 (+3)')).toBeInTheDocument();
+      expect(screen.getByText('10 (0)')).toBeInTheDocument();
+      expect(screen.getByText('12 (+1)')).toBeInTheDocument();
+      expect(screen.getByText('8 (-1)')).toBeInTheDocument();
       });
 
-   it('displays ability score values', () => {
-      const monster = createMonster();
-      render(<MonsterAbilityScores monster={monster} />);
-      // Use regex to match text that may be split across elements
-      expect(screen.getByText(/18/)).toBeInTheDocument();
-      expect(screen.getByText(/14/)).toBeInTheDocument();
-      expect(screen.getByText(/16/)).toBeInTheDocument();
-        });
-
-   it('displays positive modifiers with + sign', () => {
-      const monster = createMonster();
-      render(<MonsterAbilityScores monster={monster} />);
-      // The modifier is rendered as "+4" in the text "(+4)"
-      expect(screen.getByText(/\+4/)).toBeInTheDocument();
-      expect(screen.getByText(/\+2/)).toBeInTheDocument();
-      expect(screen.getByText(/\+3/)).toBeInTheDocument();
-      expect(screen.getByText(/\+1/)).toBeInTheDocument();
-         });
-
-   it('displays negative modifiers with - sign', () => {
-      const monster = createMonster();
-      render(<MonsterAbilityScores monster={monster} />);
-      // Check for the negative modifier in the rendered output
-      expect(screen.getByText(/-1/)).toBeInTheDocument();
-        });
-
-   it('displays zero modifier without sign', () => {
-      const monster = createMonster();
-      render(<MonsterAbilityScores monster={monster} />);
-      // Check for zero modifier
-      expect(screen.getByText(/0/)).toBeInTheDocument();
-        });
-
-   it('handles missing abilityScoreModifiers', () => {
+   it('defaults modifiers to 0 when abilityScoreModifiers is missing', () => {
       const monster = createMonster({ abilityScoreModifiers: null });
       render(<MonsterAbilityScores monster={monster} />);
-      expect(screen.getByText('STR')).toBeInTheDocument();
-      // All modifiers should default to 0
-      expect(screen.getAllByText(/0/)).toHaveLength(6);
-        });
+      expect(screen.getAllByText(/\(0\)/)).toHaveLength(6);
+      });
 
-   it('handles partial abilityScoreModifiers', () => {
+   it('defaults individual modifiers to 0 when only some are provided', () => {
       const monster = createMonster({ abilityScoreModifiers: { str: 4 } });
       render(<MonsterAbilityScores monster={monster} />);
-      expect(screen.getByText('STR')).toBeInTheDocument();
-      // 5 abilities should have 0 modifier, 1 should have 4
-      expect(screen.getAllByText(/0/)).toHaveLength(5);
-        });
-
-   it('handles empty abilityScores object', () => {
-      const monster = createMonster({ abilityScores: {} });
-      render(<MonsterAbilityScores monster={monster} />);
-      expect(screen.queryByText('STR')).toBeInTheDocument();
+      expect(screen.getByText('18 (+4)')).toBeInTheDocument();
+      expect(screen.getAllByText(/\(0\)/)).toHaveLength(5);
       });
 });

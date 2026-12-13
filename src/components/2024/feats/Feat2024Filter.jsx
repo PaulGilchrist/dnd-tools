@@ -1,9 +1,7 @@
 function Feat2024Filter({ filter, onFilterChange }) {
     const handleChange = (field, value) => {
-        if (onFilterChange) {
-            onFilterChange({ ...filter, [field]: value });
-         }
-     };
+        onFilterChange({ ...filter, [field]: value });
+    };
 
     const featTypes = ['All', 'General Feat', 'Fighting Style Feat', 'Origin Feat', 'Epic Boon Feat'];
     const abilities = ['All', 'Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];

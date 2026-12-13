@@ -1,46 +1,31 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import Feats from './Feats';
 
 describe('Feats', () => {
-    it('returns null when level is not provided', () => {
-        const { container } = render(<Feats level={null} />);
+    it.each([
+        ['null', null],
+        ['zero', 0],
+        ['undefined', undefined],
+    ])('renders nothing when level is %s', (_label, level) => {
+        const { container } = render(<Feats level={level} />);
         expect(container.firstChild).toBeNull();
     });
 
-    it('returns null when level is 0', () => {
-        const { container } = render(<Feats level={0} />);
-        expect(container.firstChild).toBeNull();
-    });
-
-    it('returns null when level is less than 4', () => {
+    it('renders nothing below level 4', () => {
         const { container } = render(<Feats level={3} />);
         expect(container.firstChild).toBeNull();
     });
 
-    it('displays 1 feat at level 4', () => {
-        render(<Feats level={4} />);
-        expect(screen.getByText(/Feats/)).toBeInTheDocument();
-        expect(screen.getByText(/1/)).toBeInTheDocument();
-    });
-
-    it('displays 2 feats at level 8', () => {
-        render(<Feats level={8} />);
-        expect(screen.getByText(/2/)).toBeInTheDocument();
-    });
-
-    it('displays 3 feats at level 12', () => {
-        render(<Feats level={12} />);
-        expect(screen.getByText(/3/)).toBeInTheDocument();
-    });
-
-    it('displays 4 feats at level 16', () => {
-        render(<Feats level={16} />);
-        expect(screen.getByText(/4/)).toBeInTheDocument();
-    });
-
-    it('displays 5 feats at level 20', () => {
-        render(<Feats level={20} />);
-        expect(screen.getByText(/5/)).toBeInTheDocument();
+    it.each([
+        [4, 1],
+        [8, 2],
+        [12, 3],
+        [16, 4],
+        [20, 5],
+    ])('displays %i feat(s) at level %i', (level, expected) => {
+        const { container } = render(<Feats level={level} />);
+        expect(container.textContent).toMatch(new RegExp(`Feats:\\s*${expected}`));
     });
 });

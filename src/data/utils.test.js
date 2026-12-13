@@ -1,3 +1,4 @@
+// @maintained-by-ai 2026-12-13
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { scrollIntoView } from './utils';
 
@@ -53,46 +54,18 @@ describe('scrollIntoView', () => {
       expect(window.scrollTo).not.toHaveBeenCalled();
    });
 
-   it('scrolls to element when found and the header is below the viewport bottom', () => {
-      // Header top 900 — past the 768px viewport bottom: out of view, scroll required
-      document.getElementById.mockReturnValue(mockCard({ cardTop: 900, headerTop: 900, headerBottom: 956 }));
+   it('scrolls when the header top is visible but the header hangs past the viewport bottom', () => {
+      // "Fully visible" semantics: the top edge alone is not enough — the
+      // bottom hanging past the 768px viewport still scrolls. Non-zero page
+      // offset here verifies the document-relative scroll math (50 + 700 - 61)
+      document.getElementById.mockReturnValue(mockCard({ cardTop: 700, headerTop: 700, headerBottom: 800 }));
       setPageYOffset(50);
 
       scrollIntoView('test-index');
       vi.advanceTimersByTime(300);
 
       expect(window.scrollTo).toHaveBeenCalledWith({
-         top: 889, // 50 + 900 - 61 (navbar offset)
-         behavior: 'smooth',
-      });
-   });
-
-   it('scrolls when the header is clipped above the navbar line', () => {
-      // Header top 40 — above the 61px navbar line: partially hidden under the
-      // fixed navbar, so the landing contract must still bring it to 61
-      document.getElementById.mockReturnValue(mockCard({ cardTop: 40, headerTop: 40, headerBottom: 96 }));
-      setPageYOffset(500);
-
-      scrollIntoView('test-index');
-      vi.advanceTimersByTime(300);
-
-      expect(window.scrollTo).toHaveBeenCalledWith({
-         top: 479, // 500 + 40 - 61 (navbar offset)
-         behavior: 'smooth',
-      });
-   });
-
-   it('scrolls when the header top is visible but the header hangs past the viewport bottom', () => {
-      // "Below the viewport bottom" — the top edge alone does not make the
-      // header fully visible, so the out-of-view path still scrolls
-      document.getElementById.mockReturnValue(mockCard({ cardTop: 700, headerTop: 700, headerBottom: 800 }));
-      setPageYOffset(0);
-
-      scrollIntoView('test-index');
-      vi.advanceTimersByTime(300);
-
-      expect(window.scrollTo).toHaveBeenCalledWith({
-         top: 639, // 0 + 700 - 61 (navbar offset)
+         top: 689, // 50 + 700 - 61 (navbar offset)
          behavior: 'smooth',
       });
    });

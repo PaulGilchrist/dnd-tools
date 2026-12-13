@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { getNameString } from '../utils/monsterUtils.js';
 import { getPrerequisites } from '../utils/classUtils.js';
 
@@ -7,7 +7,6 @@ import { getPrerequisites } from '../utils/classUtils.js';
 // current value instead of keeping its own state (the old internal state + showSubclass
 // toggle were component-only — a reload / deep link / version toggle lost the selection).
 export function usePlayerClassLogic(playerClass, initialShownLevel = 0, shownSubclass = '') {
-    const userOverrodeLevel = useRef(false);
     const [shownLevel, setShownLevel] = useState(() => initialShownLevel > 0 ? initialShownLevel : 1);
     const [isExpanded, setIsExpanded] = useState(() => !!initialShownLevel);
 
@@ -44,9 +43,13 @@ export function usePlayerClassLogic(playerClass, initialShownLevel = 0, shownSub
                 if (lastLevel !== '' && feature === lastFeature) {
                     spellNames += `<br/>`;
                 }
-                spellNames += `Level ${level}: ${spell.spell.name}`;
+                // Defensive path: a prereq-less spell yields level '' — emit the bare name
+                // instead of a dangling `Level :` label (classUtils filter-Boolean idiom).
+                spellNames += level !== '' ? `Level ${level}: ${spell.spell.name}` : spell.spell.name;
             } else {
-                spellNames += `, ${spell.spell.name}`;
+                // Un-leveled group: first entry appends bare; later entries join with a
+                // comma rather than a leading `, `.
+                spellNames += spellNames === '' ? spell.spell.name : `, ${spell.spell.name}`;
             }
             lastFeature = feature;
             lastLevel = level;
@@ -107,12 +110,10 @@ export function usePlayerClassLogic(playerClass, initialShownLevel = 0, shownSub
     };
 
     const toggleDetails = () => {
-        userOverrodeLevel.current = true;
         setIsExpanded(!isExpanded);
     };
 
     const showLevel = (level) => {
-        userOverrodeLevel.current = true;
         if (level === shownLevel) {
             setShownLevel(0);
         } else {
