@@ -14,12 +14,13 @@ Whether you play with the classic **5th Edition (5e)** rules or the updated **20
 
 This isn't just another rulebook viewer. It's designed specifically for **speed during gameplay**:
 
-- **Instant search** — Find any spell, monster, item, or rule by name
-- **Deep filtering** — Narrow down results by CR, rarity, class, level, environment, XP, and more
+- **Instant search** — Find any spell, monster, item, or rule by name — or press **Cmd/Ctrl+K** anywhere to open a search palette that jumps straight to the entry
+- **Deep filtering** — Narrow down results by CR, rarity, class, spell level, XP, and more
 - **Bookmark your favorites** — Mark spells, monsters, items, and equipment you use often for one-click access
 - **Persistent memory** — Your filters, bookmarks, and spell lists survive browser refreshes — no account needed
-- **Shareable links** — Send a direct link to any specific entry so others can jump straight to it
+- **Shareable links** — Send a direct link to any specific entry — or to your exact filter settings — so others can jump straight to it
 - **Two rule versions** — Full parallel support for both 5e and 2024 Essentials, switchable in one click
+- **3D dice built in** — Roll d4–d20 right over the page while you read a stat block or spell description
 
 ---
 
@@ -30,8 +31,8 @@ This isn't just another rulebook viewer. It's designed specifically for **speed 
 Browse the complete spell list for both rule versions with powerful filtering and tracking:
 
 - **Filter by** spell level (0–9), casting time, class, and name
-- **Mark spells as Known or Prepared** — Track which spells your character has access to and which are prepared for the day. Prepared spells are automatically marked as known.
-- **Status filtering** — Show only known, prepared, or unprepared spells
+- **Mark spells as Known, Prepared, or Bookmarked** — Track which spells your character has access to and which are prepared for the day. A spell has to be known before it can be prepared, and unmarking a spell as known also un-prepares it.
+- **Status & bookmark filtering** — Show only known spells, only known spells that are prepared (or are rituals), or only your bookmarked spells
 - **Expandable spell cards** — See full details including range, components, duration, and higher-level effects
 - **Separate tracking per rule version** — Your 5e and 2024 spell lists are tracked independently
 - **Direct links** — Share a link to any specific spell, and it opens expanded for the recipient
@@ -41,23 +42,24 @@ Browse the complete spell list for both rule versions with powerful filtering an
 Two distinct ways to explore the monster compendium:
 
 **Search** — Find any monster with powerful multi-axis filters:
-- Filter by **Challenge Rating** range, **XP** range, **size**, **type**, and **environment**
+- Filter by **Challenge Rating** range, **XP** range, **size**, and **type**
 - Search by **name** for instant lookups
 - **Bookmark** your favorite monsters for quick access — filter to show only bookmarked monsters
 - Full stat blocks with ability scores, armor class, hit points, actions, bonus actions, reactions, legendary actions, lair actions, regional effects, and special abilities
-- Source book and page references for every monster
+- **Artwork for all 636 monsters** — thumbnails open in a full-screen viewer
+- Source book and page references for most monsters
 
 **Lore** — Browse monsters organized by type and subtype:
 - Expand a monster type (Dragon, Undead, Fiend, etc.) to see its lore description and all associated monsters
+- Types nest **subtypes** (Dragons → Ancient Dragons), which nest individual monsters — the same organized taxonomy under either rule version
 - Click any monster within a type to see its full stat block
-- *2024 version* includes both monster types and subtypes for even more granular organization
 - Perfect for world-building and understanding monster ecosystems
 
 ### 🎒 Magic Items
 
 Complete magic item reference for both rule versions:
 
-- **Filter by** rarity (Common, Uncommon, Rare, Very Rare, Legendary), type, attunement requirements, and name
+- **Filter by** rarity (Common, Uncommon, Rare, Very Rare, Legendary, Artifact), type, attunement requirements, and name
 - **Bookmark** items you use frequently — filter to show only bookmarked items
 - Full descriptions including attunement requirements and special properties
 - Expandable cards with all details visible at a glance
@@ -66,9 +68,9 @@ Complete magic item reference for both rule versions:
 
 Comprehensive equipment database that adapts to your chosen rule version:
 
-- **Filter by** category (weapons, armor, shields, tools, etc.), name, weapon properties, and range (melee/ranged)
+- **Filter by** category (Weapon, Armor, Tools, Adventuring Gear, Mounts and Vehicles, and more), name, weapon properties, and range (melee/ranged)
 - **Bookmark** frequently used items for quick reference
-- **Weapon property descriptions** — Hover to see what Finesse, Heavy, Thrown, Loading, and other properties mean
+- **Weapon property descriptions** — Pick a property in the filter and a plain-language description of what it means (Finesse, Heavy, Thrown, Loading, and more) appears right below the form
 - Automatically adapts content based on the selected rule version (5e or 2024)
 
 ### 📚 Rules Reference
@@ -80,9 +82,8 @@ Everything you need from the rulebooks, organized and searchable:
 - Navigate between matches with **arrow keys** (↑↓) or **Alt+J/K** for vim-style navigation
 - See highlighted matches with context — matching text is highlighted in the results
 - Press **Escape** to clear the search
-- Source book and page references included with every rule entry
 
-**Ability Scores** — Complete rules for all six abilities, including modifiers, ability checks, and saving throws
+**Ability Scores** — Complete rules for all six abilities, including modifiers, ability checks, and saving throws (*5e content — a banner under 2024 offers a one-click switch back*)
 
 **Conditions** — All status effects (blinded, charmed, frightened, paralyzed, petrified, poisoned, prone, restrained, unconscious, invisible, exhaustion, and more) with full mechanical descriptions and how to end them. Content adapts to the selected rule version.
 
@@ -105,6 +106,12 @@ Everything you need from the rulebooks, organized and searchable:
 
 **Weapon Mastery** (*2024 only*) — Complete reference for the new weapon mastery system, showing the damage dice and special effects for each weapon type
 
+**Maneuvers** (*2024 only*) — The Battle Master's full maneuver list, filterable by action type (attack riders, bonus actions, skill checks, reactions, and more)
+
+**Fighting Styles** (*5e content*) — Complete reference for all 13 fighting styles, from Archery to Two-Weapon Fighting
+
+**Wild Magic Surge** (*5e content*) — The full d100 Wild Magic surge table; under 2024, a banner points to the Sorcerer's major options, where the 2024 surge table lives
+
 ### 🗺️ Locations
 
 D&D locations with descriptions and source references:
@@ -112,26 +119,46 @@ D&D locations with descriptions and source references:
 - Expandable cards with full lore descriptions
 - **Full-screen map images** — Click the Image button to view large map images for each location
 - Source book and page references for deeper research
+- Expanded location maps are included when you print
+
+### ⌨️ Command Palette — Search Everything
+
+Press **Cmd/Ctrl+K** (or the search button in the nav bar) from anywhere in the app. The palette searches across every lane — spells, monsters, magic items, equipment, classes, races, feats, conditions, fighting styles, backgrounds, maneuvers, and weapon masteries — ranked by relevance, navigable with the arrow keys, and it lands you on the exact entry, expanded.
+
+### 🎲 3D Dice Roller
+
+An always-visible dice tray sits in the bottom-left corner of every page. Click any die (d4–d20) and a fully 3D die is thrown across the page — over whatever content you're reading — tumbling, bouncing, and settling face-up with its engraved result. Sound effects are included, with a mute toggle the app remembers. The dice never show up in printouts.
+
+### 🌙 Dark & Light Themes
+
+One click in the nav bar switches between dark and light mode, and your choice is remembered. The theme is shared with the companion app D&D Campaign Suite — via a `?theme=` URL parameter and a shared browser setting — so both apps always match.
+
+### 🖨️ Print-Friendly Handouts
+
+Every page prints cleanly with your browser's print command: the nav bar, filter forms, checkboxes, and buttons are hidden automatically, leaving just the content — and expanded location cards carry their maps onto the paper.
 
 ---
 
 ## 🔄 Two Rule Versions, One App
 
-Switch between rule versions with the dropdown in the top navigation bar. Every section adapts automatically:
+Switch between rule versions with the **5e / 2024 toggle** in the top navigation bar. Every section adapts automatically:
 
 | Feature | 5th Edition (5e) | 2024 Essentials |
 |---------|:---:|:---:|
-| Spells | ✅ Full spell list | ✅ Updated spell list |
-| Monsters | ✅ Full compendium | ✅ Updated monsters |
-| Magic Items | ✅ Standard items | ✅ Updated items |
-| Equipment | ✅ Standard equipment | ✅ Updated equipment |
+| Spells | ✅ Full 5e spell list | ✅ Full 2024 spell list |
+| Monsters | ✅ One consolidated compendium | ✅ One consolidated compendium |
+| Magic Items | ✅ One shared item list | ✅ One shared item list |
+| Equipment | ✅ Items adapt to the version | ✅ Items adapt to the version |
 | Classes | ✅ 12 classes with subclasses | ✅ 12 classes with major options |
 | Races | ✅ All races & subraces | ✅ Updated races & lineages |
 | Feats | ✅ Standard feats | ✅ Updated feats with advanced filters |
+| Conditions | ✅ 5e entries | ✅ 2024 entries |
 | Backgrounds | — | ✅ Full background system |
+| Maneuvers | — | ✅ Battle Master maneuvers |
 | Weapon Mastery | — | ✅ Complete reference |
+| Ability Scores, Fighting Styles, Wild Magic Surge | ✅ | ⚠️ 5e content — banner with one-click switch back |
 
-Use whichever rules your table plays. Your bookmarks and filters are maintained separately for each version.
+Use whichever rules your table plays. Version-specific tracking (spell lists, feat filters) is kept separately for each version, while the consolidated monster, magic item, and equipment compendiums carry over between them.
 
 ---
 
@@ -142,6 +169,7 @@ All your preferences are saved locally in your browser — no account, no server
 - **Filters persist** — Your last-used filters in every section are restored when you return
 - **Bookmarks persist** — Your favorite monsters, items, and equipment stay bookmarked across sessions
 - **Spell tracking persists** — Known and prepared spells are remembered between sessions (separately for 5e and 2024)
+- **Your setup persists** — Even your theme and dice-sound preferences are remembered
 
 ---
 
@@ -154,13 +182,15 @@ Every entry in the app has a unique URL. Share a link to a specific spell, monst
 - Linking to a specific rule during a rules debate
 - Bookmarking a specific entry in your browser
 
+The four big filter lanes — Spells, Monster Search, Magic Items, and Equipment — also have a **Copy link** button that captures your current filter settings, so you can share the exact list you're looking at. Filters and card expansions survive Back/Forward navigation, so a shared link never loses its place.
+
 ---
 
 ## 🎲 How to Use It During a Game
 
 ### During Play
 1. Open the app in your browser (bookmark it for instant access)
-2. Switch to the correct rule version (5e or 2024) using the nav bar dropdown
+2. Switch to the correct rule version (5e or 2024) using the toggle in the nav bar
 3. Navigate to the section you need — spells, monsters, items, rules
 4. Use search and filters to find exactly what you need
 5. Expand any card to see full details
@@ -172,28 +202,32 @@ Every entry in the app has a unique URL. Share a link to a specific spell, monst
 
 ---
 
-## 🧩 Companion App: D&D Character Sheet
+## 🧩 Companion App: D&D Campaign Suite
 
-This app works alongside **[D&D Character Sheet](https://github.com/PaulGilchrist/dnd-char-sheet)** — a companion application for creating, managing, and sharing character sheets with your entire table.
+This app works alongside **[D&D Campaign Suite](https://github.com/PaulGilchrist/dnd-campaign-suite)** (formerly D&D Character Sheet) — a complete, self-hosted D&D virtual tabletop: character sheets, real-time party sync, maps in 2D and 3D, and a full GM campaign suite. No accounts, no database, no subscriptions. Just your browser.
 
-**[Learn more about D&D Character Sheet →](https://raw.githubusercontent.com/PaulGilchrist/dnd-char-sheet/refs/heads/main/README.md)** · **[Download it here →](https://github.com/PaulGilchrist/dnd-char-sheet)**
+**[Learn more about D&D Campaign Suite →](https://github.com/PaulGilchrist/dnd-campaign-suite)**
 
-While **D&D Tools** is your quick-reference guide for rules, spells, monsters, and items, **D&D Character Sheet** handles everything character-related:
+The two apps are built as siblings:
 
-- **Character creation wizard** — Step-by-step guided character creation with rule validation
-- **Digital character sheets** — Living documents that update as you play, with all stats calculated automatically
-- **Real-time sharing** — The DM shares a link, and everyone at the table sees the same character sheets and combat tracker instantly, on their own devices
-- **Combat tracking** — Initiative order, turn tracking, round counter, HP management, and battle notes
-- **Print-ready sheets** — Beautiful single-page character sheets optimized for the table, with all critical combat stats front and center
-- **Campaign management** — Run multiple campaigns, level up characters, download/upload characters between sessions
-- **Spell slot tracking** — Click to use spell slots during play, reset after long rests
-- **Class resource tracking** — Rage, Ki, Action Surge, Divine Smite, and more — all tracked during play
+- **Shared data** — D&D Tools is built from D&D Campaign Suite's game data, so the spells, monsters, and items you look up match the ones your table plays
+- **Shared theme** — Your dark/light preference carries over between the two apps automatically
+- **Shared rule versions** — Both apps support the same 5e and 2024 rules, so they stay in sync with whatever your table is playing
+
+While **D&D Tools** is your quick-reference guide for rules, spells, monsters, and items, **D&D Campaign Suite** runs the game itself:
+
+- **Character creation & digital character sheets** — Guided creation, living documents with stats calculated automatically, and print-ready single-page sheets with critical stats front and center
+- **Real-time party sharing** — The DM shares a link, and everyone at the table sees the same character sheets and combat tracker instantly, on their own devices
+- **Combat support** — Initiative, condition, exhaustion, economy, and cover tracking built into play
+- **Maps & fog of war** — Indoor and outdoor battle maps with a real-time 3D view
+- **Generators** — Encounter, dungeon, terrain, settlement, and loot generators for prep or on-the-fly play
+- **Campaign management** — Quests, factions, NPCs, session planning, shared party inventory, and a campaign log with a full audit trail
+- **Deep automation** — 600+ verified combat automations and 2,000+ interactive monster actions across 636 monsters
+- **Optional AI referee** — A private, local AI for narration and campaign design — off by default
 
 **Use them together for the complete experience:**
 - Use **D&D Tools** to look up rules, spells, monsters, and items during play
-- Use **D&D Character Sheet** to manage your characters, track combat, and share everything with your table
-
-Both apps support the same 5e and 2024 rule versions, so they stay in sync with whatever your table is playing.
+- Use **D&D Campaign Suite** to manage your characters, run combat, and share everything with your table
 
 > **No computer expertise required.** If you can open a web browser, you can use these apps.
 
@@ -209,5 +243,5 @@ Bookmark it for instant access during your sessions. That's it — no account, n
 
 ---
 
-*May your rolls be high, your references be instant, and your sessions be legendary.* 🎲✨"
+*May your rolls be high, your references be instant, and your sessions be legendary.* 🎲✨
 
