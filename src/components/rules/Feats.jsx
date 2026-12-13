@@ -20,6 +20,21 @@ import FilterResetControl from '../common/FilterResetControl';
 // DEFAULT_EQUIPMENT_FILTER; the empty-state Reset restores exactly these.
 const DEFAULT_FEAT_FILTER = { name: '', type: 'All', repeatable: 'All', minLevel: 0, abilityScore: 'All' };
 
+// Legacy persisted-name normalization — the lane-side application of the
+// normalizeBookmarkedFilterValue precedent (src/utils/bookmarkedFilter.js):
+// pre-refactor filter forms persisted the literal 'All' in the feats name
+// field, but the name axis (showFeat) treats ANY non-empty name as a literal
+// substring, so a persisted name:'All' emptied the 2024 lane on cold visit.
+// Normalize to '' (no name filter) at the storage-load point only; the mount
+// seed effect then converges storage back. Inherently 2024-only — the 5e
+// branch of the loader never reads storage.
+function normalizeLegacyFeatFilterName(filter) {
+    if (filter.name === 'All') {
+        return { ...filter, name: '' };
+    }
+    return filter;
+}
+
 // Filter predicate — module-level (filter passed in) like the magic-items
 // lane's showMagicItem, so the list render and the hidden-target check share
 // ONE predicate (the shared hook calls it per item).
@@ -71,7 +86,7 @@ function Feats() {
         if (ruleVersion !== '2024') return { name: '' };
         const savedFilter = getLocalStorageItem(filterKey);
         if (savedFilter) {
-            return sanitizeFilter(DEFAULT_FEAT_FILTER, savedFilter);
+            return normalizeLegacyFeatFilterName(sanitizeFilter(DEFAULT_FEAT_FILTER, savedFilter));
         }
         return { ...DEFAULT_FEAT_FILTER };
     });

@@ -131,9 +131,11 @@ describe('Feats — genuine-zero-match empty state (2024)', () => {
     });
 
     it('Reset restores the defaults, re-renders the list without the empty state, and PERSISTS the reset (write-through)', () => {
-        // The real-world stale value from the bug report: a persisted
-        // name:"All" is not a wildcard — no 2024 feat name contains "all".
-        localStorageModule.__getMockStore().featFilter2024 = { ...DEFAULT_FEAT_FILTER, name: 'All' };
+        // A genuinely zero-matching typed name. The bug report's OTHER stale
+        // value — a persisted name:"All" — is no longer a zero-match repro:
+        // the load point normalizes it to '' and renders the full list (that
+        // contract is locked in Feats.legacyAllName.test.jsx).
+        localStorageModule.__getMockStore().featFilter2024 = { ...DEFAULT_FEAT_FILTER, name: 'zzqx' };
 
         render(wrap(<Feats />));
         expect(screen.getByRole('status')).toHaveTextContent('No feats match your filters');
