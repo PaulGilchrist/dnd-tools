@@ -11,6 +11,7 @@ import { LOCAL_STORAGE_KEYS } from '../../utils/localStorage';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import EmptyFilterState from '../common/EmptyFilterState';
 import FilterShareRow from '../common/FilterShareRow';
+import FilterResetControl from '../common/FilterResetControl';
 import StateMessage from '../common/StateMessage';
 import { filterToParams, hasFilterParams, resetUrlParams } from '../../utils/monsterFilterUrl';
 import { cardIndexParams, cardIndexFromParams } from '../../utils/cardIndexParams';
@@ -150,6 +151,9 @@ function MonsterSearch() {
             </div>
             <Monster2024FilterForm>
                 <Monster2024FilterControls filter={filter} updateFilter={updateFilter} />
+                {/* In-form reset (2026-12-13 QA backlog): gated on non-default + results — the
+                    zero-match case keeps the EmptyFilterState Reset as the sole affordance. */}
+                <FilterResetControl filter={filter} defaults={MONSTER_DEFAULT_FILTER} hasResults={filteredMonsters.length > 0} onReset={resetFilters} />
             </Monster2024FilterForm>
 
             {/* Share row — the common FilterShareRow (spells parity): copies

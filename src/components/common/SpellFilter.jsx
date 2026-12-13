@@ -9,8 +9,10 @@ import { MAX_NAME_LENGTH } from '../../utils/filterName';
  * Works with both 5e and 2024 versions
  * @param {object} filter - Current filter state
  * @param {function} onFilterChange - Callback when filter changes
+ * @param {node} [children] - Rendered inside the form (the lane's
+ *   FilterResetControl passes through here)
  */
-function SpellFilter({ filter, onFilterChange }) {
+function SpellFilter({ filter, onFilterChange, children }) {
     const handleChange = (field, value) => {
         onFilterChange({ ...filter, [field]: value });
     };
@@ -123,6 +125,7 @@ function SpellFilter({ filter, onFilterChange }) {
                     options={BOOKMARKED_FILTER_OPTIONS}
                     onChange={(value) => handleChange('bookmarked', value)}
                 />
+                {children}
            </form>
        );
 }

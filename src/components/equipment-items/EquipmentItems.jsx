@@ -12,6 +12,7 @@ import { filterToParams, hasFilterParams, paramsToFilter, resetUrlParams } from 
 import { cardIndexParams, cardIndexFromParams } from '../../utils/cardIndexParams';
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import FilterShareRow from '../common/FilterShareRow';
+import FilterResetControl from '../common/FilterResetControl';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import EmptyFilterState from '../common/EmptyFilterState';
 import StateMessage from '../common/StateMessage';
@@ -227,11 +228,9 @@ function EquipmentItems() {
     return (
         <>
             <div className="list"><div className="page-header"><h1 className="card-title">Equipment</h1></div></div>
-            <EquipmentFilterForm
-                filter={filter}
-                setFilter={setFilter}
-                onFilterChange={filterChanged}
-            />
+            <EquipmentFilterForm filter={filter} setFilter={setFilter} onFilterChange={filterChanged}>
+                <FilterResetControl filter={filter} defaults={DEFAULT_EQUIPMENT_FILTER} hasResults={filteredItems.length > 0} onReset={resetFilters} />
+            </EquipmentFilterForm>
 
             {/* Share row — the common FilterShareRow (spells parity). */}
             <FilterShareRow filter={filter} toParams={filterToParams} />

@@ -7,7 +7,7 @@ import {
 } from '../../../utils/magicItemFilterOptions';
 import { MAX_NAME_LENGTH } from '../../../utils/filterName';
 
-function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
+function MagicItems2024FilterForm({ filter, setFilter, onFilterChange, children }) {
     const handleNameChange = (e) => {
         const newFilter = { ...filter, name: e.target.value };
         setFilter(newFilter);
@@ -125,6 +125,7 @@ function MagicItems2024FilterForm({ filter, setFilter, onFilterChange }) {
                 options={BOOKMARKED_FILTER_OPTIONS}
                 onChange={handleBookmarkedChange}
             />
+            {children}
         </form>
     );
 }

@@ -1,0 +1,11 @@
+/* In-form Reset control (FilterResetControl — shared across the four filter
+   lanes). The lane .filter-form is a 120px/1fr grid (App.css), so the
+   button — a direct grid item — would land in the narrow label column;
+   column 2 with start alignment seats it under the last select, aligned
+   with the controls. Button styling re-uses the EmptyFilterState Reset
+   family (Bootstrap btn btn-sm btn-outline-primary + no-print); no
+   component-specific colors here. */
+.filter-reset-control {
+    grid-column: 2;
+    justify-self: start;
+}

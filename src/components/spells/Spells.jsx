@@ -20,6 +20,7 @@ import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import VersionGatedContentNotice from '../common/VersionGatedContentNotice';
 import { useBookmarks } from '../../hooks/useBookmarks';
 import FilterShareRow from '../common/FilterShareRow';
+import FilterResetControl from '../common/FilterResetControl';
 import { filterToParams, paramsToFilter, normalizeNameParam, hasFilterParams, stripFilterParams } from '../../utils/filterUrl';
 import { cardIndexParams, cardIndexFromParams } from '../../utils/cardIndexParams';
 import { clampFilterName } from '../../utils/filterName';
@@ -161,8 +162,12 @@ function Spells() {
     // The hidden notice's own condition: while it shows, EmptyFilterState is suppressed — its Reveal already resets the filters (one reset affordance per screen).
     const showHiddenTargetNotice = !versionGatedTarget && Boolean(hiddenTarget);
 
+    // The lane's canonical-defaults reset — ONE handler shared by the Reveal,
+    // the EmptyFilterState Reset, and the in-form FilterResetControl (persist/strip parity).
+    const resetFilters = () => resetSpellFilters(setFilter, setSearchParams, searchParams);
+
     const revealHiddenTarget = () => {
-        resetSpellFilters(setFilter, setSearchParams, searchParams);
+        resetFilters();
         requestAnimationFrame(() => scrollIntoView(shownCard));
     };
     const switchToContentVersion = () => {
@@ -231,7 +236,9 @@ function Spells() {
             <div className="list">
                 <div className="page-header"><h1 className="card-title">Spells</h1></div>
             </div>
-            <SpellFilter filter={filter} onFilterChange={setFilter} />
+            <SpellFilter filter={filter} onFilterChange={setFilter}>
+                <FilterResetControl filter={filter} defaults={DEFAULT_SPELL_FILTER} hasResults={filteredSpells.length > 0} onReset={resetFilters} />
+            </SpellFilter>
             {/* Transient first-flip hint (2026-12-13 QA backlog) — decision made at mount, auto-dismissing. */}
             <FilterFreshStartNotice fromVersion={freshStartFromVersion} ruleVersion={ruleVersion} />
 
@@ -254,7 +261,7 @@ function Spells() {
             {/* Spells List */}
             <div className="list">
                 {filteredSpells.length === 0 && !showHiddenTargetNotice && (
-                    <EmptyFilterState subject="spells" onReset={() => resetSpellFilters(setFilter, setSearchParams, searchParams)} hint={invertedLevelRangeHint(filter)} />
+                    <EmptyFilterState subject="spells" onReset={resetFilters} hint={invertedLevelRangeHint(filter)} />
                 )}
                 {filteredSpells.map((spell) => (
                     /* No id here: the inner SpellCard carries id={spell.index};

@@ -11,6 +11,7 @@ import { cardIndexParams, cardIndexFromParams } from '../../utils/cardIndexParam
 import DeepLinkHiddenNotice from '../common/DeepLinkHiddenNotice';
 import EmptyFilterState from '../common/EmptyFilterState';
 import FilterShareRow from '../common/FilterShareRow';
+import FilterResetControl from '../common/FilterResetControl';
 import StateMessage from '../common/StateMessage';
 import MagicItemCard from '../common/MagicItemCard';
 import MagicItemSections from '../common/MagicItemSections';
@@ -254,10 +255,9 @@ function MagicItems() {
     return (
         <>
             <div className="list"><div className="page-header"><h1 className="card-title">Magic Items</h1></div></div>
-            <FilterForm
-                filter={filter}
-                setFilter={setFilter}
-            />
+            <FilterForm filter={filter} setFilter={setFilter}>
+                <FilterResetControl filter={filter} defaults={defaultFilter} hasResults={filteredItems.length > 0} onReset={resetFilters} />
+            </FilterForm>
 
             {/* Share row — the common FilterShareRow (spells parity). */}
             <FilterShareRow filter={filter} toParams={filterToParams} />

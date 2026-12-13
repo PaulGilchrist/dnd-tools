@@ -7,7 +7,7 @@ import {
 } from '../../utils/equipmentFilterOptions';
 import { MAX_NAME_LENGTH } from '../../utils/filterName';
 
-function EquipmentFilterForm({ filter, setFilter, onFilterChange }) {
+function EquipmentFilterForm({ filter, setFilter, onFilterChange, children }) {
     const handleNameChange = (e) => {
         const newFilter = { ...filter, name: e.target.value };
         setFilter(newFilter);
@@ -134,6 +134,7 @@ function EquipmentFilterForm({ filter, setFilter, onFilterChange }) {
                 options={BOOKMARKED_FILTER_OPTIONS}
                 onChange={handleBookmarkedChange}
             />
+            {children}
         </form>
     );
 }
