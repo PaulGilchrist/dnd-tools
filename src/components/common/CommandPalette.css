@@ -20,8 +20,17 @@
     box-shadow: 0 8px 24px var(--shadow-color);
 }
 
-.command-palette-input {
+/* Bootstrap's `.form-control` sets width: 100%, which — combined with the
+   10px margin — overhangs the flex-column container: the percentage resolves
+   to the container's FULL content width and the margins push the box past
+   the modal's right border (~9px overhang at every viewport width).
+   `width: auto` restores the flex cross-axis stretch, so the input fills the
+   container width minus its own margins (10px inset preserved on both sides).
+   The descendant selector deliberately outscores `.form-control` regardless
+   of stylesheet import order. */
+.command-palette .command-palette-input {
     margin: 10px;
+    width: auto;
 }
 
 .command-palette-list {
