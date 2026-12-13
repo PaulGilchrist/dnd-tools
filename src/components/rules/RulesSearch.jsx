@@ -1,28 +1,9 @@
-import { useState, useEffect, useCallback, useRef, useMemo, useReducer } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { flattenRules, findRuleMatches } from './ruleSearchUtils';
 import RuleSearchItem from './RuleSearchItem';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import './RulesSearch.css';
-
-// Reducer for managing search state
-function searchReducer(state, action) {
-    switch (action.type) {
-        case 'SET_MATCHES':
-            return {
-                ...state,
-                matches: action.matches,
-                highlightIndex: action.matches.length > 0 ? 0 : -1
-            };
-        case 'SET_HIGHLIGHT':
-            return {
-                ...state,
-                highlightIndex: action.index
-            };
-        default:
-            return state;
-    }
-}
 
 // Scroll an element into view, positioned just below the sticky search header
 function scrollElementIntoView(element) {
@@ -57,8 +38,6 @@ function scrollToRuleElement(ruleIndex) {
 function RulesSearch({ rules, ruleVersion }) {
     const navigate = useNavigate();
     const [searchText, setSearchText] = useState('');
-    const [searchState, dispatch] = useReducer(searchReducer, { matches: [], highlightIndex: -1 });
-    const { matches, highlightIndex } = searchState;
     // Single trimmed source of truth for the query: findRuleMatches trims
     // internally, so a whitespace-only query expresses no query — both
     // zero-match feedback gates key on the trimmed value, never the raw text.
@@ -73,12 +52,23 @@ function RulesSearch({ rules, ruleVersion }) {
     // Get flattened rules - memoized to prevent infinite loop
     const flatRules = useMemo(() => flattenRules(rules || [], ruleVersion), [rules, ruleVersion]);
 
-    // Find all matches in the flattened rules and update state via reducer
-    // (findRuleMatches dedupes: an item matching by both name and description
-    // counts once, so the counter and ▲▼ nav never double-stop on one element)
-    useEffect(() => {
-        dispatch({ type: 'SET_MATCHES', matches: findRuleMatches(flatRules, searchText) });
-    }, [flatRules, searchText]);
+    // Matches derived SYNCHRONOUSLY during render: RuleSearchItem's highlights
+    // come from the searchText prop, so effect-updated state lagged the fresh
+    // marks by one render — the first keystroke from a zero-match query painted
+    // ONE frame where "No matches" coexisted with them (2026-12-13 backlog,
+    // rAF-sampler proof t=555→576). findRuleMatches dedupes: an item matching
+    // by both name and description counts once, so the counter and ▲▼ nav
+    // never double-stop on one element.
+    const matches = useMemo(() => findRuleMatches(flatRules, searchText), [flatRules, searchText]);
+    const [highlightIndex, setHighlightIndex] = useState(-1);
+    // Render-phase reset (React's "adjusting state when state changes" pattern,
+    // as in Spells.jsx): a new matches identity re-seeds the counter DURING the
+    // render that changed it, so no committed frame shows a stale "0 / N".
+    const [prevMatches, setPrevMatches] = useState(matches);
+    if (matches !== prevMatches) {
+        setPrevMatches(matches);
+        setHighlightIndex(matches.length > 0 ? 0 : -1);
+    }
 
     // Scroll to match
     const scrollToMatch = useCallback((index) => {
@@ -114,9 +104,9 @@ function RulesSearch({ rules, ruleVersion }) {
         if (newIndex < 0) newIndex = matches.length - 1;
         if (newIndex >= matches.length) newIndex = 0;
         
-        dispatch({ type: 'SET_HIGHLIGHT', index: newIndex });
+        setHighlightIndex(newIndex);
         scrollToMatch(newIndex);
-    }, [highlightIndex, matches.length, scrollToMatch, dispatch]);
+    }, [highlightIndex, matches.length, scrollToMatch]);
 
     // Handle keyboard navigation.
     // The shortcuts work while the search input is focused (it is autoFocus-ed
