@@ -1196,6 +1196,36 @@ describe('Spells — version-switch fresh-filter hint wiring', () => {
     );
   });
 
+  // Regression: bug-filter-fresh-start-hint-false-with-url-params — the
+  // lane mounted from a share-link URL carrying a filter param (?name=gale):
+  // the nav toggle keeps the params, loadSpellFilter's URL branch WINS, and
+  // the incoming key gets seeded with the URL filter — so the filters do NOT
+  // "start fresh" and the hint's claim would be false. The hint must stay
+  // silent whenever the mount filter is non-default, no matter how the
+  // other criteria read.
+  it('renders no hint when the lane mounted from a URL filter param — the filter carries over, it does not start fresh', () => {
+    getLocalStorageItem.mockImplementation((key) => {
+      if (key === 'spellFilter') return fiveeFilter('fire'); // non-default outgoing ...
+      return null; // ... and spellFilter2024 missing — criteria 2+4 would qualify
+    });
+    mockRuleVersionState.ruleVersion = '2024';
+    mockRuleVersionState.versionSwitch = { from: '5e', to: '2024' };
+
+    render(urlElement('name=gale'));
+
+    // The URL filter applies (NOT fresh defaults) ...
+    expect(screen.getByLabelText('Name')).toHaveValue('gale');
+    // ... so the "start fresh" claim is false and the hint must NOT render.
+    expect(screen.queryByTestId('filter-fresh-start-notice')).not.toBeInTheDocument();
+    // The carried filter persists under the incoming key (the URL branch's
+    // seed — unchanged behavior, locked so the suppression above cannot be
+    // mistaken for the URL branch regressing).
+    expect(setLocalStorageItem).toHaveBeenCalledWith(
+      'spellFilter2024',
+      expect.objectContaining({ name: 'gale' })
+    );
+  });
+
   it('renders no hint when the incoming version already has a saved filter (nothing lost)', () => {
     getLocalStorageItem.mockImplementation((key) => {
       if (key === 'spellFilter') return fiveeFilter('fire');

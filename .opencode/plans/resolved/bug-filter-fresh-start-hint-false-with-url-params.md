@@ -27,3 +27,19 @@ Pass the URL state into the decision and return null when the incoming mount wil
 
 ### Severity
 Minor UX issue — a transient (≤5s), self-dismissing informational notice making an inaccurate claim in a reachable-but-uncommon state (share-link URL × version toggle). No data integrity risk: storage separation and filter retention are correct; only the wording is wrong.
+
+## Resolution
+
+**FIXED 2026-12-13.** The "Likely location" diagnosis was correct: `versionSwitchFilterDrop` consulted only storage-key presence and never the URL, so a URL filter param carrying across the flip made the "start fresh" claim false. The fix adopts the second suggested option — compare the **mounted filter** against `isDefaultSpellFilter` — which is stricter and more robust than a bare `hasFilterParams` gate: it locks the hint's truth to the filter the lane ACTUALLY renders (given criterion 2, a non-default mounted filter can only come from `loadSpellFilter`'s URL branch — exactly the carry-over this bug is about), instead of to the presence of a param; a URL whose params happen to serialize to defaults would still legitimately earn the hint.
+
+**Files changed:**
+- `src/components/spells/filterFreshStartHint.js` — `versionSwitchFilterDrop` gains a third param `mountedFilter` and a new leg 3: `if (!isDefaultSpellFilter(mountedFilter)) return null;`. The JSDoc criteria list renumbers to four legs and documents the URL carry-over as the reason.
+- `src/components/spells/Spells.jsx` — the mount-time `versionSwitchFilterDrop` call is moved BELOW the `filter` useState (so the just-loaded `filter` is in scope) and passes it as the third arg. The decision is still made ONCE at lane MOUNT via the `useState` initializer — the cold-flip timing contract (key seeded by the save effect before the notice mounts) is preserved.
+- `src/components/spells/filterFreshStartHint.test.js` — the existing calls updated to pass a mount filter; a new case locks the NON-DEFAULT-mounted rejection (the URL carry-over shape).
+- `src/components/spells/Spells.test.jsx` — a new lane-wiring case renders `?name=gale` under a `{from:'5e',to:'2024'}` switch and asserts the hint is ABSENT while the carried `gale` filter persists under `spellFilter2024`.
+
+**Verification:**
+- Vitest: `filterFreshStartHint.test.js` 9/9, `Spells.test.jsx` 47/47, whole `src/components/spells/` folder 75/75 pass. `npm run lint` clean (0 errors, 0 warnings). The two new tests were negative-verified: with the new leg removed, exactly those two fail (2 failed | 54 passed) — proving they lock the fixed behavior and not incidental state.
+- Live re-verification (Playwright, isolated partition, `?name=gale`): after the 2024 nav toggle the notice is now **ABSENT** (was rendered pre-fix), while `#name` still shows `gale` and `spellFilter2024` still seeds the carried filter — the false claim is gone, the (correct) carry-over behavior is unchanged.
+- Control case (NO URL param) re-verified: the same 5e→2024 toggle STILL renders the hint (role=status, `.filter-fresh-start-notice`, wording intact) with the form seeded to defaults — the hint's original true-claim path is unaffected.
+- `git status --porcelain public/data/` empty; no data files touched (this was purely a client-side decision-logic bug, not UPSTREAM).

@@ -20,7 +20,12 @@ export const FILTER_FRESH_START_DISMISS_MS = 5000;
  *      nothing vanished mid-session);
  *   2. the active version's filter key is ABSENT — its first visit seeds
  *      defaults, clearing whatever the user had typed there;
- *   3. the outgoing version's key held a NON-DEFAULT filter — defaults-to-
+ *   3. the MOUNTED filter IS the defaults — a URL filter param CARRIES the
+ *      incoming filter across the flip (loadSpellFilter's URL branch wins
+ *      over storage), so with one present nothing "started fresh" and the
+ *      hint's claim would be false (bug-filter-fresh-start-hint-false-with-
+ *      url-params);
+ *   4. the outgoing version's key held a NON-DEFAULT filter — defaults-to-
  *      defaults loses nothing, and a saved filter loading means nothing was
  *      lost.
  * The outgoing filter is RETAINED under its own key and returns on
@@ -29,14 +34,19 @@ export const FILTER_FRESH_START_DISMISS_MS = 5000;
  *
  * @param {{from: string, to: string}|null} versionSwitch - the context signal
  * @param {string} ruleVersion - the active (incoming) rule version
+ * @param {Object} mountedFilter - the filter the mount actually loaded
+ *   (loadSpellFilter's result — URL branch included)
  * @returns {string|null} the outgoing version, or null when no hint is owed
  */
-export function versionSwitchFilterDrop(versionSwitch, ruleVersion) {
+export function versionSwitchFilterDrop(versionSwitch, ruleVersion, mountedFilter) {
     if (!versionSwitch || versionSwitch.to !== ruleVersion || versionSwitch.from === ruleVersion) {
         return null;
     }
     const activeKey = getVersionedStorageKey(LOCAL_STORAGE_KEYS.SPELL_FILTER, ruleVersion);
     if (getLocalStorageItem(activeKey)) {
+        return null;
+    }
+    if (!isDefaultSpellFilter(mountedFilter)) {
         return null;
     }
     const outgoingKey = getVersionedStorageKey(LOCAL_STORAGE_KEYS.SPELL_FILTER, versionSwitch.from);

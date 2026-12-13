@@ -89,17 +89,20 @@ function Spells() {
     // Version-aware storage key for filter
     const filterKey = getVersionedStorageKey(LOCAL_STORAGE_KEYS.SPELL_FILTER, ruleVersion);
 
-    // First-flip fresh-filter hint decision (2026-12-13 QA backlog), made ONCE
-    // at lane MOUNT time: a cold first flip fetches the incoming version's
-    // dataset, and the save effect below seeds the incoming key BEFORE the
-    // notice mounts — the key-absent check must run before that write.
-    const [freshStartFromVersion] = useState(() => versionSwitchFilterDrop(versionSwitch, ruleVersion));
-
     // Version-aware data fetching
     const { data: spellsData, loading: spellsLoading, error: spellsError, retry: retrySpellsData } = useVersionedData('spells');
 
     // Filter state with default value and localStorage initialization
     const [filter, setFilter] = useState(() => loadSpellFilter(filterKey, searchParams));
+
+    // First-flip fresh-filter hint decision (2026-12-13 QA backlog), made ONCE
+    // at lane MOUNT time: a cold first flip fetches the incoming version's
+    // dataset, and the save effect below seeds the incoming key BEFORE the
+    // notice mounts — the key-absent check must run before that write. The
+    // decision consumes the MOUNT filter: a URL filter param carries its
+    // filter across (loadSpellFilter's URL branch wins), so the hint is only
+    // owed when the mount genuinely loads defaults.
+    const [freshStartFromVersion] = useState(() => versionSwitchFilterDrop(versionSwitch, ruleVersion, filter));
 
     // A rule version toggle swaps the versioned filter key: swap in the new
     // version's saved filter during render (React's "adjusting state when a

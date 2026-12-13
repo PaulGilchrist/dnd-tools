@@ -11,6 +11,10 @@ import { DEFAULT_SPELL_FILTER } from '../../utils/spellFilterDefaults';
 
 const setStoredFilter = (key, filter) => localStorage.setItem(key, JSON.stringify(filter));
 const filterWithName = (name) => ({ ...DEFAULT_SPELL_FILTER, name });
+// A bare visit (no URL filter params) mounts the DEFAULTS — the shape the
+// lane's loadSpellFilter produces when neither the URL nor storage carries a
+// filter (the qualifying first flip's mount filter).
+const defaultMount = () => ({ ...DEFAULT_SPELL_FILTER });
 
 describe('versionSwitchFilterDrop', () => {
   beforeEach(() => {
@@ -21,30 +25,41 @@ describe('versionSwitchFilterDrop', () => {
   it('returns the outgoing version on the qualifying first flip: incoming key missing + non-default outgoing', () => {
     setStoredFilter('spellFilter', filterWithName('fire'));
 
-    expect(versionSwitchFilterDrop({ from: '5e', to: '2024' }, '2024')).toBe('5e');
+    expect(versionSwitchFilterDrop({ from: '5e', to: '2024' }, '2024', defaultMount())).toBe('5e');
   });
 
   it('mirrors the direction: flipping to 5e with a keyless 5e key and a non-default 2024 key', () => {
     setStoredFilter('spellFilter2024', filterWithName('fire'));
 
-    expect(versionSwitchFilterDrop({ from: '2024', to: '5e' }, '5e')).toBe('2024');
+    expect(versionSwitchFilterDrop({ from: '2024', to: '5e' }, '5e', defaultMount())).toBe('2024');
   });
 
   it('returns null when the incoming version already has a saved filter (criterion 2 — nothing lost)', () => {
     setStoredFilter('spellFilter', filterWithName('fire'));
     setStoredFilter('spellFilter2024', filterWithName('shield'));
 
-    expect(versionSwitchFilterDrop({ from: '5e', to: '2024' }, '2024')).toBeNull();
+    expect(versionSwitchFilterDrop({ from: '5e', to: '2024' }, '2024', filterWithName('shield'))).toBeNull();
   });
 
-  it('returns null when the outgoing filter is default (criterion 3 — defaults-to-defaults loses nothing)', () => {
+  // Regression: bug-filter-fresh-start-hint-false-with-url-params — the lane
+  // mounted from a share-link URL (?name=gale): the incoming key is absent
+  // and the outgoing filter is non-default (criteria 2+4 hold), but the URL
+  // branch of loadSpellFilter CARRIED the filter across — the mount did NOT
+  // start fresh, so the hint's claim would be false.
+  it('returns null when the mounted filter is NON-DEFAULT — a URL filter param carried the filter across (criterion 3)', () => {
+    setStoredFilter('spellFilter', filterWithName('fire'));
+
+    expect(versionSwitchFilterDrop({ from: '5e', to: '2024' }, '2024', filterWithName('gale'))).toBeNull();
+  });
+
+  it('returns null when the outgoing filter is default (criterion 4 — defaults-to-defaults loses nothing)', () => {
     setStoredFilter('spellFilter', { ...DEFAULT_SPELL_FILTER });
 
-    expect(versionSwitchFilterDrop({ from: '5e', to: '2024' }, '2024')).toBeNull();
+    expect(versionSwitchFilterDrop({ from: '5e', to: '2024' }, '2024', defaultMount())).toBeNull();
   });
 
   it('returns null when the outgoing key is absent too (nothing ever typed there)', () => {
-    expect(versionSwitchFilterDrop({ from: '5e', to: '2024' }, '2024')).toBeNull();
+    expect(versionSwitchFilterDrop({ from: '5e', to: '2024' }, '2024', defaultMount())).toBeNull();
   });
 
   it('returns null on a plain cold load — no switch signal (the triage note\'s negative)', () => {
@@ -52,14 +67,14 @@ describe('versionSwitchFilterDrop', () => {
     // nothing vanished mid-session.
     setStoredFilter('spellFilter', filterWithName('fire'));
 
-    expect(versionSwitchFilterDrop(null, '2024')).toBeNull();
+    expect(versionSwitchFilterDrop(null, '2024', defaultMount())).toBeNull();
   });
 
   it('returns null for a stale signal (to !== active version) or a same-version signal', () => {
     setStoredFilter('spellFilter', filterWithName('fire'));
 
-    expect(versionSwitchFilterDrop({ from: '5e', to: '2024' }, '5e')).toBeNull();
-    expect(versionSwitchFilterDrop({ from: '5e', to: '5e' }, '5e')).toBeNull();
+    expect(versionSwitchFilterDrop({ from: '5e', to: '2024' }, '5e', defaultMount())).toBeNull();
+    expect(versionSwitchFilterDrop({ from: '5e', to: '5e' }, '5e', defaultMount())).toBeNull();
   });
 
   it('is read-only — the decision writes NO localStorage keys', () => {
@@ -67,7 +82,7 @@ describe('versionSwitchFilterDrop', () => {
     setStoredFilter('spellFilter', filterWithName('fire'));
     spy.mockClear(); // drop the fixture's own seed write
 
-    versionSwitchFilterDrop({ from: '5e', to: '2024' }, '2024');
+    versionSwitchFilterDrop({ from: '5e', to: '2024' }, '2024', defaultMount());
 
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
