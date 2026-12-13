@@ -18,7 +18,23 @@ export function RuleVersionProvider({ children }) {
         // garbage in localStorage (manual edit, an older app build) must not
         // become the initial ruleVersion — useVersionedData would throw it
         // into the ErrorBoundary. Missing or unsupported → the '5e' default.
-        return SUPPORTED_RULE_VERSIONS.includes(stored) ? stored : '5e';
+        if (SUPPORTED_RULE_VERSIONS.includes(stored)) return stored;
+        // Unsupported values used to fall back SILENTLY (2026-12-13 QA
+        // backlog): a user expecting 2024 got 5e on every reload with no
+        // signal explaining why. Read-guard warn in the utils/localStorage.js
+        // family — names the key AND the rejected value. WARN not ERROR: the
+        // fallback is correct defensive behavior. Fires PER INITIALIZER READ
+        // (a StrictMode double-render doubles it in dev — the documented
+        // convention for this family). Deliberately NO boot repair write:
+        // the corrupt key persists until the next real toggle writes through
+        // (run-68-verified contract).
+        if (stored != null) {
+            const supported = SUPPORTED_RULE_VERSIONS.map((v) => `'${v}'`).join(' or ');
+            console.warn(
+                `localStorage key "${LOCAL_STORAGE_KEYS.RULE_VERSION}" does not hold a supported rule version (${supported}); ignoring stored value "${stored}" — using '5e'.`
+            );
+        }
+        return '5e';
     });
 
     // Transient version-switch signal (2026-12-13 QA backlog): every REAL

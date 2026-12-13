@@ -79,7 +79,6 @@ Seeds for run 69:
 
 ## Improvement backlog
 
-- **2026-12-13 — Unsupported `ruleVersion` falls back SILENTLY at boot.** The `RuleVersionContext` lazy initializer maps any unsupported stored value to '5e' with no console.warn and no self-heal write — a corrupt key persists indefinitely (until the next real toggle writes through), and a user expecting 2024 silently gets 5e on every reload with no signal explaining why. The filter-key read-guard family WARNS on corrupt values; this scalar does not. Suggested approach: a one-time `console.warn` in the initializer (or a boot repair write) mirroring the `getLocalStorageItem` warn register. Non-blocking — the fallback itself is correct defensive behavior.
 - **2026-12-13 — Rules-general search never decodes HTML entities.** `findRuleMatches` strips tags but matches the raw entity-encoded text: `public/data/rules.json` carries 18 `don&#39;t` occurrences, so a literal-apostrophe query ("don't") false-negatives prose the user SEES rendered as "don't" (the DOM decodes the entity on render; the matcher never does). Found during the same-day smart-quote fold work (that fix closed the U+2019 class; this adjacent class remains). Suggested approach: decode the entity class (`&#39;`/`&amp;`/`&quot;`/`&lt;`/`&gt;`) in the tag-stripped text prep before matching, keeping the highlight path consistent. Non-blocking.
 
 ## Blocked / not verified

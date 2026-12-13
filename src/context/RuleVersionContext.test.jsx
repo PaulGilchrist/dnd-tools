@@ -1,5 +1,6 @@
 // @maintained-by-ai 2026-12-13
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { StrictMode } from 'react';
 import { render, renderHook, act } from '@testing-library/react';
 import { RuleVersionProvider, useRuleVersion } from './RuleVersionContext';
 import { LOCAL_STORAGE_KEYS } from '../utils/localStorage';
@@ -15,6 +16,13 @@ const dispatchStorageEvent = (key, newValue) => {
         window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
     });
 };
+
+// Narrow a console.warn spy to the unsupported-version read-guard warns —
+// the only warns the provider's boot path emits.
+const ruleVersionWarns = (warnSpy) =>
+    warnSpy.mock.calls.filter(
+        ([msg]) => typeof msg === 'string' && msg.includes(LOCAL_STORAGE_KEYS.RULE_VERSION)
+    );
 
 describe('RuleVersionContext', () => {
     beforeEach(() => {
@@ -52,7 +60,15 @@ describe('RuleVersionContext', () => {
             // garbage in localStorage (manual edit, an older app build) would
             // otherwise become the initial ruleVersion and make useVersionedData
             // throw it into the ErrorBoundary.
+            // 2026-12-13 QA backlog: the fallback also WARNS now (read-guard
+            // family — names the key and the rejected value) and still never
+            // rewrites the key on boot. The warn suite below pins the message
+            // shape, the firing count, and the silent paths.
+            const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
             localStorage.setItem(LOCAL_STORAGE_KEYS.RULE_VERSION, 'banana');
+            // Spy installed AFTER the seed write — it records boot-time writes
+            // only (the no-write contract below).
+            const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
 
             const { result } = renderHook(() => useRuleVersion(), {
                 wrapper: RuleVersionProvider,
@@ -61,6 +77,15 @@ describe('RuleVersionContext', () => {
             // Strongest observable form: the invalid value never surfaces —
             // the provider adopts the same safe default a missing key gets.
             expect(result.current.ruleVersion).toBe('5e');
+            // One warn per initializer read (this harness has no StrictMode),
+            // naming BOTH the key and the rejected value.
+            const warns = ruleVersionWarns(warnSpy);
+            expect(warns).toHaveLength(1);
+            expect(warns[0][0]).toContain('banana');
+            // No-write contract: the corrupt key persists until the next real
+            // toggle writes through (run-68-verified) — boot never repairs it.
+            expect(setItemSpy).not.toHaveBeenCalled();
+            expect(localStorage.getItem(LOCAL_STORAGE_KEYS.RULE_VERSION)).toBe('banana');
         });
 
         it('updates rule version and saves to localStorage', () => {
@@ -79,6 +104,96 @@ describe('RuleVersionContext', () => {
             expect(result.current.ruleVersion).toBe('2024');
             // RAW string, never JSON (playbook pitfall: JSON.parse('5e') throws)
             expect(localStorage.getItem(LOCAL_STORAGE_KEYS.RULE_VERSION)).toBe('2024');
+        });
+    });
+
+    // Unsupported stored ruleVersion — read-guard warn (2026-12-13 QA
+    // backlog). The lazy initializer used to fall back SILENTLY: a user
+    // expecting 2024 got 5e on every reload with no signal. The warn mirrors
+    // utils/localStorage.js's guarded paths (names the key AND the rejected
+    // value). FIRING MODEL: per initializer read — NOT a once-per-document
+    // module guard — so a StrictMode double-render doubles it in dev, the
+    // documented convention for the read-guard family (playbook: "ONCE PER
+    // READ ... expected"). The storage listener is deliberately UNTOUCHED:
+    // its garbage-newValue ignore stays silent (run-68 contract).
+    describe('unsupported stored version warn', () => {
+        it.each(['bogus-version', '42', '2024 '])(
+            'warns naming the key and the rejected value for the run-68 corpus value %j, falls back to 5e, and never rewrites the key',
+            (stored) => {
+                const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+                localStorage.setItem(LOCAL_STORAGE_KEYS.RULE_VERSION, stored);
+                // Spy installed AFTER the seed write — it records boot-time
+                // writes only (the no-write contract below).
+                const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+
+                const { result } = renderHook(() => useRuleVersion(), {
+                    wrapper: RuleVersionProvider,
+                });
+
+                expect(result.current.ruleVersion).toBe('5e');
+                const warns = ruleVersionWarns(warnSpy);
+                expect(warns).toHaveLength(1);
+                expect(warns[0][0]).toContain(stored);
+                // No-write contract: the corrupt key persists untouched until
+                // the next real toggle writes through — boot never repairs it.
+                expect(setItemSpy).not.toHaveBeenCalled();
+                expect(localStorage.getItem(LOCAL_STORAGE_KEYS.RULE_VERSION)).toBe(stored);
+            }
+        );
+
+        it('fires per initializer read: a StrictMode double-render warns twice (not a module guard)', () => {
+            const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            localStorage.setItem(LOCAL_STORAGE_KEYS.RULE_VERSION, 'bogus-version');
+
+            render(
+                <StrictMode>
+                    <RuleVersionProvider>
+                        <div />
+                    </RuleVersionProvider>
+                </StrictMode>
+            );
+
+            // The locked-in firing model: React's StrictMode double-invokes
+            // the useState initializer in dev, so the warn doubles — a
+            // once-per-document module guard would record exactly 1 here.
+            expect(ruleVersionWarns(warnSpy)).toHaveLength(2);
+        });
+
+        it.each(['5e', '2024'])('stays silent for the healthy stored value %s', (stored) => {
+            const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            localStorage.setItem(LOCAL_STORAGE_KEYS.RULE_VERSION, stored);
+
+            const { result } = renderHook(() => useRuleVersion(), {
+                wrapper: RuleVersionProvider,
+            });
+
+            expect(result.current.ruleVersion).toBe(stored);
+            expect(warnSpy).not.toHaveBeenCalled();
+        });
+
+        it('stays silent when the key is absent (the default, not a corruption)', () => {
+            const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+            const { result } = renderHook(() => useRuleVersion(), {
+                wrapper: RuleVersionProvider,
+            });
+
+            expect(result.current.ruleVersion).toBe('5e');
+            expect(warnSpy).not.toHaveBeenCalled();
+        });
+
+        it('stays silent on the synthetic storage-event garbage path (listener untouched)', () => {
+            const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+            const { result } = renderHook(() => useRuleVersion(), {
+                wrapper: RuleVersionProvider,
+            });
+            dispatchStorageEvent(LOCAL_STORAGE_KEYS.RULE_VERSION, 'banana');
+
+            // The adoption listener keeps its run-68 silent-ignore contract —
+            // the new warn belongs to the boot initializer only.
+            expect(result.current.ruleVersion).toBe('5e');
+            expect(warnSpy).not.toHaveBeenCalled();
         });
     });
 
