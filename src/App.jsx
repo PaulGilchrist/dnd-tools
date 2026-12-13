@@ -60,6 +60,13 @@ function App() {
                     <Suspense fallback={<div className="text-center p-4">Loading...</div>}>
                         <Routes>
                         <Route path="/" element={<LegacyRedirect to="/spells" />} />
+                        {/* Bare nav keys / dropdown parents that are not lanes:
+                            redirect to the canonical route (run-63 QA backlog).
+                            Version-agnostic like the root redirect — LegacyRedirect
+                            only auto-switches for /2024/* sources, so these never
+                            touch ruleVersion. */}
+                        <Route path="/monsters" element={<LegacyRedirect to="/monsters/search" />} />
+                        <Route path="/equipment" element={<LegacyRedirect to="/equipment-items" />} />
                         <Route path="/equipment-items" element={<EquipmentItems />} />
                         <Route path="/locations" element={<Locations />} />
                         <Route path="/magic-items" element={<MagicItems />} />

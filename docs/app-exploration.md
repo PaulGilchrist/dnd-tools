@@ -47,8 +47,6 @@ Seeds for run 64:
 
 ## Improvement backlog
 
-- (2026-12-13, run 63) **Bare parent/key paths fall through to NotFound.** `/dnd-tools/monsters` (the Monsters dropdown's parent — children live at `/monsters/search` and `/monsters/lore`) and `/dnd-tools/equipment` (nav key for the `/equipment-items` lane) both render the "Page not found" catch-all. Both were hit live this run by plausible URL guesses. Non-blocking options: add `<Navigate>` redirects for the bare keys (`/monsters` → `/monsters/search`, `/equipment` → `/equipment-items`) alongside the existing legacy `/2024/*` redirects, or a "did you mean" hint in `NotFound`. Likely location: `src/App.jsx` route table + `src/config/navRoutes.js` (which already carries the key↔path mapping). Note: the probe-side lesson (build URLs from navRoutes, not nav labels) is already a playbook pitfall — this entry is only about the app-side affordance.
-
 ## Blocked / not verified
 
 - Clipboard DENIAL path remains structurally unverifiable in the headless profile (carried). No new blockers this run.
