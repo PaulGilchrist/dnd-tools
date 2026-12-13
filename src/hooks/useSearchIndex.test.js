@@ -457,6 +457,35 @@ describe('useSearchIndex', () => {
             expect(rankMatches(entries, 'arcane -  hand').map((e) => e.name)).toEqual(['Arcane Hand']);
         });
 
+        it('folds smart (curly) apostrophes so a U+2019 query resolves the straight-apostrophe data name', () => {
+            // Smart punctuation on macOS/iOS types U+2019 where a typist means
+            // the straight apostrophe. Real data: spells.json carries
+            // "Arcanist's Magic Aura" (0x27) — the curly form of the query
+            // must resolve the SAME single exact match as the straight form,
+            // never a zero-result false negative.
+            const entries = [entry("Arcanist's Magic Aura"), entry('Shield')];
+            const straight = rankMatches(entries, "Arcanist's Magic Aura");
+            const curly = rankMatches(entries, 'Arcanist\u2019s Magic Aura');
+
+            expect(curly).toEqual(straight);
+            expect(curly).toEqual([entry("Arcanist's Magic Aura")]);
+            // Partial curly query and the left-single-quote variant fold too.
+            expect(rankMatches(entries, 'Arcanist\u2019s').map((e) => e.name)).toEqual(["Arcanist's Magic Aura"]);
+            expect(rankMatches(entries, 'Arcanist\u2018s Magic Aura').map((e) => e.name)).toEqual(["Arcanist's Magic Aura"]);
+            // Straight-form regression: unchanged behavior.
+            expect(straight.map((e) => e.name)).toEqual(["Arcanist's Magic Aura"]);
+        });
+
+        it('folds BOTH sides — a curly-apostrophe data name matches a straight query (symmetry)', () => {
+            // The data census is straight-only today, but the fold must not
+            // assume it: a curly name resolves the straight query form too,
+            // so neither side can produce the false negative alone.
+            const entries = [entry('Arcanist\u2019s Magic Aura'), entry('Shield')];
+
+            expect(rankMatches(entries, "Arcanist's Magic Aura").map((e) => e.name))
+                .toEqual(['Arcanist\u2019s Magic Aura']);
+        });
+
         it('preserves tier semantics under normalization (exact > prefix > substring)', () => {
             // The substring match is FIRST in data order — only the tier
             // comparison can lift the normalized-exact match above it.
@@ -511,6 +540,23 @@ describe('useSearchIndex', () => {
             expect(result.current.totalMatches).toBe(52);
             expect(result.current.results).toHaveLength(50);
             expect(result.current.results[0].name).toBe('Dragon');
+        });
+
+        it('a smart-punctuation (U+2019) query resolves the straight-apostrophe spell exactly like the straight form', () => {
+            // Real data: spells.json carries "Arcanist's Magic Aura"
+            // (index "arcanists-magic-aura", 0x27). A macOS/iOS smart-
+            // punctuation query must reach the SAME single exact match —
+            // pre-fix it false-negatived to "No matches".
+            mockSpellsState.data = [{ index: 'arcanists-magic-aura', name: "Arcanist's Magic Aura" }];
+
+            const straight = renderHook(() => useSearchIndex("Arcanist's Magic Aura"));
+            const curly = renderHook(() => useSearchIndex('Arcanist\u2019s Magic Aura'));
+
+            expect(curly.result.current).toEqual(straight.result.current);
+            expect(curly.result.current.totalMatches).toBe(1);
+            expect(curly.result.current.results).toEqual([
+                { type: 'Spell', name: "Arcanist's Magic Aura", path: '/spells?index=arcanists-magic-aura' },
+            ]);
         });
     });
 

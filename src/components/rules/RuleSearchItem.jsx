@@ -1,4 +1,5 @@
 import { highlightText } from './ruleSearchUtils';
+import { foldSmartQuotes } from '../../utils/smartQuoteFold';
 import { renderHtmlContent } from '../../utils/htmlUtils';
 import { wrapTablesInResponsiveContainer } from './ruleTableUtils';
 
@@ -16,7 +17,13 @@ function renderFlowDescription(html) {
  */
 function RuleSearchItem({ item, isHighlighted, searchText, onRuleClick }) {
     const trimmedSearch = searchText.trim();
-    const searchLower = trimmedSearch.toLowerCase();
+    // Smart-quote fold on the query side (shared fold — utils/smartQuoteFold.js)
+    // so the highlight gates agree with findRuleMatches for curly-apostrophe
+    // queries: the data census is 100% straight-apostrophe, so folding the
+    // query aligns it with the data on either side of every gate below.
+    // highlightText folds internally (createHighlightPattern), so the raw
+    // trimmedSearch is what it receives.
+    const searchLower = foldSmartQuotes(trimmedSearch).toLowerCase();
 
     const handleClick = () => {
         onRuleClick(item.index);

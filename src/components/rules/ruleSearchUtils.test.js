@@ -35,6 +35,19 @@ describe('highlightText', () => {
         expect(highlightText('a.b axb', 'a.b'))
             .toBe('<mark class="search-highlight">a.b</mark> axb');
     });
+
+    it('folds a smart (curly) apostrophe in the query so it highlights the straight-apostrophe text', () => {
+        // Smart punctuation types U+2019 where a typist means 0x27; the data
+        // is straight-only, so the folded query pattern must still mark its
+        // match (createHighlightPattern folds before escaping).
+        expect(highlightText("characters don't suffer", 'don\u2019t'))
+            .toBe('characters <mark class="search-highlight">don\'t</mark> suffer');
+    });
+
+    it('straight-apostrophe highlighting is unchanged (regression)', () => {
+        expect(highlightText("characters don't suffer", "don't"))
+            .toBe('characters <mark class="search-highlight">don\'t</mark> suffer');
+    });
 });
 
 describe('findRuleMatches', () => {
@@ -110,5 +123,41 @@ describe('findRuleMatches', () => {
 
     it('is case-insensitive', () => {
         expect(findRuleMatches(flatRules, 'BURROW')).toHaveLength(1);
+    });
+
+    it('folds smart (curly) apostrophes so a U+2019 query matches straight-apostrophe prose', () => {
+        // Real data: the rules.json "Travel Pace" description carries
+        // "characters don't suffer penalties" (0x27). A smart-punctuation
+        // query must reach the SAME match set as the straight form — the
+        // fold applies to BOTH sides (query and name/description), so
+        // neither side can produce the false negative alone.
+        const travelPace = [
+            {
+                type: 'subsection',
+                index: 'travel-pace',
+                name: 'Travel Pace',
+                description: '<p>Characters in a waterborne vessel choose a pace as normal. The characters don\'t suffer penalties for a fast pace.</p>'
+            },
+            { type: 'rule', index: 'movement', name: 'Movement', description: 'How far you can move on foot.' }
+        ];
+        const straight = findRuleMatches(travelPace, "don't");
+        const curly = findRuleMatches(travelPace, 'don\u2019t');
+
+        expect(curly).toEqual(straight);
+        expect(curly).toHaveLength(1);
+        expect(curly[0]).toMatchObject({ type: 'subsection', ruleIndex: 'travel-pace' });
+        expect(curly[0].matchText).toContain("don't");
+        // The left-single-quote variant folds too.
+        expect(findRuleMatches(travelPace, 'don\u2018t')).toEqual(straight);
+    });
+
+    it('folds a curly query against a straight-apostrophe NAME side too', () => {
+        const matches = findRuleMatches(
+            [{ type: 'rule', index: 'melf', name: "Melf's Acid Arrow", description: 'A 2nd-level transmutation spell.' }],
+            'Melf\u2019s Acid Arrow'
+        );
+        expect(matches).toEqual([
+            { index: 0, type: 'rule', ruleIndex: 'melf', matchText: "Melf's Acid Arrow" }
+        ]);
     });
 });

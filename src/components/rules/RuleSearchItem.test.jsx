@@ -98,4 +98,25 @@ describe('RuleSearchItem description rendering (responsive-table + sanitization 
         expect(container.textContent).not.toContain('alert');
         expect(container.querySelector('.table-responsive table')).not.toBeNull();
     });
+
+    it('renders the highlight path for a smart (curly) apostrophe query against straight-apostrophe text', () => {
+        // The gate (foldSmartQuotes on the query side) must agree with
+        // findRuleMatches: a U+2019 query matches the straight-apostrophe
+        // description, so the <mark> span renders — pre-fix the gate compared
+        // the raw curly query and silently fell back to plain text.
+        const { container } = renderItem(
+            makeRule('<p>Characters don\'t suffer penalties for a fast pace.</p>'),
+            { searchText: 'don\u2019t' }
+        );
+
+        const marks = container.querySelectorAll('.rules-flow-desc mark.search-highlight');
+        expect(marks).toHaveLength(1);
+        expect(marks[0].textContent).toBe("don't");
+        // Straight-form regression: identical highlight behavior.
+        const straight = renderItem(
+            makeRule('<p>Characters don\'t suffer penalties for a fast pace.</p>'),
+            { searchText: "don't" }
+        );
+        expect(straight.container.querySelectorAll('mark.search-highlight')).toHaveLength(1);
+    });
 });

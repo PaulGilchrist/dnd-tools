@@ -14,21 +14,26 @@ import { useRuleVersion } from '../context/RuleVersionContext';
 import { slugify } from '../utils/slug';
 import { slugifyRaceName } from '../utils/raceUtils';
 import { filterByRuleVersion } from '../utils/equipmentRuleVersionFilter';
+import { foldSmartQuotes } from '../utils/smartQuoteFold';
 
 export const MAX_RESULTS = 50;
 
 /**
- * Match normalization for palette queries and entry names: hyphens and spaces
- * are EQUIVALENT, so the URL-index form of a name ("arcane-hand") matches its
- * display name ("Arcane Hand") and vice versa; repeated whitespace collapses,
- * so "arcane  hand" matches too. Applied to BOTH sides, the equivalence is
+ * Match normalization for palette queries and entry names: smart/curly
+ * apostrophes fold to straight (macOS/iOS smart punctuation — "Arcanist's"
+ * typed on a phone still matches the straight-apostrophe data name; shared
+ * fold, see utils/smartQuoteFold.js), hyphens and spaces are EQUIVALENT, so
+ * the URL-index form of a name ("arcane-hand") matches its display name
+ * ("Arcane Hand") and vice versa; repeated whitespace collapses, so
+ * "arcane  hand" matches too. Applied to BOTH sides, every equivalence is
  * symmetric and the relevance-tier semantics are unchanged (names without
- * hyphens/whitespace runs normalize to their lowercase form — identity).
+ * smart quotes/hyphens/whitespace runs normalize to their lowercase form —
+ * identity).
  * @param {string} text - raw query or entry name
- * @returns {string} lowercase, hyphens→spaces, whitespace-collapsed, trimmed
+ * @returns {string} lowercase, smart quotes→straight, hyphens→spaces, whitespace-collapsed, trimmed
  */
 function normalizeForMatch(text) {
-    return text
+    return foldSmartQuotes(text)
         .toLowerCase()
         .replace(/-/g, ' ')
         .replace(/\s+/g, ' ')

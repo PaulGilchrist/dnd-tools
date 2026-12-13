@@ -1,3 +1,5 @@
+import { foldSmartQuotes } from '../../utils/smartQuoteFold';
+
 /**
  * Flatten all rules and subsections into a single list
  * @param {Array} rules - The rules array
@@ -68,7 +70,12 @@ function buildMatchSnippet(descText, searchLower, radius = 40) {
  * Find all search matches in a flattened rules list.
  * One match per rule/subsection item: an item whose name AND description
  * both contain the query is counted once, not twice (no duplicate
- * ▲▼ navigation stops on the same element).
+ * ▲▼ navigation stops on the same element). Smart/curly apostrophes fold to
+ * straight on BOTH sides (shared fold — utils/smartQuoteFold.js), so a
+ * U+2019 query typed via smart punctuation matches the straight-apostrophe
+ * data prose ("don't" in a description) with the same result set as the
+ * straight form. The fold is a 1:1 substitution, so snippet offsets stay
+ * aligned with the original text.
  * @param {Array} flatRules - Flattened list from flattenRules()
  * @param {string} searchText - Raw search text (trimmed here)
  * @returns {Array} Matches, each { index, type, ruleIndex, matchText }
@@ -77,18 +84,18 @@ export function findRuleMatches(flatRules, searchText) {
     const trimmedSearch = (searchText || '').trim();
     if (!trimmedSearch) return [];
 
-    const searchLower = trimmedSearch.toLowerCase();
+    const searchLower = foldSmartQuotes(trimmedSearch).toLowerCase();
     const matches = [];
 
     flatRules.forEach((item, idx) => {
         // Check name
-        const nameHit = !!(item.name && item.name.toLowerCase().includes(searchLower));
+        const nameHit = !!(item.name && foldSmartQuotes(item.name).toLowerCase().includes(searchLower));
 
         // Check desc - strip HTML tags for searching
         let descHit = false;
         let descText = '';
         if (item.description) {
-            descText = item.description.replace(/<[^>]*>/g, '').toLowerCase();
+            descText = foldSmartQuotes(item.description.replace(/<[^>]*>/g, '')).toLowerCase();
             descHit = descText.includes(searchLower);
         }
 
@@ -114,11 +121,15 @@ function escapeRegExp(string) {
 }
 
 /**
- * Creates a regex pattern for highlighting text
+ * Creates a regex pattern for highlighting text. The query is smart-quote-
+ * folded (shared fold — utils/smartQuoteFold.js) before escaping: a U+2019
+ * query folds to the straight apostrophe the data actually carries, so the
+ * folded query still highlights its match (the data census is 100%
+ * straight-apostrophe, so folding the query side aligns both sides).
  */
 function createHighlightPattern(searchText) {
     if (!searchText || searchText.trim() === '') return null;
-    const escaped = escapeRegExp(searchText.trim());
+    const escaped = escapeRegExp(foldSmartQuotes(searchText.trim()));
     return new RegExp('(' + escaped + ')', 'gi');
 }
 
